@@ -5,7 +5,7 @@ import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import LZString from 'lz-string';
 import { decodeCarrera, esChunkQR, joinChunks, decodificarEvaluacionesQr } from '../utils/qrPayload';
-import { jsonAMaterias, extraerTiposNuevos, aplicarConfigJson } from '../utils/importExport';
+import { jsonAMaterias, combinarTipos, aplicarConfigJson } from '../utils/importExport';
 import { useStore } from '../store/useStore';
 import { Evaluacion } from '../types';
 
@@ -38,15 +38,15 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
   // ── Lógica de escaneo ────────────────────────────────────────────────────
   const importar = (encoded: string) => {
     try {
-      const materiaJson = decodeCarrera(encoded);
+      const { materias: materiaJson, tipos: tiposArchivo } = decodeCarrera(encoded);
       const materias = jsonAMaterias(materiaJson, config.oportunidadesExamenDefault);
       showConfirm(
         'Importar carrera',
         `Se encontraron ${materias.length} materias. ¿Importar?`,
         () => {
-          const tiposNuevos = extraerTiposNuevos(materiaJson, config.tiposFormacion);
-          if (tiposNuevos.length > 0) {
-            actualizarConfig({ tiposFormacion: [...config.tiposFormacion, ...tiposNuevos] });
+          const combinados = combinarTipos(config.tiposFormacion, tiposArchivo, materiaJson);
+          if (combinados.length !== config.tiposFormacion.length) {
+            actualizarConfig({ tiposFormacion: combinados });
           }
           materias.forEach(m => guardarMateria(m));
           onCerrar();

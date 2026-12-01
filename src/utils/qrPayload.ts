@@ -1,5 +1,5 @@
 import LZString from 'lz-string';
-import { MateriaJson, normalizarEvaluacionesImportadas } from './importExport';
+import { MateriaJson, normalizarEvaluacionesImportadas, sanitizarTipos } from './importExport';
 import type { Evaluacion } from '../types';
 
 export const CHUNK_SIZE = 800;
@@ -34,14 +34,21 @@ function aLarga(m: MateriaCompacta): MateriaJson {
   return j;
 }
 
-export function encodeCarrera(materias: MateriaJson[]): string {
-  return LZString.compressToBase64(JSON.stringify(materias.map(aCompacta)));
+/** QR de carrera: `{ t: tipos de formación, m: materias }`. */
+export function encodeCarrera(materias: MateriaJson[], tipos: string[] = []): string {
+  return LZString.compressToBase64(JSON.stringify({ t: tipos, m: materias.map(aCompacta) }));
 }
 
-export function decodeCarrera(encoded: string): MateriaJson[] {
+/** Acepta el formato nuevo `{t, m}` y el viejo (array de materias, sin tipos). */
+export function decodeCarrera(encoded: string): { materias: MateriaJson[]; tipos: string[] } {
   const json = LZString.decompressFromBase64(encoded);
   if (!json) throw new Error('Payload QR inválido o corrupto');
-  return (JSON.parse(json) as MateriaCompacta[]).map(aLarga);
+  const datos = JSON.parse(json);
+  if (Array.isArray(datos)) return { materias: (datos as MateriaCompacta[]).map(aLarga), tipos: [] };
+  if (datos && typeof datos === 'object' && Array.isArray(datos.m)) {
+    return { materias: (datos.m as MateriaCompacta[]).map(aLarga), tipos: sanitizarTipos(datos.t) };
+  }
+  throw new Error('Payload QR inválido o corrupto');
 }
 
 export interface ChunkQR {

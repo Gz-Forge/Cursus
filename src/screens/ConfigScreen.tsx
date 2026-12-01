@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore';
 import { useAlert } from '../contexts/AlertContext';
 import { useTema } from '../theme/ThemeContext';
 import { normalizarTipo } from '../utils/importExport';
-import { contarMateriasPorTipo } from '../utils/formulario';
+import { contarMateriasPorTipo, tiposFaltantesDeMaterias } from '../utils/formulario';
 import { TablaUmbrales } from '../components/TablaUmbrales';
 import { CampoNumerico } from '../components/CampoNumerico';
 import { CampoUmbralExamen } from '../components/CampoUmbralExamen';
@@ -226,6 +226,38 @@ export function ConfigScreen() {
     setAcordeonBloques(p => ({ ...p, [key]: !p[key] }));
 
   const usoPorTipo = contarMateriasPorTipo(materias);
+
+  // Mantener presionado "+ Agregar" (3 s; clic derecho en web): suma los tipos que usan las materias y faltan en la lista.
+  const botonAgregarTipoRef = useRef<View>(null);
+  const agregarTiposDeMaterias = () => {
+    const faltantes = tiposFaltantesDeMaterias(materias, config.tiposFormacion)
+      .slice(0, Math.max(0, 50 - config.tiposFormacion.length));
+    if (faltantes.length === 0) {
+      showAlert('Sin tipos nuevos', 'Todos los tipos que usan tus materias ya están en la lista.');
+      return;
+    }
+    showConfirm(
+      'Agregar tipos de las materias',
+      `Tus materias usan ${faltantes.length} tipo${faltantes.length !== 1 ? 's' : ''} que no están en la lista:\n\n${faltantes.map(t => `• ${t}`).join('\n')}\n\n¿Agregarlos?`,
+      () => {
+        const fresh = useStore.getState().config.tiposFormacion;
+        const vistos = new Set(fresh.map(normalizarTipo));
+        const nuevos = faltantes.filter(t => !vistos.has(normalizarTipo(t)));
+        if (nuevos.length > 0) actualizarConfig({ tiposFormacion: [...fresh, ...nuevos].slice(0, 50) });
+      },
+      { labelConfirmar: 'Agregar' },
+    );
+  };
+  const agregarTiposRef = useRef(agregarTiposDeMaterias);
+  agregarTiposRef.current = agregarTiposDeMaterias;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const nodo = botonAgregarTipoRef.current as unknown as HTMLElement | null;
+    if (!nodo || typeof nodo.addEventListener !== 'function') return;
+    const alClicDerecho = (e: Event) => { e.preventDefault(); agregarTiposRef.current(); };
+    nodo.addEventListener('contextmenu', alClicDerecho);
+    return () => nodo.removeEventListener('contextmenu', alClicDerecho);
+  });
   const materiasConHorario = materias.filter(m => {
     if (calcularEstadoFinal(m, config) !== 'cursando') return false;
     const tieneBloques = (m.bloques ?? []).length > 0;
@@ -907,7 +939,12 @@ export function ConfigScreen() {
                   </Text>
                 )}
               </View>
+              <View ref={botonAgregarTipoRef} style={{ justifyContent: 'center' }}>
               <TouchableOpacity
+                onLongPress={agregarTiposDeMaterias}
+                delayLongPress={3000}
+                accessibilityRole="button"
+                accessibilityHint="Mantené presionado para agregar los tipos que usan tus materias y faltan en la lista"
                 onPress={() => {
                   const t = nuevoTipo.trim();
                   if (!t) return;
@@ -919,6 +956,7 @@ export function ConfigScreen() {
               >
                 <Text style={{ color: '#fff', fontWeight: '700' }}>+ Agregar</Text>
               </TouchableOpacity>
+              </View>
             </View>
           </View>
           </Ancla>

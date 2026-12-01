@@ -18,7 +18,7 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
 import { creditosAcumulados, materiasDisponibles, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
-import { jsonAMaterias, extraerTiposNuevos } from '../utils/importExport';
+import { jsonAMaterias, combinarTipos } from '../utils/importExport';
 import { importarCarrera } from '../utils/importExportNative';
 import { EstadoMateria, Materia, Logro } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
@@ -33,7 +33,8 @@ import {
   FRASE_UN_SEMESTRE_RESTANTE, FRASE_CARRERA_COMPLETA,
 } from '../utils/frases';
 import { Mostrar, placeholderBusqueda } from '../utils/busqueda';
-import { alternarEnLista, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
+import { FiltrosBusqueda } from '../components/FiltrosBusqueda';
+import { alternarEnLista, contarPorEstado, contarPorTipoFormacion, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
 import { creditosSugeridos } from '../utils/numerosNotas';
 import { periodosTerminadosPendientes } from '../utils/periodosExamen';
 
@@ -476,10 +477,10 @@ export function CarreraScreen() {
     // al detectar semestres/años "nuevos" que venían ya exonerados en el import.
     semestresCompletadosRef.current = null;
     anosCompletadosRef.current = null;
-    const nuevas = jsonAMaterias(datos, config.oportunidadesExamenDefault);
-    const tiposNuevos = extraerTiposNuevos(datos, config.tiposFormacion);
-    if (tiposNuevos.length > 0) {
-      actualizarConfig({ tiposFormacion: [...config.tiposFormacion, ...tiposNuevos] });
+    const nuevas = jsonAMaterias(datos.materias, config.oportunidadesExamenDefault);
+    const combinados = combinarTipos(config.tiposFormacion, datos.tipos, datos.materias);
+    if (combinados.length !== config.tiposFormacion.length) {
+      actualizarConfig({ tiposFormacion: combinados });
     }
     nuevas.forEach(m => guardarMateria(m));
   };
@@ -599,25 +600,9 @@ export function CarreraScreen() {
 
       {/* Búsqueda: subpestañas + chips de filtros a la vista */}
       {vista === 'busqueda' && (() => {
-        const chip = (key: string, label: string, activo: boolean, onPress: () => void, colorActivo?: string) => (
-          <TouchableOpacity
-            key={key}
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityState={{ selected: activo }}
-            style={{
-              paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1,
-              borderColor: activo ? (colorActivo ?? tema.acentoLineas ?? tema.acento) : tema.borde,
-              backgroundColor: activo ? (colorActivo ?? tema.acentoFondo ?? tema.acento) : tema.tarjeta,
-            }}
-          >
-            <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: activo ? '600' : '400' }} numberOfLines={1}>
-              {label}
-            </Text>
-          </TouchableOpacity>
-        );
         const estadosChips = ORDEN_ESTADOS_FILTRO.filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
-        const hayChips = (mostrar === 'todas' && estadosChips.length > 0) || tiposFormacion.length > 0;
+        const conteoEstados = contarPorEstado(materias.map(m => calcularEstadoFinal(m, config)));
+        const conteoTipos = contarPorTipoFormacion(materias);
         return (
           <View style={{ backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
             <View style={{ flexDirection: 'row' }}>
@@ -635,21 +620,19 @@ export function CarreraScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-            {hayChips && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ flexGrow: 0 }}
-                contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' }}
-              >
-                {mostrar === 'todas' && estadosChips.map(e =>
-                  chip(`e_${e}`, `${getIcono(e)} ${getLabel(e)}`, filtroEstados.includes(e), () => { setFiltroEstados(prev => alternarEnLista(prev, e)); setMateriaPinned(null); }, getColor(e))
-                )}
-                {tiposFormacion.map(t =>
-                  chip(`t_${t}`, t, filtroTipos.includes(t), () => { setFiltroTipos(prev => alternarEnLista(prev, t)); setMateriaPinned(null); })
-                )}
-              </ScrollView>
-            )}
+            <FiltrosBusqueda
+              claveCierre={mostrar}
+              mostrarEstados={mostrar === 'todas' && estadosChips.length > 0}
+              opcionesEstado={estadosChips.map(e => ({ clave: e, etiqueta: getLabel(e), icono: getIcono(e), color: getColor(e), cantidad: conteoEstados[e] ?? 0 }))}
+              opcionesTipo={tiposFormacion.map(t => ({ clave: t, etiqueta: t, cantidad: conteoTipos[t] ?? 0 }))}
+              estadosSel={filtroEstados}
+              tiposSel={filtroTipos}
+              onAlternarEstado={e => { setFiltroEstados(prev => alternarEnLista(prev, e as EstadoMateria)); setMateriaPinned(null); }}
+              onAlternarTipo={t => { setFiltroTipos(prev => alternarEnLista(prev, t)); setMateriaPinned(null); }}
+              onVaciarEstados={() => { setFiltroEstados([]); setMateriaPinned(null); }}
+              onVaciarTipos={() => { setFiltroTipos([]); setMateriaPinned(null); }}
+              onLimpiar={() => { setFiltroEstados([]); setFiltroTipos([]); setMateriaPinned(null); }}
+            />
           </View>
         );
       })()}
@@ -947,6 +930,7 @@ export function CarreraScreen() {
       <QrShareModal
         visible={mostrarQrShare}
         materias={materias}
+        tipos={config.tiposFormacion}
         onCerrar={() => setMostrarQrShare(false)}
       />
 
@@ -979,7 +963,7 @@ export function CarreraScreen() {
       <ConfirmModal
         visible={!!confirmImportar}
         titulo="Importar carrera"
-        mensaje={`Se importarán ${confirmImportar?.datos?.length ?? 0} materias. ¿Reemplazar los datos actuales?`}
+        mensaje={`Se importarán ${confirmImportar?.datos?.materias.length ?? 0} materias. ¿Reemplazar los datos actuales?`}
         labelConfirmar="Importar"
         onConfirmar={() => { doImportar(confirmImportar!.datos); setConfirmImportar(null); }}
         onCancelar={() => setConfirmImportar(null)}

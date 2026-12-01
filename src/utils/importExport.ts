@@ -108,6 +108,56 @@ export function extraerTiposNuevos(datos: MateriaJson[], existentes: string[]): 
   return nuevos;
 }
 
+const MAX_LARGO_TIPO = 100;
+
+/** Limpia una lista de tipos de formación: strings no vacíos, recortados, sin repetidos, con tope. */
+export function sanitizarTipos(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const vistos = new Set<string>();
+  for (const t of raw) {
+    if (typeof t !== 'string') continue;
+    const limpio = t.trim().slice(0, MAX_LARGO_TIPO).trim();
+    if (!limpio) continue;
+    const norm = normalizarTipo(limpio);
+    if (vistos.has(norm)) continue;
+    vistos.add(norm);
+    out.push(limpio);
+    if (out.length >= MAX_TIPOS_FORMACION) break;
+  }
+  return out;
+}
+
+/**
+ * Une los tipos existentes con los del archivo y con los usados por las materias importadas.
+ * No repite (por normalizarTipo) y respeta el tope.
+ */
+export function combinarTipos(
+  existentes: string[],
+  tiposArchivo: string[],
+  materiasJson: Pick<MateriaJson, 'tipo_formacion'>[],
+): string[] {
+  const out = [...existentes];
+  const vistos = new Set(out.map(normalizarTipo));
+  const agregar = (t: unknown) => {
+    if (typeof t !== 'string' || out.length >= MAX_TIPOS_FORMACION) return;
+    const limpio = t.trim();
+    if (!limpio) return;
+    const norm = normalizarTipo(limpio);
+    if (vistos.has(norm)) return;
+    vistos.add(norm);
+    out.push(limpio);
+  };
+  tiposArchivo.forEach(agregar);
+  materiasJson.forEach(m => agregar(m.tipo_formacion));
+  return out;
+}
+
+/** Tipos de `combinado` que no estaban en `existentes` (para mostrar cuántos se suman). */
+export function tiposAgregados(existentes: string[], combinado: string[]): string[] {
+  return combinado.slice(existentes.length);
+}
+
 const ESTADOS_TOPE = ['reprobado', 'aprobado', 'exonerado'];
 
 /** Valida un tope de evaluación opcional. Devuelve undefined si la forma es inválida. */
@@ -741,6 +791,28 @@ export function previsualizarImportacion(
   const ordenar = (xs: string[]) => xs.sort((x, y) => x.localeCompare(y, 'es'));
   ordenar(out.nuevas); ordenar(out.cambian); ordenar(out.borran);
   return out;
+}
+
+/** Archivo de carrera: materias más la lista de tipos de formación de Ajustes (con su orden). */
+export function carreraAJson(materias: Materia[], tiposFormacion: string[]): {
+  cursus_carrera: 1; tipos_formacion: string[]; materias: MateriaJson[];
+} {
+  return { cursus_carrera: 1, tipos_formacion: sanitizarTipos(tiposFormacion), materias: materiasAJson(materias) };
+}
+
+/** True si el dato tiene la forma del archivo de carrera nuevo. */
+export function esCarreraObjeto(datos: unknown): datos is { cursus_carrera: number; materias: unknown[] } {
+  return typeof datos === 'object' && datos !== null && !Array.isArray(datos)
+    && (datos as any).cursus_carrera === 1 && Array.isArray((datos as any).materias);
+}
+
+/** Lee un archivo de carrera: acepta el objeto nuevo y el array viejo (tipos = []). */
+export function leerCarreraJson(datos: unknown): { materias: MateriaJson[]; tipos: string[] } | null {
+  if (Array.isArray(datos)) return { materias: datos as MateriaJson[], tipos: [] };
+  if (esCarreraObjeto(datos)) {
+    return { materias: datos.materias as MateriaJson[], tipos: sanitizarTipos((datos as any).tipos_formacion) };
+  }
+  return null;
 }
 
 export function materiasAJson(materias: Materia[]): MateriaJson[] {
