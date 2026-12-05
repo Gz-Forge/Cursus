@@ -1337,8 +1337,6 @@ export function HorarioScreen() {
           onTogglePeriodos={() => setMostrarPeriodos(v => !v)}
           onAbrirMateria={(materiaId) => navigation.navigate('EditMateria', { materiaId })}
           materiasClases={materiasEnCurso}
-          modoPuntos={config.vistaMesPuntos ?? 'todas'}
-          onCambiarModoPuntos={(modo) => actualizarConfig({ vistaMesPuntos: modo })}
         />
       )}
       {/* La vista semana queda montada (oculta) en modo Mes para conservar sus medidas */}
@@ -2769,7 +2767,7 @@ export function HorarioScreen() {
               );
             })}
 
-            {config.horarioMostrarEvaluaciones && todasLasEvaluaciones.length > 0 && (
+            {config.horarioMostrarEvaluaciones && (todasLasEvaluaciones.length > 0 || vista === 'mes') && (
               <>
                 <View style={{ height: 1, backgroundColor: tema.borde, marginVertical: 8 }} />
                 <TouchableOpacity

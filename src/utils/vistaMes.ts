@@ -183,13 +183,11 @@ export interface ClaseDelDia {
   salon?: string;
 }
 
-export type ModoPuntosMes = 'todas' | 'evaluaciones';
-
 export interface OpcionesPuntosMes {
   /** Tipos de bloque ocultos en el filtro del horario (`config.horarioFiltroOcultos`). */
   tiposOcultos?: TipoBloque[];
-  /** 'todas' (clases y evaluaciones) o 'evaluaciones' (solo evaluaciones). Default 'todas'. */
-  modo?: ModoPuntosMes;
+  /** true si el filtro del horario oculta las evaluaciones (`config.horarioFiltroOcultarEvaluaciones`). */
+  ocultarEvaluaciones?: boolean;
   /** Materias cuyas clases cuentan (el horario solo muestra las que están cursando). Default: todas. */
   materiasClases?: Materia[];
 }
@@ -239,31 +237,30 @@ export function colorDeEvaluacion(
 type ConfigColores = Pick<Config, 'coloresHorario' | 'coloresEvaluacionesGrupales' | 'coloresGruposEvaluacion' | 'coloresEvaluacionesSimples'>;
 
 /**
- * Colores distintos (sin repetir, en orden de hora) de lo que ocurre cada día: evaluaciones y,
- * en modo 'todas', clases de los tipos visibles. Clave: fecha ISO.
+ * Colores distintos (sin repetir, en orden de hora) de lo que ocurre cada día: clases de los tipos
+ * visibles y, si el filtro no las oculta, evaluaciones. Clave: fecha ISO.
  */
 export function coloresPorDia(
   materias: Materia[],
   config: ConfigColores,
   opciones: OpcionesPuntosMes = {},
 ): Map<string, string[]> {
-  const modo = opciones.modo ?? 'todas';
   const items = new Map<string, { hora: number; color: string }[]>();
   const agregar = (fecha: string, hora: number | undefined, color: string) => {
     const arr = items.get(fecha);
     const it = { hora: hora ?? Number.POSITIVE_INFINITY, color };
     if (arr) arr.push(it); else items.set(fecha, [it]);
   };
-  for (const e of listarEvaluacionesConFecha(materias)) {
-    agregar(e.fecha, e.hora, colorDeEvaluacion(e, config));
+  if (!opciones.ocultarEvaluaciones) {
+    for (const e of listarEvaluacionesConFecha(materias)) {
+      agregar(e.fecha, e.hora, colorDeEvaluacion(e, config));
+    }
   }
-  if (modo === 'todas') {
-    const base = opciones.materiasClases ?? materias;
-    for (const c of clasesPorDia(base, opciones.tiposOcultos ?? []).values()) {
-      for (const x of c) {
-        const mat = base.find(m => m.id === x.materiaId);
-        if (mat) agregar(x.fecha, x.horaInicio, colorDeMateria(mat, config, x.tipo).fondo);
-      }
+  const base = opciones.materiasClases ?? materias;
+  for (const c of clasesPorDia(base, opciones.tiposOcultos ?? []).values()) {
+    for (const x of c) {
+      const mat = base.find(m => m.id === x.materiaId);
+      if (mat) agregar(x.fecha, x.horaInicio, colorDeMateria(mat, config, x.tipo).fondo);
     }
   }
   const out = new Map<string, string[]>();

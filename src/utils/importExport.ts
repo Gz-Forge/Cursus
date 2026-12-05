@@ -540,7 +540,6 @@ CARRERA Y MÉTRICAS (1.9.0):
 - cuelloBotellaSemestresAdelante (entero ≥ 1): cuántos semestres siguientes (después del actual) se miran en los cuellos de botella.
 - cuelloBotellaMostrarCursando (true/false): con "solo siguiente", mostrar siempre las materias cursando que traban a otras.
 - plazoExamenAnios (entero ≥ 0): años que se tiene para dar el examen desde que la materia quedó reprobada/aprobada (0 = sin plazo).
-- vistaMesPuntos ("todas" o "evaluaciones"): en la vista Mes de Horarios, puntos de todas las materias del día o solo de las que tienen evaluación.
 - plazoExamenAplica ("reprobadas", "aprobadas" o "ambas"): a qué estados aplica el plazo.
 
 HORARIO, IDIOMA Y NOVEDADES (1.9.5):
@@ -1102,7 +1101,6 @@ export function configAJson(config: import('../types').Config): Record<string, u
     metricasCreditosContar: config.metricasCreditosContar ?? 'exonerados_aprobados',
     cuelloBotellaSemestresAdelante: config.cuelloBotellaSemestresAdelante ?? 1,
     cuelloBotellaMostrarCursando: config.cuelloBotellaMostrarCursando ?? true,
-    vistaMesPuntos: config.vistaMesPuntos ?? 'todas',
     plazoExamenAnios: config.plazoExamenAnios ?? 0,
     plazoExamenAplica: config.plazoExamenAplica ?? 'ambas',
   };
