@@ -5,7 +5,7 @@ import { Config, Materia, TipoBloque } from '../types';
 import { encabezadoDias, grillaMes, hoyIso, PrimerDia } from '../utils/calendario';
 import {
   agendaDelDia, clasesPorDia, colorDeEvaluacion, colorDeMateria, coloresPorDia, diasEnPeriodosExamen,
-  evaluacionesPorDia, MAX_PUNTOS_MES, ModoPuntosMes, periodoQueContiene, textoPeriodo,
+  evaluacionesPorDia, MAX_PUNTOS_MES, periodoQueContiene, textoPeriodo,
 } from '../utils/vistaMes';
 import { hexOpacity } from '../utils/useFondoPantalla';
 
@@ -51,13 +51,11 @@ interface Props {
   /** Materias cuyas clases se muestran (las que se ven en la vista Semana). Default: todas. */
   materiasClases?: Materia[];
   /** Modo de los puntos: 'todas' (clases y evaluaciones) o 'evaluaciones'. */
-  modoPuntos: ModoPuntosMes;
-  onCambiarModoPuntos: (modo: ModoPuntosMes) => void;
 }
 
 export function VistaMesHorario({
   materias, config, tema, mesIso, diaSel, onSeleccionarDia, onDobleToqueDia,
-  mostrarPeriodos, onTogglePeriodos, onAbrirMateria, materiasClases, modoPuntos, onCambiarModoPuntos,
+  mostrarPeriodos, onTogglePeriodos, onAbrirMateria, materiasClases,
 }: Props) {
   const primerDia = (config.horarioPrimerDia ?? 'lunes') as PrimerDia;
   const hoy = hoyIso();
@@ -66,21 +64,26 @@ export function VistaMesHorario({
   const mesPrefijo = mesIso.slice(0, 7);
 
   const semanas = useMemo(() => grillaMes(mesIso, primerDia), [mesIso, primerDia]);
-  const porDia = useMemo(() => evaluacionesPorDia(materias), [materias]);
+  // La vista Mes respeta el filtro de arriba a la derecha: tipos de clase y evaluaciones.
+  const ocultarEvaluaciones = !config.horarioMostrarEvaluaciones || !!config.horarioFiltroOcultarEvaluaciones;
+  const porDia = useMemo(
+    () => (ocultarEvaluaciones ? new Map() : evaluacionesPorDia(materias)),
+    [materias, ocultarEvaluaciones],
+  );
   const materiaPorId = useMemo(() => new Map(materias.map(m => [m.id, m])), [materias]);
   const tiposOcultos = (config.horarioFiltroOcultos ?? []) as TipoBloque[];
   const clavesOcultos = tiposOcultos.join(',');
   const clasesBase = materiasClases ?? materias;
   const clasesDia = useMemo(
-    () => (modoPuntos === 'todas' ? clasesPorDia(clasesBase, tiposOcultos) : new Map()),
+    () => clasesPorDia(clasesBase, tiposOcultos),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clasesBase, clavesOcultos, modoPuntos],
+    [clasesBase, clavesOcultos],
   );
   const coloresDia = useMemo(
-    () => coloresPorDia(materias, config, { tiposOcultos, modo: modoPuntos, materiasClases: clasesBase }),
+    () => coloresPorDia(materias, config, { tiposOcultos, ocultarEvaluaciones, materiasClases: clasesBase }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [materias, clasesBase, config.coloresHorario, config.coloresEvaluacionesSimples, config.coloresGruposEvaluacion,
-      config.coloresEvaluacionesGrupales, clavesOcultos, modoPuntos],
+      config.coloresEvaluacionesGrupales, clavesOcultos, ocultarEvaluaciones],
   );
   const labelTipo = (t: TipoBloque): string => {
     switch (t) {
@@ -168,7 +171,7 @@ export function VistaMesHorario({
                   activeOpacity={0.7}
                   onPress={() => tocarDia(iso)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${parseInt(iso.slice(8, 10), 10)}/${iso.slice(5, 7)}, ${cantEv} evaluaciones${modoPuntos === 'todas' ? `, ${cantCl} clases` : ''}. Doble toque para ver la semana.`}
+                  accessibilityLabel={`${parseInt(iso.slice(8, 10), 10)}/${iso.slice(5, 7)}, ${cantCl} clases${ocultarEvaluaciones ? '' : `, ${cantEv} evaluaciones`}. Doble toque para ver la semana.`}
                   style={{
                     flex: 1, height: ALTO_CELDA, margin: 1, borderRadius: 8, borderWidth: 1.5,
                     borderColor: esHoy ? acento : 'transparent', backgroundColor: fondo,
@@ -213,29 +216,6 @@ export function VistaMesHorario({
           <Text style={{ color: tema.texto, fontSize: 12 }}>Mostrar períodos de examen</Text>
         </TouchableOpacity>
 
-        {/* Qué puntos se dibujan */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10, paddingHorizontal: 4 }}>
-          <Text style={{ color: tema.texto, fontSize: 12 }}>Puntos:</Text>
-          <View style={{ flexDirection: 'row', borderRadius: 8, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, overflow: 'hidden' }}>
-            {([['todas', 'Todas las materias'], ['evaluaciones', 'Solo evaluaciones']] as const).map(([v, etiqueta]) => {
-              const activo = modoPuntos === v;
-              return (
-                <TouchableOpacity
-                  key={v}
-                  onPress={() => onCambiarModoPuntos(v)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: activo }}
-                  style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: activo ? acento : 'transparent' }}
-                >
-                  <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: activo ? '700' : '500' }}>
-                    {etiqueta}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
         {textosPeriodos.map(t => (
           <Text key={t} style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 4, paddingHorizontal: 4 }}>
             Período de examen: {t}
@@ -249,7 +229,7 @@ export function VistaMesHorario({
           </Text>
           {agenda.length === 0 ? (
             <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>
-              {modoPuntos === 'todas' ? 'No hay clases ni evaluaciones este día.' : 'No hay evaluaciones este día.'}
+              {ocultarEvaluaciones ? 'No hay clases este día.' : 'No hay clases ni evaluaciones este día.'}
             </Text>
           ) : agenda.map(it => {
             const esEval = it.kind === 'evaluacion';

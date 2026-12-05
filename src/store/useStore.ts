@@ -70,7 +70,6 @@ export const CONFIG_DEFAULT: Config = {
   cuelloBotellaSoloSiguiente: false,
   cuelloBotellaSemestresAdelante: 1,
   cuelloBotellaMostrarCursando: true,
-  vistaMesPuntos: 'todas',
   plazoExamenAnios: 0,
   plazoExamenAplica: 'ambas',
   semestreExpandidoMap: {},

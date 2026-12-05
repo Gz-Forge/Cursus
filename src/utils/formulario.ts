@@ -48,6 +48,24 @@ export function contarMateriasPorTipo(materias: { tipoFormacion?: string }[]): R
   return r;
 }
 
+/**
+ * Tipos que usan las materias y no están en la lista. Orden de primera aparición;
+ * ignora vacíos y no repite (sin distinguir mayúsculas, tildes ni espacios).
+ */
+export function tiposFaltantesDeMaterias(materias: { tipoFormacion?: string }[], tipos: string[]): string[] {
+  const vistos = new Set(tipos.map(normalizarTipo));
+  const faltantes: string[] = [];
+  for (const m of materias) {
+    const t = typeof m.tipoFormacion === 'string' ? m.tipoFormacion.trim() : '';
+    if (!t) continue;
+    const norm = normalizarTipo(t);
+    if (vistos.has(norm)) continue;
+    vistos.add(norm);
+    faltantes.push(t);
+  }
+  return faltantes;
+}
+
 const PREFIJO_GRUPO = '% del grupo "';
 
 /** Faltante que representa un grupo cuyas pruebas suman más que su %: `% del grupo "Prácticos"`. */

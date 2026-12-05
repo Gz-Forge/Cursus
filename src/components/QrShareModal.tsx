@@ -11,10 +11,12 @@ import { Materia } from '../types';
 interface Props {
   visible: boolean;
   materias: Materia[];
+  /** Tipos de formación de la lista de Ajustes (viajan en el QR y el archivo). */
+  tipos?: string[];
   onCerrar: () => void;
 }
 
-export function QrShareModal({ visible, materias, onCerrar }: Props) {
+export function QrShareModal({ visible, materias, tipos = [], onCerrar }: Props) {
   const tema = useTema();
   const { showError } = useAlert();
   const [paginaActual, setPaginaActual] = useState(0);
@@ -32,7 +34,7 @@ export function QrShareModal({ visible, materias, onCerrar }: Props) {
     setCargando(true);
     const id = setTimeout(() => {
       try {
-        setChunks(splitEnChunks(encodeCarrera(materiasAJson(materias))));
+        setChunks(splitEnChunks(encodeCarrera(materiasAJson(materias), tipos)));
         setCargando(false);
       } catch (e) {
         if (__DEV__) console.warn('[QrShareModal] Error al generar QR:', e);
@@ -42,7 +44,7 @@ export function QrShareModal({ visible, materias, onCerrar }: Props) {
       }
     }, 50);
     return () => clearTimeout(id);
-  }, [visible, materias]);
+  }, [visible, materias, tipos]);
 
   // Teclado (escritorio): a/d o ←/→
   useEffect(() => {
@@ -165,7 +167,7 @@ export function QrShareModal({ visible, materias, onCerrar }: Props) {
           )}
 
           <TouchableOpacity
-            onPress={() => exportarCarrera(materias)}
+            onPress={() => exportarCarrera(materias, tipos)}
             style={{ backgroundColor: tema.tarjeta, padding: 12, borderRadius: 10, width: '100%', alignItems: 'center', marginBottom: 10 }}
           >
             <Text style={{ color: tema.texto }}>📄 Compartir como .json</Text>

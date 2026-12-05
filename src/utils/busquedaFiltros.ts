@@ -73,3 +73,29 @@ export function estadoCuentaComoDisponible(estado: string, o: OpcionesDisponible
   if (estado === 'aprobado') return o.usarEstadoAprobado && o.aprobado;
   return false;
 }
+
+/**
+ * Texto del botón de un filtro: sin selección "Estado: Todos"; una opción "Estado: <nombre>";
+ * dos o más "Estado: N". `etiqueta` traduce la clave a su nombre visible.
+ */
+export function textoPillFiltro(prefijo: string, seleccion: string[], etiqueta: (x: string) => string = x => x): string {
+  if (seleccion.length === 0) return `${prefijo}: Todos`;
+  if (seleccion.length === 1) return `${prefijo}: ${etiqueta(seleccion[0])}`;
+  return `${prefijo}: ${seleccion.length}`;
+}
+
+/** Cantidad de materias por estado. */
+export function contarPorEstado(estados: string[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const e of estados) r[e] = (r[e] ?? 0) + 1;
+  return r;
+}
+
+/** Cantidad de materias por tipo de formación (las sin tipo no cuentan). */
+export function contarPorTipoFormacion(materias: { tipoFormacion?: string }[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const m of materias) {
+    if (m.tipoFormacion) r[m.tipoFormacion] = (r[m.tipoFormacion] ?? 0) + 1;
+  }
+  return r;
+}

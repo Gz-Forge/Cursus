@@ -48,15 +48,17 @@ describe('coloresPorDia', () => {
     expect(coloresPorDia([m], CFG, { tiposOcultos: ['teorica'] }).has(D)).toBe(false);
   });
 
-  it('modo evaluaciones ignora las clases y usa el color de Semana de la evaluación', () => {
+  it('usa el color de Semana de la evaluación y la oculta si el filtro oculta evaluaciones', () => {
     const m = mat(1, {
       bloques: [bl('a', D, 'teorica', 600)],
       evaluaciones: [{ id: 'e1', tipo: 'simple', nombre: 'P1', pesoEnMateria: 30, tipoNota: 'numero', nota: null, notaMaxima: 10, fecha: D, hora: 700 } as any],
     });
-    expect(coloresPorDia([m], CFG, { modo: 'evaluaciones' }).get(D)).toEqual(['#FF9800']);
+    expect(coloresPorDia([m], CFG, { tiposOcultos: ['teorica'] }).get(D)).toEqual(['#FF9800']);
     const cfg: any = { coloresHorario: { m1: { parcial: { fondo: '#111111', texto: '#fff' } } }, coloresEvaluacionesSimples: { e1: { fondo: '#222222', texto: '#fff' } } };
-    expect(coloresPorDia([m], cfg, { modo: 'evaluaciones' }).get(D)).toEqual(['#222222']);
-    expect(coloresPorDia([m], CFG, { modo: 'todas' }).get(D)).toEqual([col(1), '#FF9800']);
+    expect(coloresPorDia([m], cfg, { tiposOcultos: ['teorica'] }).get(D)).toEqual(['#222222']);
+    expect(coloresPorDia([m], CFG).get(D)).toEqual([col(1), '#FF9800']);
+    expect(coloresPorDia([m], CFG, { ocultarEvaluaciones: true }).get(D)).toEqual([col(1)]);
+    expect(coloresPorDia([m], CFG, { ocultarEvaluaciones: true, tiposOcultos: ['teorica'] }).has(D)).toBe(false);
   });
 
   it('sub-evaluaciones usan el color del grupo', () => {

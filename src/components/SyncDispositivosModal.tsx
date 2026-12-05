@@ -1,10 +1,12 @@
 // src/components/SyncDispositivosModal.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Modal, View, Text, TouchableOpacity,
   Platform, TextInput,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import Svg, { Rect, Path } from 'react-native-svg';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
@@ -68,6 +70,17 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const [code, setCode] = useState('');
   const [expiryTs, setExpiryTs] = useState(0);
   const [codigoManual, setCodigoManual] = useState('');
+  // Copiar el código al tocarlo: el recuadro se pone verde y el texto de abajo confirma un momento.
+  const [copiado, setCopiado] = useState<'ok' | 'error' | null>(null);
+  const timerCopiado = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timerCopiado.current) clearTimeout(timerCopiado.current); }, []);
+  const copiarCodigo = async (texto: string) => {
+    let ok = false;
+    try { ok = await Clipboard.setStringAsync(texto); } catch { ok = false; }
+    setCopiado(ok ? 'ok' : 'error');
+    if (timerCopiado.current) clearTimeout(timerCopiado.current);
+    timerCopiado.current = setTimeout(() => setCopiado(null), 1800);
+  };
   const [mostrarScanner, setMostrarScanner] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [errorCodigo, setErrorCodigo] = useState<CodigoError>('SYNC-01');
@@ -386,14 +399,38 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             ) : null}
 
             {/* Código escrito */}
-            <View style={{
-              backgroundColor: tema.tarjeta, borderRadius: 10,
-              paddingVertical: 10, paddingHorizontal: 24, marginBottom: 6,
-            }}>
-              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 28, fontWeight: '700', letterSpacing: 4 }}>
+            <TouchableOpacity
+              onPress={() => code && copiarCodigo(code)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Copiar código ${code ?? ''}`}
+              accessibilityHint="Copia el código al portapapeles"
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 10,
+                backgroundColor: copiado === 'ok' ? '#1f3a24' : tema.tarjeta, borderRadius: 10,
+                borderWidth: 1, borderColor: copiado === 'ok' ? '#4CAF50' : 'transparent',
+                paddingVertical: 10, paddingHorizontal: 18, marginBottom: 4,
+                ...(Platform.OS === 'web' ? { cursor: 'pointer' } as any : {}),
+              }}
+            >
+              <Text selectable={false} style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 28, fontWeight: '700', letterSpacing: 4 }}>
                 {code}
               </Text>
-            </View>
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={tema.acentoTexto ?? tema.acento} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" opacity={0.8}>
+                <Rect x={9} y={9} width={12} height={12} rx={2} />
+                <Path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+              </Svg>
+            </TouchableOpacity>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                fontSize: 11, marginBottom: 6,
+                color: copiado === 'ok' ? '#4CAF50' : copiado === 'error' ? '#F44336' : tema.textoSecundario,
+                fontWeight: copiado ? '600' : '400',
+              }}
+            >
+              {copiado === 'ok' ? 'Código copiado al portapapeles' : copiado === 'error' ? 'No se pudo copiar el código' : 'Tocá el código para copiarlo'}
+            </Text>
             <View
               style={{ width: '100%', maxWidth: 260, alignItems: 'center', marginTop: 4 }}
               accessibilityRole="timer"

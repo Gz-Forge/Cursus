@@ -22,25 +22,25 @@ const carreraGrande = Array.from({ length: 60 }, (_, i) => materiaBase(i + 1));
 
 describe('encodeCarrera / decodeCarrera (roundtrip)', () => {
   it('roundtrip con 10 materias', () => {
-    const decoded = decodeCarrera(encodeCarrera(carreraSmall));
+    const decoded = decodeCarrera(encodeCarrera(carreraSmall)).materias;
     expect(decoded).toHaveLength(10);
     expect(decoded[0].nombre).toBe('Materia 1');
   });
 
   it('roundtrip con 30 materias', () => {
-    const decoded = decodeCarrera(encodeCarrera(carreraMedia));
+    const decoded = decodeCarrera(encodeCarrera(carreraMedia)).materias;
     expect(decoded).toHaveLength(30);
     expect(decoded[29].nombre).toBe('Materia 30');
   });
 
   it('roundtrip con 60 materias', () => {
-    const decoded = decodeCarrera(encodeCarrera(carreraGrande));
+    const decoded = decodeCarrera(encodeCarrera(carreraGrande)).materias;
     expect(decoded).toHaveLength(60);
     expect(decoded[59].nombre).toBe('Materia 60');
   });
 
   it('preserva previas correctamente', () => {
-    const decoded = decodeCarrera(encodeCarrera(carreraMedia));
+    const decoded = decodeCarrera(encodeCarrera(carreraMedia)).materias;
     expect(decoded[1].previas).toContain('Materia 1');
     expect(decoded[0].previas ?? []).toHaveLength(0);
   });

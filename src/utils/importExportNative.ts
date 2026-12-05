@@ -1,15 +1,15 @@
 import { Platform } from 'react-native';
 import { Materia } from '../types';
-import { materiasAJson, MateriaJson } from './importExport';
+import { carreraAJson, leerCarreraJson, MateriaJson } from './importExport';
 import { fileIO } from './fileIO';
 
 // En móvil nativo usamos expo-file-system/sharing (comportamiento original)
 // En web/Tauri usamos fileIO (HTML download o diálogo nativo)
 
-async function exportarNativo(materias: Materia[]): Promise<void> {
+async function exportarNativo(materias: Materia[], tipos: string[]): Promise<void> {
   const FileSystem = await import('expo-file-system/legacy');
   const Sharing = await import('expo-sharing');
-  const datos = materiasAJson(materias);
+  const datos = carreraAJson(materias, tipos);
   const contenido = JSON.stringify(datos, null, 2);
   const ruta = FileSystem.documentDirectory + 'carrera.json';
   await FileSystem.writeAsStringAsync(ruta, contenido, {
@@ -21,7 +21,9 @@ async function exportarNativo(materias: Materia[]): Promise<void> {
   });
 }
 
-async function importarNativo(): Promise<MateriaJson[] | null> {
+export interface CarreraImportada { materias: MateriaJson[]; tipos: string[] }
+
+async function importarNativo(): Promise<CarreraImportada | null> {
   const FileSystem = await import('expo-file-system/legacy');
   const DocumentPicker = await import('expo-document-picker');
   const resultado = await DocumentPicker.getDocumentAsync({
@@ -40,22 +42,23 @@ async function importarNativo(): Promise<MateriaJson[] | null> {
   } catch {
     throw new Error('El archivo no contiene JSON válido');
   }
-  if (!Array.isArray(datos)) {
-    throw new Error('El archivo JSON no tiene el formato esperado (debe ser un array)');
+  const carrera = leerCarreraJson(datos);
+  if (!carrera) {
+    throw new Error('El archivo JSON no tiene el formato esperado de una carrera');
   }
-  return datos as MateriaJson[];
+  return carrera;
 }
 
-export async function exportarCarrera(materias: Materia[]): Promise<void> {
+export async function exportarCarrera(materias: Materia[], tipos: string[] = []): Promise<void> {
   if (Platform.OS !== 'web') {
-    return exportarNativo(materias);
+    return exportarNativo(materias, tipos);
   }
-  const datos = materiasAJson(materias);
+  const datos = carreraAJson(materias, tipos);
   const contenido = JSON.stringify(datos, null, 2);
   await fileIO.exportarArchivo('carrera.json', contenido);
 }
 
-export async function importarCarrera(): Promise<MateriaJson[] | null> {
+export async function importarCarrera(): Promise<CarreraImportada | null> {
   if (Platform.OS !== 'web') {
     return importarNativo();
   }
@@ -67,8 +70,9 @@ export async function importarCarrera(): Promise<MateriaJson[] | null> {
   } catch {
     throw new Error('El archivo no contiene JSON válido');
   }
-  if (!Array.isArray(datos)) {
-    throw new Error('El archivo JSON no tiene el formato esperado (debe ser un array)');
+  const carrera = leerCarreraJson(datos);
+  if (!carrera) {
+    throw new Error('El archivo JSON no tiene el formato esperado de una carrera');
   }
-  return datos as MateriaJson[];
+  return carrera;
 }

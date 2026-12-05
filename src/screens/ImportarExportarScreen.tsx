@@ -18,7 +18,7 @@ import { encodeCarrera, splitEnChunks } from '../utils/qrPayload';
 import { QrShareModal } from '../components/QrShareModal';
 import { generarQrDataUrls, descargarQrsPng, descargarQrsPdf, descargarQrsZip } from '../utils/qrDescarga';
 import { Materia, Perfil, Config } from '../types';
-import { detectarDuplicados, extraerTiposNuevos, aplicarConfigJson, mergeImportar, materiasAJson, previsualizarImportacion } from '../utils/importExport';
+import { detectarDuplicados, combinarTipos, leerCarreraJson, esCarreraObjeto, aplicarConfigJson, mergeImportar, materiasAJson, previsualizarImportacion } from '../utils/importExport';
 import { leerExportacionCompleta, esExportacionCompleta, versionExportacion, VERSION_EXPORTACION_ACTUAL, combinarConfig, resumenConfig, type PerfilImportable } from '../utils/importCompleto';
 import { sanitizarConfigImportada } from '../utils/configImport';
 import { DuplicadosModal } from '../components/DuplicadosModal';
@@ -104,7 +104,8 @@ function PanelImportar() {
   const [cargando, setCargando] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     json: MateriaJson[];
-    tiposNuevos: string[];
+    /** Tipos de formación que trae el archivo (lista de Ajustes). */
+    tiposArchivo: string[];
     /** Configuración del archivo: se aplica recién al confirmar la importación. */
     configUpdate?: Partial<Config>;
     configIgnorados?: string[];
@@ -205,8 +206,7 @@ function PanelImportar() {
         ? `\n\n⚠️ ${configIgnorados.length} ignorado(s) por inválidos:\n${configIgnorados.map(x => `• ${x}`).join('\n')}`
         : '';
       if (Array.isArray((datos as any).materias)) {
-        const tiposNuevos = extraerTiposNuevos((datos as any).materias, configUpdate.tiposFormacion ?? config.tiposFormacion);
-        setPendingImport({ json: (datos as any).materias, tiposNuevos, configUpdate, configIgnorados });
+        setPendingImport({ json: (datos as any).materias, tiposArchivo: [], configUpdate, configIgnorados });
       } else if (nCampos > 0) {
         actualizarConfig(configUpdate);
         showAlert('Configuración aplicada', `✅ ${nCampos} campo(s) aplicado(s).${avisoIgnorados}`);
@@ -217,10 +217,13 @@ function PanelImportar() {
     }
 
     // Detectar formato carrera (array con nombre + semestre)
-    if (Array.isArray(datos) && (datos as any[])[0]?.nombre && (datos as any[])[0]?.semestre !== undefined) {
-      const tiposNuevos = extraerTiposNuevos(datos as any, config.tiposFormacion);
-      setPendingImport({ json: datos as MateriaJson[], tiposNuevos });
-      return;
+    const esArrayCarrera = Array.isArray(datos) && (datos as any[])[0]?.nombre && (datos as any[])[0]?.semestre !== undefined;
+    if (esArrayCarrera || esCarreraObjeto(datos)) {
+      const carrera = leerCarreraJson(datos);
+      if (carrera) {
+        setPendingImport({ json: carrera.materias, tiposArchivo: carrera.tipos });
+        return;
+      }
     }
 
     // Exportación completa de una versión más nueva que la que entiende esta app
@@ -333,8 +336,8 @@ function PanelImportar() {
     const fresh = useStore.getState().config;
     const update: Partial<Config> = { ...(p.configUpdate ?? {}) };
     const baseTipos = update.tiposFormacion ?? fresh.tiposFormacion;
-    const nuevos = extraerTiposNuevos(p.json, baseTipos);
-    if (nuevos.length > 0) update.tiposFormacion = [...baseTipos, ...nuevos];
+    const combinados = combinarTipos(baseTipos, p.tiposArchivo, p.json);
+    if (combinados.length !== baseTipos.length) update.tiposFormacion = combinados;
     if (Object.keys(update).length > 0) actualizarConfig(update);
   };
 
@@ -903,6 +906,7 @@ function PanelMetodos({
   const [cargando, setCargando] = useState(false);
   const [mostrarQrModal, setMostrarQrModal] = useState(false);
   const [materiasQr, setMateriasQr] = useState<Materia[]>([]);
+  const [tiposQr, setTiposQr] = useState<string[]>([]);
   const [mostrarOpcionesQr, setMostrarOpcionesQr] = useState(false);
   const { reemplazarMaterias, materias: storeMaterias } = useStore();
   const [mostrarDuplicados, setMostrarDuplicados] = useState<boolean>(false);
@@ -1005,10 +1009,13 @@ function PanelMetodos({
   };
 
   /** Los QR llevan la carrera de un solo perfil: el primero de los seleccionados. */
-  const materiasDelPrimerPerfil = async (): Promise<Materia[]> => {
+  const carreraDelPrimerPerfil = async (): Promise<{ materias: Materia[]; tipos: string[] }> => {
     const primero = perfilesSelec[0];
-    if (!primero || primero.id === activo.id) return activo.materias;
-    return (await cargarPerfilEstado(primero.id)).materias ?? [];
+    if (!primero || primero.id === activo.id) {
+      return { materias: activo.materias, tipos: activo.config.tiposFormacion ?? [] };
+    }
+    const estado = await cargarPerfilEstado(primero.id);
+    return { materias: estado.materias ?? [], tipos: estado.config?.tiposFormacion ?? [] };
   };
 
   const handleQrPantalla = async () => {
@@ -1017,7 +1024,9 @@ function PanelMetodos({
       return;
     }
     try {
-      setMateriasQr(await materiasDelPrimerPerfil());
+      const c = await carreraDelPrimerPerfil();
+      setMateriasQr(c.materias);
+      setTiposQr(c.tipos);
       setMostrarQrModal(true);
     } catch (e) {
       showError('EXP-03', e);
@@ -1034,7 +1043,8 @@ function PanelMetodos({
       // Mismo contenido que el QR en pantalla: plan de carrera con créditos, previas y tipo.
       setProgreso({ paso: 1, total: 3, texto: 'preparando la carrera' });
       await pintar();
-      const encoded = encodeCarrera(materiasAJson(await materiasDelPrimerPerfil()));
+      const c = await carreraDelPrimerPerfil();
+      const encoded = encodeCarrera(materiasAJson(c.materias), c.tipos);
       const chunks = splitEnChunks(encoded);
       setProgreso({ paso: 2, total: 3, texto: `generando ${chunks.length} QR` });
       await pintar();
@@ -1171,6 +1181,7 @@ function PanelMetodos({
       <QrShareModal
         visible={mostrarQrModal}
         materias={materiasQr}
+        tipos={tiposQr}
         onCerrar={() => setMostrarQrModal(false)}
       />
 
