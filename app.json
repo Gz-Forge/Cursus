@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cursus",
     "slug": "TablaApp",
-    "version": "2.2.0",
+    "version": "2.1.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
