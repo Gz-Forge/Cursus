@@ -16,7 +16,7 @@ export interface NovedadesVersion {
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
-    version: '2.2.0',
+    version: '2.1.5',
     items: [
       'Filtros más claros en Carrera > Búsqueda: "Estado" y "Tipo" ahora son dos desplegables con casillas y la cantidad de materias de cada opción.',
       'Al exportar o compartir tu carrera por QR viajan también tus tipos de formación, con su orden y aunque no tengan materias.',
