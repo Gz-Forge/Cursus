@@ -16,6 +16,16 @@ export interface NovedadesVersion {
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.2.0',
+    items: [
+      'Filtros más claros en Carrera > Búsqueda: "Estado" y "Tipo" ahora son dos desplegables con casillas y la cantidad de materias de cada opción.',
+      'Al exportar o compartir tu carrera por QR viajan también tus tipos de formación, con su orden y aunque no tengan materias.',
+      'En Ajustes > Tipos de formación, mantené presionado "+ Agregar" 3 segundos (o clic derecho en la computadora) para sumar los tipos que usan tus materias y faltan en la lista.',
+      'Al pasar tus datos a otro dispositivo, tocá el código para copiarlo.',
+      'La vista Mes de Horarios se filtra con el botón Filtrar, igual que la semana, y ahora también oculta las evaluaciones si las desmarcás.',
+    ],
+  },
+  {
     version: '2.1.0',
     items: [
       'Plazo para dar examen: en Ajustes > Notas elegí cuántos años tenés y si aplica a reprobadas, aprobadas o ambas. Si vence antes de usar tus oportunidades, la materia pasa a recursar.',

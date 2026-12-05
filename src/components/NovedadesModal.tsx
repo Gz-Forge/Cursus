@@ -72,8 +72,18 @@ export function NovedadesModal() {
                     Versión {v.version}
                   </Text>
                 )}
+                {/* Un cambio por tarjeta, con franja de color, para que se vea dónde empieza y termina cada uno */}
                 {v.items.map((item, i) => (
-                  <Text key={i} style={{ color: tema.texto, fontSize: 14, lineHeight: 21, marginBottom: 6 }}>{item}</Text>
+                  <View
+                    key={i}
+                    style={{
+                      backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 8,
+                      borderLeftWidth: 3, borderLeftColor: tema.acentoLineas ?? tema.acento,
+                      paddingVertical: 10, paddingHorizontal: 12,
+                    }}
+                  >
+                    <Text style={{ color: tema.texto, fontSize: 14, lineHeight: 20 }}>{item}</Text>
+                  </View>
                 ))}
               </View>
             ))}
