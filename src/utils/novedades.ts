@@ -16,6 +16,17 @@ export interface NovedadesVersion {
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.1.6',
+    items: [
+      'Nuevo "Cuánto necesitás" en Editar materia: te dice qué tenés que sacar en las evaluaciones que faltan para llegar a cada estado, en la escala de cada evaluación.',
+      'Elegí entre ver todos los estados juntos (Escalera) o la nota a la que tenés que apuntar en tu próxima evaluación (Próxima), con aviso de la nota mínima.',
+      'Con "Simular notas" probás qué pasa si sacás tal nota: fijá las que ya imaginás y tocá "Completar lo justo" para ver el mínimo en el resto.',
+      'Tema personalizado: nuevo color "Barras y ventanas" para la franja de arriba de Carrera, Horarios y Métricas. La pantalla Apoyar ahora usa los colores de tu tema.',
+      'Nuevo formulario para reportar un problema o sugerir una mejora desde Apoyar, con tu dispositivo y versión ya completados.',
+      'En Ajustes, "Aprobado" solo aparece en Estados de materia si lo usás, y la aclaración de Reprobado se lee completa debajo de la tabla de umbrales.',
+    ],
+  },
+  {
     version: '2.1.5',
     items: [
       'Filtros más claros en Carrera > Búsqueda: "Estado" y "Tipo" ahora son dos desplegables con casillas y la cantidad de materias de cada opción.',
