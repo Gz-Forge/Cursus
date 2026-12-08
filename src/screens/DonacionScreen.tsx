@@ -2,10 +2,12 @@ import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import { useStore } from '../store/useStore';
-import { temaOscuro, temaClaro } from '../theme/colors';
+import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { abrirUrl } from '../utils/abrirUrl';
+import { urlReporte } from '../utils/linkReporte';
+import { isTauri } from '../utils/platform';
+import { APP_VERSION } from '../utils/novedades';
 
 // ── Reemplazá estas URLs cuando estén disponibles ──────────────────────────
 const PAYPAL_URL        = 'https://www.paypal.com/donate/?hosted_button_id=VNC65GKZYCJWL';
@@ -13,7 +15,6 @@ const GITHUB_SPONSORS_URL = 'https://github.com/sponsors/Gz-Forge';
 const PLAY_STORE_URL    = 'https://play.google.com/store/apps/details?id=com.gzforge.cursus';
 const MICROSOFT_STORE_URL = 'https://apps.microsoft.com/detail/9PJGCNX9R9BG';
 const APP_STORE_URL     = 'https://apps.apple.com/app/id/TU_APP_ID';
-const GOOGLE_FORM_URL   = 'https://forms.gle/257Bf5rb4MMyt6TVA';
 
 const TIENDAS = [
   { nombre: 'Play Store', url: PLAY_STORE_URL },
@@ -87,9 +88,8 @@ function SliderTiendas({ indice, onCambiar, paginas, acento, texto, textoSecunda
 }
 
 export function DonacionScreen() {
-  // Siempre usa el tema base (claro u oscuro), nunca el tema personalizado
-  const configTema = useStore(s => s.config.tema);
-  const tema = configTema === 'claro' ? temaClaro : temaOscuro;
+  // 2.1.6: usa el tema activo, incluido el personalizado, como las demás pantallas.
+  const tema = useTema();
   const isWeb = Platform.OS === 'web';
   const { showAlert } = useAlert();
   const [tiendaResena, setTiendaResena] = useState(0);
@@ -130,7 +130,7 @@ export function DonacionScreen() {
           <SliderTiendas
             indice={tiendaResena}
             onCambiar={setTiendaResena}
-            acento={tema.acento}
+            acento={tema.acentoTexto ?? tema.acento}
             texto={tema.texto}
             textoSecundario={tema.textoSecundario}
             borde={tema.borde}
@@ -141,10 +141,10 @@ export function DonacionScreen() {
             style={{
               backgroundColor: tema.tarjeta, paddingVertical: 14,
               borderRadius: 12, width: '100%', alignItems: 'center',
-              borderWidth: 1.5, borderColor: tema.acento,
+              borderWidth: 1.5, borderColor: tema.acentoLineas ?? tema.acento,
             }}
           >
-            <Text style={{ color: tema.acento, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 15 }}>
               ⭐  Reseñar en {TIENDAS[tiendaResena].nombre}
             </Text>
           </TouchableOpacity>
@@ -168,7 +168,7 @@ export function DonacionScreen() {
           <SliderTiendas
             indice={tiendaQr}
             onCambiar={setTiendaQr}
-            acento={tema.acento}
+            acento={tema.acentoTexto ?? tema.acento}
             texto={tema.texto}
             textoSecundario={tema.textoSecundario}
             borde={tema.borde}
@@ -245,15 +245,18 @@ export function DonacionScreen() {
           </Text>
 
           <TouchableOpacity
-            onPress={() => abrir(GOOGLE_FORM_URL)}
+            onPress={() => abrir(urlReporte(
+              isTauri() ? 'Windows (Microsoft Store)' : Platform.OS === 'android' ? 'Android' : null,
+              APP_VERSION,
+            ))}
             activeOpacity={0.85}
             style={{
               backgroundColor: tema.tarjeta, paddingVertical: 14,
               borderRadius: 12, width: '100%', alignItems: 'center',
-              borderWidth: 1.5, borderColor: tema.acento,
+              borderWidth: 1.5, borderColor: tema.acentoLineas ?? tema.acento,
             }}
           >
-            <Text style={{ color: tema.acento, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 15 }}>
               📝  Abrir formulario
             </Text>
           </TouchableOpacity>

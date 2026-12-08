@@ -148,7 +148,9 @@ export function ConfigScreen() {
   const [colorLote, setColorLote] = useState<Record<string, ColorBloque>>({});
   const [estadoExpandido, setEstadoExpandido] = useState<EstadoMateria | null>(null);
   const { getColor, getIcono, getLabel } = useEstadoEstilo();
-  const ORDEN_ESTADOS_CONFIG: EstadoMateria[] = ['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'];
+  // "Aprobado" solo se puede personalizar si el estado está encendido en Notas (igual que en la tabla de umbrales).
+  const ORDEN_ESTADOS_CONFIG: EstadoMateria[] = (['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'] as EstadoMateria[])
+    .filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
   const navigation = useNavigation<any>();
   const scrollConfigRef = useRef<any>(null);
   const [mostrarLogros, setMostrarLogros] = useState(false);
@@ -288,8 +290,8 @@ export function ConfigScreen() {
     );
   };
 
-  const toggle = (label: string, key: 'usarEstadoAprobado' | 'aprobadoHabilitaPrevias' | 'mostrarNombreCompletoEnBloque' | 'mostrarFelicitaciones' | 'mostrarFelicitacionesAnio' | 'horarioMostrarLineaHoraActual' | 'barraProgresoEvaluaciones' | 'encabezadoSemestreCreditos' | 'horarioCuentaRegresiva' | 'mostrarNovedadesAlActualizar', descripcion?: string, ejemplo?: string) => {
-    const val = config[key] ?? (key === 'horarioCuentaRegresiva' || key === 'mostrarNovedadesAlActualizar');
+  const toggle = (label: string, key: 'usarEstadoAprobado' | 'aprobadoHabilitaPrevias' | 'mostrarNombreCompletoEnBloque' | 'mostrarFelicitaciones' | 'mostrarFelicitacionesAnio' | 'horarioMostrarLineaHoraActual' | 'barraProgresoEvaluaciones' | 'mostrarCuantoNecesitas' | 'encabezadoSemestreCreditos' | 'horarioCuentaRegresiva' | 'mostrarNovedadesAlActualizar', descripcion?: string, ejemplo?: string) => {
+    const val = config[key] ?? (key === 'horarioCuentaRegresiva' || key === 'mostrarNovedadesAlActualizar' || key === 'mostrarCuantoNecesitas');
     return (
       <View style={{ marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -842,6 +844,33 @@ export function ConfigScreen() {
               'Barra de progreso de notas',
               'barraProgresoEvaluaciones',
               'Muestra en Editar materia una barra con tu avance sobre los umbrales de aprobación y exoneración',
+            )}
+          </Ancla>
+          <Ancla id="cuanto-necesitas">
+            {toggle(
+              'Cuánto necesitás',
+              'mostrarCuantoNecesitas',
+              'Muestra en Editar materia cuánto tenés que sacar en las evaluaciones que faltan para llegar a cada estado',
+            )}
+            {config.mostrarCuantoNecesitas !== false && (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                {([['escalera', 'Escalera'], ['proxima', 'Próxima']] as const).map(([v, label]) => {
+                  const activo = (config.cuantoNecesitasVista ?? 'escalera') === v;
+                  return (
+                    <TouchableOpacity
+                      key={v}
+                      onPress={() => actualizarConfig({ cuantoNecesitasVista: v })}
+                      style={{
+                        flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center',
+                        backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : tema.superficie,
+                        borderWidth: 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,
+                      }}
+                    >
+                      <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             )}
           </Ancla>
 

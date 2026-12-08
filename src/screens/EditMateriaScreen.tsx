@@ -10,6 +10,7 @@ import { useTema } from '../theme/ThemeContext';
 import { Materia, Evaluacion, BloqueHorario, TipoBloque, TipoNota, RegistroFalta } from '../types';
 import { EvaluacionItem } from '../components/EvaluacionItem';
 import { BarraProgresoNotas } from '../components/BarraProgresoNotas';
+import { CuantoNecesitas } from '../components/CuantoNecesitas';
 import { EvaluacionesQrModal } from '../components/EvaluacionesQrModal';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { EvaluacionesRecibidasModal } from '../components/EvaluacionesRecibidasModal';
@@ -980,6 +981,7 @@ export function EditMateriaScreen() {
               esNotaExamen={form.esNotaExamen}
               oportunidadesExamen={form.oportunidadesExamen}
             />
+            <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
             {avisoPeso(form.evaluaciones) && (
               <Text style={{ color: '#FF9800', fontSize: 12, marginBottom: 8 }}>{avisoPeso(form.evaluaciones)}</Text>
             )}

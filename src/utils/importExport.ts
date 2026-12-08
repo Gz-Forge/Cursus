@@ -528,6 +528,8 @@ TARJETAS DE MATERIAS:
 
 EVALUACIONES:
 - barraProgresoEvaluaciones (true/false): mostrar, al editar una materia, una barra con el avance de la nota sobre los umbrales de aprobación y exoneración.
+- mostrarCuantoNecesitas (true/false): mostrar, al editar una materia, una tarjeta "Cuánto necesitás" con lo que hay que sacar en las evaluaciones pendientes para llegar a cada estado.
+- cuantoNecesitasVista ("escalera" o "proxima"): vista de esa tarjeta: todos los estados a la vez, o lo que hay que sacar en la próxima evaluación.
 
 CARRERA Y MÉTRICAS (1.9.0):
 - encabezadoSemestreEstilo ("materias", "barra", "iconos" o "anillo"): cómo resumir el avance en el encabezado de cada semestre.
@@ -998,6 +1000,8 @@ export function aplicarConfigJson(
   bool('horarioMostrarEvaluaciones');
   bool('horarioMostrarLineaHoraActual');
   bool('barraProgresoEvaluaciones');
+  bool('mostrarCuantoNecesitas');
+  oneOf('cuantoNecesitasVista', ['escalera', 'proxima']);
   bool('horarioCuentaRegresiva');
   oneOf('idioma', ['es']);
   bool('mostrarNovedadesAlActualizar');
@@ -1074,6 +1078,8 @@ export function configAJson(config: import('../types').Config): Record<string, u
     horarioPrimerDia: config.horarioPrimerDia,
     horarioMostrarLineaHoraActual: config.horarioMostrarLineaHoraActual,
     barraProgresoEvaluaciones: config.barraProgresoEvaluaciones,
+    mostrarCuantoNecesitas: config.mostrarCuantoNecesitas ?? true,
+    cuantoNecesitasVista: config.cuantoNecesitasVista ?? 'escalera',
     horarioCuentaRegresiva: config.horarioCuentaRegresiva ?? true,
     idioma: config.idioma ?? 'es',
     mostrarNovedadesAlActualizar: config.mostrarNovedadesAlActualizar ?? true,
@@ -1215,6 +1221,12 @@ CAMPOS DE CONFIGURACIÓN:
 30. barraProgresoEvaluaciones (true/false)
     En la pantalla de edición de una materia, ¿mostrar una barra de progreso con el avance de la nota sobre los umbrales de aprobación y exoneración?
 
+30a. mostrarCuantoNecesitas (true/false)
+    En la pantalla de edición de una materia, ¿mostrar la tarjeta "Cuánto necesitás" con lo que hay que sacar en las evaluaciones que faltan para llegar a cada estado?
+
+30b. cuantoNecesitasVista ("escalera" o "proxima")
+    Vista por defecto de esa tarjeta: "escalera" muestra todos los estados a la vez; "proxima" muestra lo que hay que sacar en la próxima evaluación.
+
 31. metricasProgresoEstilo ("lista" o "anillo")
     En Métricas, ¿cómo ver el progreso general? "lista": filas con cifras. "anillo": un anillo con el % de créditos y cuatro cifras.
 
@@ -1297,6 +1309,8 @@ FORMATO DEL JSON A GENERAR (incluí solo los campos confirmados):
   "tarjetaCreditosExtendida": "ambos",
   "tarjetaMostrarToggleCursando": true,
   "barraProgresoEvaluaciones": true,
+  "mostrarCuantoNecesitas": true,
+  "cuantoNecesitasVista": "escalera",
   "metricasProgresoEstilo": "anillo",
   "notasObtenidasEje": "completo",
   "metricasLineasUmbral": true,
@@ -1541,6 +1555,8 @@ Campos disponibles (los más comunes):
 - tarjetaPrevias ("todas", "faltantes" o "ninguna"): previas visibles en tarjeta.
 - tarjetaCreditosBadge ("da", "necesita" o "ambos"): badge de créditos en tarjeta.
 - barraProgresoEvaluaciones (true/false): barra de progreso de notas al editar una materia.
+- mostrarCuantoNecesitas (true/false): tarjeta "Cuánto necesitás" al editar una materia.
+- cuantoNecesitasVista ("escalera" o "proxima"): vista de esa tarjeta.
 - horarioCuentaRegresiva (true/false): cuenta regresiva en las evaluaciones del horario.
 - idioma ("es"): idioma de la app.
 - mostrarNovedadesAlActualizar (true/false): abrir las novedades al actualizar la app.`;

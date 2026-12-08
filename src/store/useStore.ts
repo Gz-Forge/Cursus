@@ -58,6 +58,8 @@ export const CONFIG_DEFAULT: Config = {
   horarioFiltroOcultarEvaluaciones: false,
   horarioMostrarLineaHoraActual: true,
   barraProgresoEvaluaciones: true,
+  mostrarCuantoNecesitas: true,
+  cuantoNecesitasVista: 'escalera',
   encabezadoSemestreEstilo: 'materias',
   encabezadoSemestreCreditos: false,
   encabezadoSemestreCreditosCuenta: 'exonerados',
