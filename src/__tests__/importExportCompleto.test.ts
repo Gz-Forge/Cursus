@@ -93,6 +93,8 @@ const CONFIG_COMPLETA: Required<Config> = {
   disponiblesModalIncluirRecursar: true,
   disponiblesModalIncluirPorCursar: true,
   barraProgresoEvaluaciones: false,
+  mostrarCuantoNecesitas: false,
+  cuantoNecesitasVista: 'proxima',
   encabezadoSemestreEstilo: 'barra',
   encabezadoSemestreCreditos: true,
   encabezadoSemestreCreditosCuenta: 'exonerados_aprobados',

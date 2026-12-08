@@ -279,6 +279,8 @@ export interface Config {
   /** 2.0.1: id del tema guardado activo (cuando tema === 'personalizado'). */
   temaGuardadoActivoId?: string;
   barraProgresoEvaluaciones?: boolean;         // default true — barra de progreso de notas en Editar/Crear materia
+  mostrarCuantoNecesitas?: boolean;            // 2.1.6: default true — tarjeta "Cuánto necesitás" en Editar materia
+  cuantoNecesitasVista?: 'escalera' | 'proxima'; // 2.1.6: vista de la tarjeta "Cuánto necesitás" (default 'escalera')
   encabezadoSemestreEstilo?: 'materias' | 'barra' | 'iconos' | 'anillo'; // 1.9.0: resumen en el encabezado de cada semestre (default 'materias')
   encabezadoSemestreCreditos?: boolean;        // 1.9.0: mostrar créditos obtenidos/total en el encabezado del semestre (default false)
   encabezadoSemestreCreditosCuenta?: 'exonerados' | 'exonerados_aprobados'; // 1.9.0: qué cuenta como crédito obtenido en el encabezado (default 'exonerados')

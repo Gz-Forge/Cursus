@@ -226,6 +226,8 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   disponiblesModalIncluirRecursar: bool,
   disponiblesModalIncluirPorCursar: bool,
   barraProgresoEvaluaciones: bool,
+  mostrarCuantoNecesitas: bool,
+  cuantoNecesitasVista: uno('escalera', 'proxima'),
   encabezadoSemestreEstilo: uno('materias', 'barra', 'iconos', 'anillo'),
   encabezadoSemestreCreditos: bool,
   encabezadoSemestreCreditosCuenta: uno('exonerados', 'exonerados_aprobados'),
