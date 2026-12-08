@@ -5,6 +5,9 @@ import QRCode from 'react-native-qrcode-svg';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { abrirUrl } from '../utils/abrirUrl';
+import { urlReporte } from '../utils/linkReporte';
+import { isTauri } from '../utils/platform';
+import { APP_VERSION } from '../utils/novedades';
 
 // ── Reemplazá estas URLs cuando estén disponibles ──────────────────────────
 const PAYPAL_URL        = 'https://www.paypal.com/donate/?hosted_button_id=VNC65GKZYCJWL';
@@ -12,7 +15,6 @@ const GITHUB_SPONSORS_URL = 'https://github.com/sponsors/Gz-Forge';
 const PLAY_STORE_URL    = 'https://play.google.com/store/apps/details?id=com.gzforge.cursus';
 const MICROSOFT_STORE_URL = 'https://apps.microsoft.com/detail/9PJGCNX9R9BG';
 const APP_STORE_URL     = 'https://apps.apple.com/app/id/TU_APP_ID';
-const GOOGLE_FORM_URL   = 'https://forms.gle/257Bf5rb4MMyt6TVA';
 
 const TIENDAS = [
   { nombre: 'Play Store', url: PLAY_STORE_URL },
@@ -243,7 +245,10 @@ export function DonacionScreen() {
           </Text>
 
           <TouchableOpacity
-            onPress={() => abrir(GOOGLE_FORM_URL)}
+            onPress={() => abrir(urlReporte(
+              isTauri() ? 'Windows (Microsoft Store)' : Platform.OS === 'android' ? 'Android' : null,
+              APP_VERSION,
+            ))}
             activeOpacity={0.85}
             style={{
               backgroundColor: tema.tarjeta, paddingVertical: 14,
