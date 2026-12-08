@@ -2,8 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import { useStore } from '../store/useStore';
-import { temaOscuro, temaClaro } from '../theme/colors';
+import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { abrirUrl } from '../utils/abrirUrl';
 
@@ -87,9 +86,8 @@ function SliderTiendas({ indice, onCambiar, paginas, acento, texto, textoSecunda
 }
 
 export function DonacionScreen() {
-  // Siempre usa el tema base (claro u oscuro), nunca el tema personalizado
-  const configTema = useStore(s => s.config.tema);
-  const tema = configTema === 'claro' ? temaClaro : temaOscuro;
+  // 2.1.6: usa el tema activo, incluido el personalizado, como las demás pantallas.
+  const tema = useTema();
   const isWeb = Platform.OS === 'web';
   const { showAlert } = useAlert();
   const [tiendaResena, setTiendaResena] = useState(0);
@@ -130,7 +128,7 @@ export function DonacionScreen() {
           <SliderTiendas
             indice={tiendaResena}
             onCambiar={setTiendaResena}
-            acento={tema.acento}
+            acento={tema.acentoTexto ?? tema.acento}
             texto={tema.texto}
             textoSecundario={tema.textoSecundario}
             borde={tema.borde}
@@ -141,10 +139,10 @@ export function DonacionScreen() {
             style={{
               backgroundColor: tema.tarjeta, paddingVertical: 14,
               borderRadius: 12, width: '100%', alignItems: 'center',
-              borderWidth: 1.5, borderColor: tema.acento,
+              borderWidth: 1.5, borderColor: tema.acentoLineas ?? tema.acento,
             }}
           >
-            <Text style={{ color: tema.acento, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 15 }}>
               ⭐  Reseñar en {TIENDAS[tiendaResena].nombre}
             </Text>
           </TouchableOpacity>
@@ -168,7 +166,7 @@ export function DonacionScreen() {
           <SliderTiendas
             indice={tiendaQr}
             onCambiar={setTiendaQr}
-            acento={tema.acento}
+            acento={tema.acentoTexto ?? tema.acento}
             texto={tema.texto}
             textoSecundario={tema.textoSecundario}
             borde={tema.borde}
@@ -250,10 +248,10 @@ export function DonacionScreen() {
             style={{
               backgroundColor: tema.tarjeta, paddingVertical: 14,
               borderRadius: 12, width: '100%', alignItems: 'center',
-              borderWidth: 1.5, borderColor: tema.acento,
+              borderWidth: 1.5, borderColor: tema.acentoLineas ?? tema.acento,
             }}
           >
-            <Text style={{ color: tema.acento, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 15 }}>
               📝  Abrir formulario
             </Text>
           </TouchableOpacity>

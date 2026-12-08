@@ -168,6 +168,8 @@ export interface TemaPersonalizado {
   acentoLineas?:   string;   // border*Color: + líneas finas (separadores, línea de hora)
   acentoGraficos?: string;   // charts en MetricsScreen (frontColor, dataPointsColor, etc.)
   borde: string;
+  /** 2.1.6: franja de arriba de Carrera/Horarios/Métricas y ventanas que suben desde abajo. Si falta, se usa `fondo`. */
+  superficie?: string;
   // Per-screen color overrides (fallback: global values above)
   coloresCarrera?: ColoresScreen;
   coloresHorario?: ColoresScreen;

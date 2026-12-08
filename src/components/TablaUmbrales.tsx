@@ -65,10 +65,10 @@ export function TablaUmbrales() {
     intentar(clave, pct);
   };
 
-  const filas: { estado: EstadoMateria; clave: ClaveUmbral; nota?: string }[] = [
+  const filas: { estado: EstadoMateria; clave: ClaveUmbral }[] = [
     { estado: 'exonerado', clave: 'umbralExoneracion' },
     ...(usarAprobado ? [{ estado: 'aprobado' as EstadoMateria, clave: 'umbralAprobacion' as ClaveUmbral }] : []),
-    { estado: 'reprobado', clave: 'umbralPorExamen', nota: 'va a examen' },
+    { estado: 'reprobado', clave: 'umbralPorExamen' },
   ];
   const tramos = tramosUmbrales(actuales, usarAprobado);
   const cortes = tramos.slice(1).map(t => t.desde);
@@ -121,7 +121,6 @@ export function TablaUmbrales() {
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: getColor(f.estado) }} />
               <Text style={{ color: tema.texto, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
                 {getIcono(f.estado)} {getLabelSingular(f.estado)}
-                {f.nota ? <Text style={{ color: tema.textoSecundario, fontSize: 11 }}> ({f.nota})</Text> : null}
               </Text>
             </View>
             {input(campos[`${f.clave}:pct`] ?? '', t => onPct(f.clave, t), `${getLabelSingular(f.estado)} desde porcentaje`)}
@@ -138,6 +137,13 @@ export function TablaUmbrales() {
             </Text>
           </Text>
         </View>
+      </View>
+      {/* Aclaración aparte: al lado del nombre se cortaba en pantallas angostas */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+        <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: getColor('reprobado'), marginRight: 6 }} />
+        <Text style={{ color: tema.textoSecundario, fontSize: 12, flexShrink: 1 }}>
+          <Text style={{ fontWeight: '700' }}>{getLabelSingular('reprobado')}</Text>: desde ese porcentaje la materia va a examen.
+        </Text>
       </View>
       {error && (
         <Text style={{ color: '#F44336', fontSize: 12, marginTop: 6 }} accessibilityLiveRegion="polite">

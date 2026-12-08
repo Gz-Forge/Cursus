@@ -148,7 +148,9 @@ export function ConfigScreen() {
   const [colorLote, setColorLote] = useState<Record<string, ColorBloque>>({});
   const [estadoExpandido, setEstadoExpandido] = useState<EstadoMateria | null>(null);
   const { getColor, getIcono, getLabel } = useEstadoEstilo();
-  const ORDEN_ESTADOS_CONFIG: EstadoMateria[] = ['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'];
+  // "Aprobado" solo se puede personalizar si el estado está encendido en Notas (igual que en la tabla de umbrales).
+  const ORDEN_ESTADOS_CONFIG: EstadoMateria[] = (['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'] as EstadoMateria[])
+    .filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
   const navigation = useNavigation<any>();
   const scrollConfigRef = useRef<any>(null);
   const [mostrarLogros, setMostrarLogros] = useState(false);

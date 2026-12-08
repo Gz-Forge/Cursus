@@ -442,6 +442,8 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
   const [tab, setTab] = useState<'carrera' | 'semestre' | 'busqueda'>('carrera');
   const isWeb = Platform.OS === 'web';
   const [modoSearch, setModoSearch] = useState<'nombre' | 'es_previa' | 'sus_previas'>('nombre');
+  // Franja de arriba: color "Barras y ventanas" si está elegido; si no, se ve el fondo.
+  const barra = t.superficie ?? 'transparent';
 
   const semestresData = [
     {
@@ -479,14 +481,14 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
     <PreviewWrapper draft={draft} fondo={fondo}>
       {/* Selector de perfil */}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 8,
-        borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 8 }}>
+        borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 8, backgroundColor: barra }}>
         <Text style={{ color: t.acentoTexto ?? t.acento, fontSize: 13, fontWeight: '700' }}>⚡</Text>
         <Text style={{ color: t.texto, fontSize: 13, fontWeight: '600', marginLeft: 4 }}>Ing. Informática</Text>
         <Text style={{ color: t.textoSecundario, fontSize: 11, marginLeft: 4 }}>▼</Text>
       </View>
       {/* Resumen */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 10,
-        borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 8 }}>
+        borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 8, backgroundColor: barra }}>
         {[{ valor: '45', label: 'Créditos' }, { valor: '3', label: getLabel('exonerado') }, { valor: '5', label: 'Disponibles' }].map(s => (
           <View key={s.label} style={{ alignItems: 'center' }}>
             <Text style={{ color: t.texto, fontSize: 22, fontWeight: '700' }}>{s.valor}</Text>
@@ -495,7 +497,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
         ))}
       </View>
       {/* Tabs */}
-      <View style={{ flexDirection: 'row', marginBottom: 10, borderBottomWidth: 1, borderBottomColor: t.borde }}>
+      <View style={{ flexDirection: 'row', marginBottom: 10, borderBottomWidth: 1, borderBottomColor: t.borde, backgroundColor: barra }}>
         {(['carrera', 'semestre', 'busqueda'] as const).map(v => (
           <TouchableOpacity key={v} onPress={() => setTab(v)}
             style={{ flex: 1, paddingVertical: 8, alignItems: 'center',
@@ -663,7 +665,7 @@ function HorarioPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
     <PreviewWrapper draft={draft} fondo={fondo}>
       {/* Navegación de semana */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 6 }}>
+        paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 6, backgroundColor: t.superficie ?? 'transparent' }}>
         <Text style={{ color: t.acentoTexto ?? t.acento, fontSize: 20 }}>◀</Text>
         <View style={{ alignItems: 'center' }}>
           <Text style={{ color: t.texto, fontWeight: '700', fontSize: 13 }}>21/04 — 27/04</Text>
@@ -773,7 +775,7 @@ function MetricasPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fo
   return (
     <PreviewWrapper draft={draft} fondo={fondo}>
       {/* Tabs */}
-      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 2, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 2, alignItems: 'center', backgroundColor: t.superficie ?? 'transparent' }}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {(['general', 'graficos'] as const).map(p => (
             <TouchableOpacity key={p} onPress={() => setPanel(p)}
@@ -1484,6 +1486,14 @@ export function TemaPersonalizadoScreen() {
             <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>COLORES GLOBALES</Text>
             <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
               <ColorInput label="Tarjeta / panel"   value={draft.tarjeta}         onChange={v => actualizarDraft({ tarjeta: v })} />
+              <ColorInput
+                label="Barras y ventanas"
+                value={draft.superficie ?? draft.fondo}
+                onChange={v => actualizarDraft({ superficie: v })}
+              />
+              <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: -4, marginBottom: 8 }}>
+                Franja de arriba de Carrera, Horarios y Métricas, y ventanas que suben desde abajo.
+              </Text>
               <ColorInput label="Texto principal"   value={draft.texto}           onChange={v => actualizarDraft({ texto: v })} />
               <ColorInput label="Texto secundario"  value={draft.textoSecundario} onChange={v => actualizarDraft({ textoSecundario: v })} />
               <ColorInput label="Borde / separador" value={draft.borde}           onChange={v => actualizarDraft({ borde: v })} />
