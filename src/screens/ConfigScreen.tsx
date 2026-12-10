@@ -854,7 +854,7 @@ export function ConfigScreen() {
             )}
             {config.mostrarCuantoNecesitas !== false && (
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-                {([['escalera', 'Escalera'], ['proxima', 'Próxima']] as const).map(([v, label]) => {
+                {([['escalera', 'Panorama'], ['proxima', 'Próxima prueba']] as const).map(([v, label]) => {
                   const activo = (config.cuantoNecesitasVista ?? 'escalera') === v;
                   return (
                     <TouchableOpacity

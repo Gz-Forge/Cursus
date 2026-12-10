@@ -529,7 +529,7 @@ TARJETAS DE MATERIAS:
 EVALUACIONES:
 - barraProgresoEvaluaciones (true/false): mostrar, al editar una materia, una barra con el avance de la nota sobre los umbrales de aprobación y exoneración.
 - mostrarCuantoNecesitas (true/false): mostrar, al editar una materia, una tarjeta "Cuánto necesitás" con lo que hay que sacar en las evaluaciones pendientes para llegar a cada estado.
-- cuantoNecesitasVista ("escalera" o "proxima"): vista de esa tarjeta: todos los estados a la vez, o lo que hay que sacar en la próxima evaluación.
+- cuantoNecesitasVista ("escalera" o "proxima"): vista de esa tarjeta: "escalera" es la vista Panorama (todos los estados a la vez) y "proxima" la vista Próxima prueba (lo que hay que sacar en la próxima evaluación).
 
 CARRERA Y MÉTRICAS (1.9.0):
 - encabezadoSemestreEstilo ("materias", "barra", "iconos" o "anillo"): cómo resumir el avance en el encabezado de cada semestre.
@@ -1225,7 +1225,7 @@ CAMPOS DE CONFIGURACIÓN:
     En la pantalla de edición de una materia, ¿mostrar la tarjeta "Cuánto necesitás" con lo que hay que sacar en las evaluaciones que faltan para llegar a cada estado?
 
 30b. cuantoNecesitasVista ("escalera" o "proxima")
-    Vista por defecto de esa tarjeta: "escalera" muestra todos los estados a la vez; "proxima" muestra lo que hay que sacar en la próxima evaluación.
+    Vista por defecto de esa tarjeta: "escalera" es la vista Panorama (todos los estados a la vez); "proxima" es la vista Próxima prueba (lo que hay que sacar en la próxima evaluación).
 
 31. metricasProgresoEstilo ("lista" o "anillo")
     En Métricas, ¿cómo ver el progreso general? "lista": filas con cifras. "anillo": un anillo con el % de créditos y cuatro cifras.
