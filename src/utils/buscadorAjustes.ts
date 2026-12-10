@@ -28,7 +28,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
   { id: 'estado-aprobado', texto: 'Usar estado "Aprobado"', panel: 'notas', claves: ['estados', 'exonerado', 'separado'] },
   { id: 'aprobado-habilita-previas', texto: '"Aprobado" habilita previas', panel: 'notas', claves: ['correlativas', 'previas', 'desbloquear'] },
   { id: 'barra-progreso-notas', texto: 'Barra de progreso de notas', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'avance'] },
-  { id: 'cuanto-necesitas', texto: 'Cuánto necesitás', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'nota necesaria', 'simulador', 'escalera', 'proxima', 'cuanto necesito sacar'] },
+  { id: 'cuanto-necesitas', texto: 'Cuánto necesitás', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'nota necesaria', 'simulador', 'escalera', 'proxima', 'panorama', 'proxima prueba', 'cuanto necesito sacar'] },
   { id: 'tipos-formacion', texto: 'Tipos de formación', panel: 'notas', claves: ['categorias', 'basica', 'especifica', 'tipo de materia'] },
 
   // ── Horario ──────────────────────────────────────────────────────────────
