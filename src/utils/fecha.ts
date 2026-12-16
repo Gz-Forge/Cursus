@@ -31,3 +31,10 @@ export function formatearCuentaRegresiva(ms: number): string {
   const seg = totalSeg % 60;
   return `${min}:${String(seg).padStart(2, '0')}`;
 }
+
+/** "16/12/2026 a las 15:30", en hora local. */
+export function formatearFechaHora(ms: number): string {
+  const d = new Date(ms);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} a las ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+}
