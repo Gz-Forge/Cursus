@@ -142,7 +142,7 @@
   <!-- ══════════════ ESPAÑOL ══════════════ -->
   <div class="lang-section active" id="lang-es">
     <h1>Política de Privacidad</h1>
-    <p class="updated">Última actualización: 31 de mayo de 2026</p>
+    <p class="updated">Última actualización: 16 de diciembre de 2026</p>
 
     <p>
       Esta política de privacidad describe cómo <strong>Cursus</strong>
@@ -151,11 +151,8 @@
     </p>
 
     <h2>1. Información que recopilamos</h2>
+    <p>Cursus no tiene cuentas de usuario ni inicio de sesión: no pide correo electrónico ni contraseña de acceso.</p>
     <ul>
-      <li>
-        <strong>Datos de cuenta:</strong> dirección de correo electrónico y
-        contraseña, utilizados para autenticación mediante Supabase.
-      </li>
       <li>
         <strong>Datos académicos:</strong> materias, notas, evaluaciones, horario,
         configuraciones y perfiles que el usuario ingresa voluntariamente en la aplicación.
@@ -170,7 +167,7 @@
     <h2>2. Cómo usamos la información</h2>
     <ul>
       <li>Proveer las funcionalidades de la aplicación.</li>
-      <li>Permitir el inicio de sesión y la gestión de múltiples perfiles locales.</li>
+      <li>Permitir la gestión de múltiples perfiles locales.</li>
       <li>
         Generar códigos QR para compartir datos académicos (materias, evaluaciones,
         horario, configuración) directamente entre dispositivos o usuarios, sin
@@ -180,25 +177,31 @@
         Permitir la exportación e importación de datos académicos en formato .json
         como respaldo local.
       </li>
+      <li>
+        Crear copias de seguridad automáticas y manuales de los datos académicos.
+      </li>
       <li>Facilitar la sincronización puntual entre dispositivos cuando el usuario la solicita explícitamente.</li>
       <li>No vendemos ni compartimos datos personales con terceros.</li>
     </ul>
 
     <h2>3. Almacenamiento y seguridad</h2>
     <p>
-      Los datos de cuenta se almacenan de forma segura en
-      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>,
-      que utiliza cifrado en tránsito (TLS) y en reposo.
-    </p>
-    <p>
       Los <strong>datos académicos</strong> (materias, notas, evaluaciones, horario,
       configuraciones) se guardan <strong>únicamente de forma local en el dispositivo</strong>.
       No existe sincronización en tiempo real ni almacenamiento permanente en la nube de estos datos.
     </p>
+    <p>
+      Las <strong>copias de seguridad</strong> se guardan en el dispositivo y, si el usuario lo elige,
+      en una carpeta que él selecciona. También puede enviarlas a otra aplicación, como Google Drive,
+      con el menú de compartir de su sistema. Cursus no accede a esas cuentas. Una vez que el archivo
+      sale de la aplicación, o si la carpeta se sincroniza con otro servicio, se aplica la política
+      de privacidad de ese servicio. Los archivos de copia no están cifrados.
+    </p>
     <div class="highlight">
       Cuando el usuario inicia manualmente una sincronización entre dispositivos,
       los datos académicos se <strong>cifran en el dispositivo con una contraseña elegida
-      por el usuario</strong> (cifrado de extremo a extremo) antes de ser enviados al servidor.
+      por el usuario</strong> (cifrado de extremo a extremo) antes de ser enviados al servidor, alojado en
+      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>.
       Los datos cifrados se almacenan de forma <strong>temporal</strong> durante un máximo
       de <strong>10 minutos</strong> y son de <strong>uso único</strong>: una vez que el
       dispositivo receptor los descarga y aplica, son <strong>eliminados del servidor de
@@ -209,10 +212,9 @@
 
     <h2>4. Retención de datos</h2>
     <p>
-      Los datos de cuenta se conservan mientras el usuario mantenga su cuenta activa.
-      Los datos académicos nunca se retienen en el servidor más allá del proceso de
-      sincronización. El usuario puede eliminar su cuenta en cualquier momento
-      contactándonos.
+      Los datos académicos se conservan en el dispositivo hasta que el usuario los borra desde
+      la aplicación o la desinstala. Nunca se retienen en el servidor más allá del proceso de
+      sincronización. Las copias guardadas fuera de la aplicación las conserva y borra el usuario.
     </p>
 
     <h2>5. Menores de edad</h2>
@@ -237,7 +239,7 @@
   <!-- ══════════════ ENGLISH ══════════════ -->
   <div class="lang-section" id="lang-en">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: May 31, 2026</p>
+    <p class="updated">Last updated: December 16, 2026</p>
 
     <p>
       This privacy policy describes how <strong>Cursus</strong>
@@ -245,11 +247,8 @@
     </p>
 
     <h2>1. Information We Collect</h2>
+    <p>Cursus has no user accounts or login: it does not ask for an email address or an access password.</p>
     <ul>
-      <li>
-        <strong>Account data:</strong> email address and password, used for
-        authentication via Supabase.
-      </li>
       <li>
         <strong>Academic data:</strong> courses, grades, assessments, schedules,
         settings, and profiles voluntarily entered by the user in the app.
@@ -264,7 +263,7 @@
     <h2>2. How We Use Your Information</h2>
     <ul>
       <li>To provide the app's core functionality.</li>
-      <li>To enable login and management of multiple local profiles.</li>
+      <li>To enable management of multiple local profiles.</li>
       <li>
         To generate QR codes for sharing academic data (courses, assessments,
         schedules, settings) directly between devices or users, without server
@@ -274,25 +273,28 @@
         To allow export and import of academic data as .json files for local
         backup and restore.
       </li>
+      <li>To create automatic and manual backups of academic data.</li>
       <li>To facilitate one-time device-to-device sync when explicitly requested by the user.</li>
       <li>We do not sell or share personal data with third parties.</li>
     </ul>
 
     <h2>3. Storage and Security</h2>
     <p>
-      Account data is stored securely on
-      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>,
-      which uses encryption in transit (TLS) and at rest.
-    </p>
-    <p>
       <strong>Academic data</strong> (courses, grades, assessments, schedules, settings)
       is stored <strong>locally on the device only</strong>. There is no real-time sync or
       permanent cloud storage of this data.
     </p>
+    <p>
+      <strong>Backups</strong> are stored on the device and, if the user chooses, in a folder they select.
+      Users may also send them to another app, such as Google Drive, through their system's share menu.
+      Cursus does not access those accounts. Once the file leaves the app, or if the folder is synced
+      with another service, that service's privacy policy applies. Backup files are not encrypted.
+    </p>
     <div class="highlight">
       When the user manually initiates a sync between devices, academic data is
       <strong>encrypted on-device using a user-chosen passphrase</strong> (end-to-end
-      encryption) before being sent to the server. The encrypted data is stored
+      encryption) before being sent to the server, hosted on
+      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>. The encrypted data is stored
       <strong>temporarily</strong> for a maximum of <strong>10 minutes</strong> and is
       <strong>single-use</strong>: once the receiving device downloads and applies it, the
       data is <strong>immediately deleted from the server</strong>. The server cannot access
@@ -302,9 +304,9 @@
 
     <h2>4. Data Retention</h2>
     <p>
-      Account data is retained while the user keeps their account active.
-      Academic data is never retained on the server beyond the sync process.
-      Users may delete their account at any time by contacting us.
+      Academic data is kept on the device until the user deletes it in the app or uninstalls it.
+      It is never retained on the server beyond the sync process. Backups saved outside the app
+      are kept and deleted by the user.
     </p>
 
     <h2>5. Children</h2>
