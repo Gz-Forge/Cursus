@@ -18,7 +18,7 @@ export default function App() {
 
   const iniciar = useCallback(() => {
     setErrorCarga(false);
-    cargar().catch(e => { console.error('[App] cargar falló:', e); setErrorCarga(true); });
+    cargar().catch(e => { if (__DEV__) console.error('[App] cargar falló:', e); setErrorCarga(true); });
   }, [cargar]);
 
   useEffect(() => { iniciar(); }, [iniciar]);

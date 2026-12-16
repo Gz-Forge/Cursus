@@ -44,8 +44,7 @@ function FondoEditor({
       showAlert('Web', 'En la versión web ingresá una URL de imagen directamente.');
       return;
     }
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { showAlert('Permiso denegado', 'Necesitamos acceso a la galería.'); return; }
+    // El selector del sistema no necesita permiso: solo entrega la imagen que elige el usuario.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.8,
