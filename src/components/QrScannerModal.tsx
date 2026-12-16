@@ -8,7 +8,9 @@ import LZString from 'lz-string';
 import { decodeCarrera, esChunkQR, joinChunks, decodificarEvaluacionesQr } from '../utils/qrPayload';
 import { jsonAMaterias, combinarTipos, aplicarConfigJson } from '../utils/importExport';
 import { useStore } from '../store/useStore';
-import { Evaluacion } from '../types';
+import { Evaluacion, Materia } from '../types';
+import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
+import { ElegirPerfilModal } from './ElegirPerfilModal';
 import { nativo } from '../utils/nativo';
 import { ESPERA_SIN_LEER_MS, PASO_ZOOM_MS, acercamientoAlLeer, acercamientoBusqueda, valorZoom } from '../utils/zoomQr';
 
@@ -21,14 +23,17 @@ interface Props {
 
 export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, onDeviceSyncDetectado }: Props) {
   const tema = useTema();
-  const { showAlert, showConfirm, showError } = useAlert();
+  const { showAlert, showError } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
-  const { guardarMateria, config, actualizarConfig } = useStore();
+  const { config, actualizarConfig } = useStore();
   const [permission, requestPermission] = useCameraPermissions();
   const [totalEsperado, setTotalEsperado] = useState<number | null>(null);
   const procesando = useRef(false);
   const chunksRef = useRef<(string | undefined)[]>([]);
   const [chunksListos, setChunksListos] = useState(0);
+  /** Carrera ya leída, esperando que se elija el perfil. */
+  const [carrera, setCarrera] = useState<{ materias: Materia[]; tipos: string[] } | null>(null);
+  const [importando, setImportando] = useState(false);
   const { width: anchoPantalla } = useWindowDimensions();
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       chunksRef.current = [];
       setTotalEsperado(null);
       setChunksListos(0);
+      setCarrera(null);
       procesando.current = false;
     }
   }, [visible]);
@@ -74,24 +80,27 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
     try {
       const { materias: materiaJson, tipos: tiposArchivo } = decodeCarrera(encoded);
       const materias = jsonAMaterias(materiaJson, config.oportunidadesExamenDefault);
-      showConfirm(
-        'Importar carrera',
-        `Se encontraron ${materias.length} materias. ¿Importar?`,
-        async () => {
-          if (!(await hacerCopiaPrevia('importar'))) return;
-          const combinados = combinarTipos(config.tiposFormacion, tiposArchivo, materiaJson);
-          if (combinados.length !== config.tiposFormacion.length) {
-            actualizarConfig({ tiposFormacion: combinados });
-          }
-          materias.forEach(m => guardarMateria(m));
-          onCerrar();
-        },
-        { labelConfirmar: 'Importar' },
-      );
+      setCarrera({ materias, tipos: combinarTipos([], tiposArchivo, materiaJson) });
     } catch (e) {
       if (__DEV__) console.warn('[QrScannerModal] Error al decodificar QR de carrera:', e);
       showError('QR-01', e);
       procesando.current = false;
+    }
+  };
+
+  /** La carrera va entera a un perfil: agregarla de a una materia renumeraba las que ya estaban y mezclaba previas. */
+  const importarEn = async (destino: string | 'nuevo') => {
+    if (!carrera) return;
+    if (!(await hacerCopiaPrevia('importar'))) return;
+    setImportando(true);
+    try {
+      const nombre = await aplicarEnPerfil(destino, carrera, { nombre: 'Carrera importada', renombrar: false });
+      onCerrar();
+      showAlert('Carrera importada', `${carrera.materias.length} materias cargadas en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
+    } catch (e) {
+      showError('IMP-05', e);
+    } finally {
+      setImportando(false);
     }
   };
 
@@ -199,6 +208,20 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
   };
 
   if (!visible) return null;
+
+  if (carrera) {
+    return (
+      <ElegirPerfilModal
+        visible
+        titulo="Importar carrera"
+        resumen={`${carrera.materias.length} materias encontradas`}
+        aviso="El QR trae solo el plan de estudios: se pierden las notas, evaluaciones, horarios y faltas de ese perfil. Antes guardamos una copia."
+        ocupado={importando}
+        onElegir={importarEn}
+        onCancelar={onCerrar}
+      />
+    );
+  }
 
   // ── Web: no soportado ────────────────────────────────────────────────────
   if (Platform.OS === 'web') {
