@@ -6,7 +6,54 @@ export const MAX_NOMBRE = 20;
 
 const KEY_META = '@tabla_cursos_perfiles_meta';
 const KEY_LEGACY = '@tabla_cursos_state';
-const keyPerfil = (id: string) => `@tabla_cursos_perfil_${id}`;
+const PREFIJO_PERFIL = '@tabla_cursos_perfil_';
+const keyPerfil = (id: string) => `${PREFIJO_PERFIL}${id}`;
+const keyDanado = (id: string) => `@tabla_cursos_danado_${id}`;
+
+// ── Perfiles dañados ─────────────────────────────────────────────────────────
+// Un perfil que no se puede leer queda bloqueado para escritura hasta que el usuario
+// decida, así ningún guardado automático pisa los datos originales.
+
+/** id → texto original, o null si ni siquiera se pudo leer. */
+const danados = new Map<string, string | null>();
+const oyentesDanados = new Set<() => void>();
+const avisarDanados = () => oyentesDanados.forEach(f => f());
+
+export const perfilesDanados = (): string[] => [...danados.keys()];
+export function suscribirDanados(f: () => void): () => void {
+  oyentesDanados.add(f);
+  return () => { oyentesDanados.delete(f); };
+}
+
+export class PerfilDanadoError extends Error {
+  constructor(id: string) { super(`El perfil ${id} está dañado`); this.name = 'PerfilDanadoError'; }
+}
+
+function marcarDanado(id: string, raw: string | null) {
+  if (danados.has(id) && danados.get(id) === raw) return;
+  danados.set(id, raw);
+  avisarDanados();
+}
+
+function desmarcarDanado(id: string) {
+  if (danados.delete(id)) avisarDanados();
+}
+
+/** Guarda el texto original aparte y desbloquea el perfil. Si no se puede guardar aparte, falla y sigue bloqueado. */
+export async function apartarPerfilDanado(id: string): Promise<void> {
+  const raw = danados.get(id);
+  if (raw) await storage.setItem(keyDanado(id), raw);
+  desmarcarDanado(id);
+}
+
+function interpretarEstado(raw: string): AppState | null {
+  try {
+    const e = JSON.parse(raw);
+    return e && typeof e === 'object' && Array.isArray(e.materias) ? (e as AppState) : null;
+  } catch {
+    return null;
+  }
+}
 
 const CONFIG_DEFAULT_PARCIAL = {
   tema: 'oscuro' as const,
@@ -63,13 +110,21 @@ export async function migrarSiNecesario(): Promise<void> {
   const metaRaw = await storage.getItem(KEY_META);
   if (metaRaw) return; // ya migrado, nada que hacer
 
+  // Se perdió la lista de perfiles pero los perfiles están: reconstruirla, nunca pisarlos.
+  const recuperada = await reconstruirMeta();
+  if (recuperada) {
+    await guardarMeta(recuperada);
+    return;
+  }
+
   const legacyRaw = await storage.getItem(KEY_LEGACY);
   let estadoLegacy: AppState | null = null;
   if (legacyRaw) {
     try {
       estadoLegacy = JSON.parse(legacyRaw);
     } catch {
-      // Datos legacy corruptos: ignorar y arrancar con estado vacío
+      // Datos legacy corruptos: se guardan aparte y se arranca con estado vacío
+      await storage.setItem(keyDanado('legacy'), legacyRaw);
       estadoLegacy = null;
     }
   }
@@ -88,17 +143,34 @@ export async function migrarSiNecesario(): Promise<void> {
   }
 }
 
+/** Arma la lista de perfiles a partir de los que hay guardados. null si no hay ninguno. */
+async function reconstruirMeta(): Promise<PerfilesMeta | null> {
+  const ids = (await storage.getAllKeys())
+    .filter(k => k.startsWith(PREFIJO_PERFIL))
+    .map(k => k.slice(PREFIJO_PERFIL.length))
+    .sort();
+  if (ids.length === 0) return null;
+  return { activoId: ids[0], perfiles: ids.map((id, i) => ({ id, nombre: `Perfil ${i + 1}` })) };
+}
+
+function interpretarMeta(raw: string): PerfilesMeta | null {
+  try {
+    const m = JSON.parse(raw);
+    if (!m || !Array.isArray(m.perfiles) || m.perfiles.length === 0) return null;
+    if (!m.perfiles.every((p: any) => typeof p?.id === 'string' && typeof p?.nombre === 'string')) return null;
+    const activoId = m.perfiles.some((p: any) => p.id === m.activoId) ? m.activoId : m.perfiles[0].id;
+    return { ...m, activoId };
+  } catch {
+    return null;
+  }
+}
+
 export async function cargarMeta(): Promise<PerfilesMeta> {
   const raw = await storage.getItem(KEY_META);
-  if (raw) {
-    try {
-      return JSON.parse(raw) as PerfilesMeta;
-    } catch {
-      if (__DEV__) console.warn('[perfiles] cargarMeta: meta corrupta en storage — restaurando perfil inicial');
-    }
-  }
-  // Meta ausente o corrupta: crear meta mínima sin tocar el estado de perfiles existente
-  const meta: PerfilesMeta = {
+  const leida = raw ? interpretarMeta(raw) : null;
+  if (leida) return leida;
+  // Meta ausente o corrupta: reconstruirla con los perfiles que existan
+  const meta = (await reconstruirMeta()) ?? {
     activoId: 'p1',
     perfiles: [{ id: 'p1', nombre: 'Perfil 1' }],
   };
@@ -110,15 +182,23 @@ export async function guardarMeta(meta: PerfilesMeta): Promise<void> {
   await storage.setItem(KEY_META, JSON.stringify(meta));
 }
 
+/** Lee un perfil. Si está dañado devuelve uno vacío, lo marca y bloquea los guardados sobre él. */
 export async function cargarPerfilEstado(id: string): Promise<AppState> {
-  const raw = await storage.getItem(keyPerfil(id));
-  if (!raw) return { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
+  const vacio: AppState = { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
+  let raw: string | null;
   try {
-    return JSON.parse(raw) as AppState;
+    raw = await storage.getItem(keyPerfil(id));
   } catch {
-    if (__DEV__) console.warn('[perfiles] cargarPerfilEstado: estado corrupto para', id, '— restaurando vacío');
-    return { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
+    marcarDanado(id, null);
+    return vacio;
   }
+  const estado = raw ? interpretarEstado(raw) : vacio;
+  if (!estado) {
+    marcarDanado(id, raw);
+    return vacio;
+  }
+  desmarcarDanado(id);
+  return estado;
 }
 
 /**
@@ -131,6 +211,7 @@ export async function guardarPerfilEstado(
   estado: AppState,
   opciones: { marcarModificado?: boolean } = {},
 ): Promise<void> {
+  if (danados.has(id)) throw new PerfilDanadoError(id);
   let modificadoEn: number | undefined = Date.now();
   if (opciones.marcarModificado === false) {
     modificadoEn = estado.modificadoEn;
@@ -146,4 +227,5 @@ export async function guardarPerfilEstado(
 
 export async function eliminarPerfilEstado(id: string): Promise<void> {
   await storage.removeItem(keyPerfil(id));
+  desmarcarDanado(id);
 }

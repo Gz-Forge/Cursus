@@ -14,6 +14,7 @@ import { renumerarMaterias, calcularEstadoFinal, ajustarFechaPlazo, ajustarFecha
 import { migrarPeriodosExamen } from '../utils/periodosExamen';
 import { migrarTemas } from '../theme/temasGuardados';
 import { registrarUso } from '../utils/oportunidades';
+import { crearGuardador } from '../utils/guardador';
 
 export const CONFIG_DEFAULT: Config = {
   tema: 'oscuro',
@@ -87,6 +88,8 @@ export const CONFIG_DEFAULT: Config = {
 
 interface Store extends AppState {
   cargado: boolean;
+  /** true si el último guardado falló después de reintentar: hay cambios solo en memoria. */
+  errorGuardado: boolean;
   perfilActivoId: string;
   perfiles: Perfil[];
 
@@ -134,22 +137,36 @@ function hoyLocalIso(): string {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 }
 
+/** Único camino para guardar cambios del store (ver guardador.ts). */
+export const guardador = crearGuardador(
+  guardarPerfilEstado,
+  hayError => {
+    if (useStore.getState().errorGuardado !== hayError) useStore.setState({ errorGuardado: hayError });
+  },
+);
+
 export const useStore = create<Store>((set, get) => ({
   materias: [],
   config: CONFIG_DEFAULT,
   cargado: false,
+  errorGuardado: false,
   perfilActivoId: '',
   perfiles: [],
 
   cargar: async () => {
     await migrarSiNecesario();
     const meta = await cargarMeta();
+    // Se leen todos para detectar perfiles dañados apenas abre la app, no al cambiar de perfil.
+    for (const p of meta.perfiles) if (p.id !== meta.activoId) await cargarPerfilEstado(p.id);
     const estado = await cargarPerfilEstado(meta.activoId);
     const { config, migrada, materias: materiasMigradas } = configDeEstado(estado);
     if (migrada) {
-      guardarPerfilEstado(meta.activoId, { materias: materiasMigradas, config }, { marcarModificado: false }).catch(
-        e => { if (__DEV__) console.error('[store] cargar: fallo al persistir la migración', e); },
-      );
+      // Con await: si quedara en segundo plano podría terminar después de un cambio del usuario y pisarlo.
+      try {
+        await guardarPerfilEstado(meta.activoId, { materias: materiasMigradas, config }, { marcarModificado: false });
+      } catch (e) {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) console.error('[store] cargar: fallo al persistir la migración', e);
+      }
     }
     set({
       materias: materiasMigradas,
@@ -164,25 +181,24 @@ export const useStore = create<Store>((set, get) => ({
     const { perfilActivoId, config, materias } = get();
     const renumeradas = renumerarMaterias(materias, ajustarFechaPlazo(materia, config));
     set({ materias: renumeradas });
-    guardarPerfilEstado(perfilActivoId, { materias: renumeradas, config }).catch(
-      e => { if (__DEV__) console.error('[store] guardarMateria: fallo al persistir', e); },
-    );
+    guardador.encolar(perfilActivoId, { materias: renumeradas, config });
   },
 
   reemplazarMaterias: (nuevasIn) => {
     const { perfilActivoId, config } = get();
     const nuevas = ajustarFechasPlazo(nuevasIn, config);
     set({ materias: nuevas });
-    guardarPerfilEstado(perfilActivoId, { materias: nuevas, config }).catch(
-      e => { if (__DEV__) console.error('[store] reemplazarMaterias: fallo al persistir', e); },
-    );
+    guardador.encolar(perfilActivoId, { materias: nuevas, config });
   },
 
   reemplazarEstado: async (materiasIn, config) => {
     const { perfilActivoId } = get();
     const materias = ajustarFechasPlazo(materiasIn, config);
-    set({ materias, config });
+    // Primero se guarda: si falla, la pantalla sigue mostrando lo que había.
+    await guardador.vaciar();
     await guardarPerfilEstado(perfilActivoId, { materias, config });
+    guardador.olvidar(perfilActivoId);
+    set({ materias, config, errorGuardado: false });
   },
 
   borrarDatosPerfilActivo: async () => {
@@ -199,9 +215,7 @@ export const useStore = create<Store>((set, get) => ({
       esPreviaDe: m.esPreviaDe.filter(n => n !== numero),
     }));
     set({ materias: nuevas });
-    guardarPerfilEstado(perfilActivoId, { materias: nuevas, config }).catch(
-      e => { if (__DEV__) console.error('[store] eliminarMateria: fallo al persistir', e); },
-    );
+    guardador.encolar(perfilActivoId, { materias: nuevas, config });
   },
 
   actualizarConfig: (parcial) => {
@@ -211,9 +225,7 @@ export const useStore = create<Store>((set, get) => ({
     const plazoCambio = parcial.plazoExamenAnios !== undefined || parcial.plazoExamenAplica !== undefined;
     const materiasNuevas = plazoCambio ? ajustarFechasPlazo(materias, config) : materias;
     set(materiasNuevas !== materias ? { config, materias: materiasNuevas } : { config });
-    guardarPerfilEstado(perfilActivoId, { materias: materiasNuevas, config }).catch(
-      e => { if (__DEV__) console.error('[store] actualizarConfig: fallo al persistir', e); },
-    );
+    guardador.encolar(perfilActivoId, { materias: materiasNuevas, config });
   },
 
   decrementarPeriodoExamen: () => {
@@ -232,9 +244,7 @@ export const useStore = create<Store>((set, get) => ({
       return m;
     });
     set({ materias: nuevas });
-    guardarPerfilEstado(perfilActivoId, { materias: nuevas, config }).catch(
-      e => { if (__DEV__) console.error('[store] decrementarPeriodoExamen: fallo al persistir', e); },
-    );
+    guardador.encolar(perfilActivoId, { materias: nuevas, config });
     return nuevas.filter(
       m => m.oportunidadesExamen === 0 && (antes.get(m.id) ?? 0) > 0,
     );
@@ -243,6 +253,7 @@ export const useStore = create<Store>((set, get) => ({
   cambiarPerfil: async (id) => {
     const { perfilActivoId } = get();
     if (id === perfilActivoId) return;
+    if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     // No se persiste el perfil activo aquí: cada mutación (guardarMateria, eliminarMateria,
     // actualizarConfig) ya persiste al storage inmediatamente. Un save redundante aquí
     // compite en escritura async con esas mutaciones (race condition R3-06).
@@ -261,6 +272,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   crearPerfil: async (nombre) => {
+    if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     const meta = await cargarMeta();
     if (meta.perfiles.length >= MAX_PERFILES) return;
     const id = `p${Date.now()}`;
@@ -296,6 +308,8 @@ export const useStore = create<Store>((set, get) => ({
   eliminarPerfil: async (id) => {
     const meta = await cargarMeta();
     if (meta.perfiles.length <= 1) return; // no se puede eliminar el único
+    await guardador.vaciar();
+    guardador.olvidar(id);
     await eliminarPerfilEstado(id);
     const nuevosPerfiles = meta.perfiles.filter(p => p.id !== id);
     const nuevoActivoId =

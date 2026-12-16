@@ -10,4 +10,6 @@ export const storage = {
     AsyncStorage.setItem(key, value),
   removeItem: (key: string): Promise<void> =>
     AsyncStorage.removeItem(key),
+  getAllKeys: async (): Promise<string[]> =>
+    [...(await AsyncStorage.getAllKeys())],
 };
