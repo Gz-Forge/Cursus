@@ -21,6 +21,7 @@ import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { TemaPersonalizado, FondoPantalla, ColoresScreen, ColoresSemestres } from '../types';
 import * as ImagePicker from 'expo-image-picker';
+import { conservarFondo } from '../utils/fondosPropios';
 import { SelectorColor } from '../components/SelectorColor';
 
 // ── Color: paleta, selector visual y código (punto 29) ──────────────────────
@@ -49,7 +50,12 @@ function FondoEditor({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.8,
     });
-    if (!result.canceled && result.assets[0]) onChange({ tipo: 'imagen', valor: result.assets[0].uri });
+    if (result.canceled || !result.assets[0]) return;
+    try {
+      onChange({ tipo: 'imagen', valor: await conservarFondo(result.assets[0].uri) });
+    } catch {
+      showAlert('No pudimos usar la imagen', 'Revisá que haya espacio libre y probá de nuevo.');
+    }
   };
 
   return (

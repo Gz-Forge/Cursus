@@ -6,6 +6,7 @@ import { useTema } from '../theme/ThemeContext';
 import { perfilesDanados, suscribirDanados } from '../utils/perfiles';
 import { PerfilCopia } from '../utils/copias';
 import { formatearFechaHora } from '../utils/fecha';
+import { reemplazarFondos, rescatarFondos } from '../utils/fondosPropios';
 import { copiaAutomaticaSiToca, copiaManual, empezarVacio, restaurarPerfil, ultimaCopiaDePerfil } from '../utils/copiasServicio';
 import { compartirCopia, guardarEnDispositivo, tieneCompartir } from '../utils/copiasDestino';
 
@@ -18,6 +19,14 @@ export function ProteccionDatos() {
     const sub = AppState.addEventListener('change', e => { if (e === 'active') revisar(); });
     return () => sub.remove();
   }, []);
+  // Fondos guardados por versiones anteriores en la caché: se pasan a la carpeta de la app.
+  const perfilId = useStore(s => s.perfilActivoId);
+  useEffect(() => {
+    rescatarFondos(useStore.getState().config).then(nuevas => {
+      const s = useStore.getState();
+      if (nuevas && s.perfilActivoId === perfilId) s.actualizarConfig(reemplazarFondos(s.config, nuevas));
+    }).catch(() => {});
+  }, [perfilId]);
   return (
     <>
       <AvisoGuardado />
