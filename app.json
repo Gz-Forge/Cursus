@@ -16,7 +16,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.gzforge.cursus",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {
