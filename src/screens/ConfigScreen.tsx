@@ -416,9 +416,12 @@ export function ConfigScreen() {
                       actualizarConfig(guardado ? aplicarTemaGuardado(guardado, config) : { tema: t });
                     } else actualizarConfig({ tema: t });
                   }}
-                  style={{ flex: 1, padding: 12, alignItems: 'center', backgroundColor: config.tema === t ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: config.tema === t }}
+                  // "Personalizado" es más largo: se le da más ancho para que entre también con letra grande.
+                  style={{ flex: t === 'personalizado' ? 1.5 : 1, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: config.tema === t ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
                 >
-                  <Text style={{ color: config.tema === t ? '#fff' : tema.textoSecundario, fontWeight: '600', fontSize: 12 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: config.tema === t ? '#fff' : tema.textoSecundario, fontWeight: '600', fontSize: 12, textAlign: 'center' }}>
                     {t === 'claro' ? 'Claro' : t === 'oscuro' ? 'Oscuro' : 'Personalizado'}
                   </Text>
                 </TouchableOpacity>
