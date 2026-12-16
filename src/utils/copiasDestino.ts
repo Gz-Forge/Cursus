@@ -35,19 +35,24 @@ export async function guardarEnDispositivo(nombre: string, texto: string): Promi
     await web.exportarArchivo(nombre, texto);
     return 'descargada';
   }
-  const { StorageAccessFramework: SAF } = await import('expo-file-system/legacy');
-  const permiso = await SAF.requestDirectoryPermissionsAsync();
-  if (!permiso.granted) return 'cancelada';
-  await escribirSaf(permiso.directoryUri, nombre, texto);
-  return 'guardada';
+  // "Guardar como" del sistema: no pide acceso a carpetas y deja elegir cualquier lugar.
+  const { nativo } = await import('./nativo');
+  if (!nativo?.guardarComo) throw new Error('Falta el módulo nativo');
+  const ruta = await archivoTemporal(nombre, texto);
+  return nativo.guardarComo(ruta, nombre, JSON_MIME);
+}
+
+async function archivoTemporal(nombre: string, texto: string): Promise<string> {
+  const FS = await import('expo-file-system/legacy');
+  const ruta = `${FS.cacheDirectory}${nombre}`;
+  await FS.writeAsStringAsync(ruta, texto);
+  return ruta;
 }
 
 /** Abre el menú de compartir del sistema. No informa si el usuario terminó de enviar el archivo. */
 export async function compartirCopia(nombre: string, texto: string): Promise<void> {
-  const FS = await import('expo-file-system/legacy');
   const Sharing = await import('expo-sharing');
-  const ruta = `${FS.cacheDirectory}${nombre}`;
-  await FS.writeAsStringAsync(ruta, texto);
+  const ruta = await archivoTemporal(nombre, texto);
   await Sharing.shareAsync(ruta, { mimeType: JSON_MIME, UTI: 'public.json', dialogTitle: 'Guardar copia' });
 }
 

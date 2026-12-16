@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { gcm } from '@noble/ciphers/aes.js';
 import { randomBytes } from '@noble/ciphers/utils.js';
 import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
@@ -7,7 +8,6 @@ const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
 // Viaja en el archivo cifrado: se puede subir más adelante sin romper la lectura.
-// En el celular corre en JavaScript, sin ayuda nativa: más repeticiones son más segundos de espera.
 const PBKDF2_ITERATIONS = 60_000;
 const MAX_ITERATIONS = 1_000_000;
 /** E2:<repeticiones>:<base64 de salt + iv + datos cifrados> */
@@ -43,6 +43,16 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iter
       return new Uint8Array(bits);
     } catch {
       // Fallback a la implementación JS si el entorno no soporta crypto.subtle
+    }
+  }
+
+  // Celular: módulo nativo propio. El cálculo en JavaScript llegó a tardar 55 segundos.
+  if (Platform.OS !== 'web') {
+    try {
+      const { nativo } = await import('./nativo');
+      if (nativo) return base64ToUint8(await nativo.pbkdf2(uint8ToBase64(pass), uint8ToBase64(salt), iterations, KEY_BYTES));
+    } catch {
+      // Sigue con JavaScript: más lento, mismo resultado.
     }
   }
 
