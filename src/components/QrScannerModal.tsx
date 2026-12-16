@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Modal, TouchableOpacity, Platform, Linking } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { View, Text, Modal, TouchableOpacity, Platform, Linking, useWindowDimensions } from 'react-native';
+import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import LZString from 'lz-string';
 import { decodeCarrera, esChunkQR, joinChunks, decodificarEvaluacionesQr } from '../utils/qrPayload';
 import { jsonAMaterias, combinarTipos, aplicarConfigJson } from '../utils/importExport';
 import { useStore } from '../store/useStore';
-import { Evaluacion } from '../types';
+import { Evaluacion, Materia } from '../types';
+import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
+import { ElegirPerfilModal } from './ElegirPerfilModal';
+import { nativo } from '../utils/nativo';
+import { ESPERA_SIN_LEER_MS, PASO_ZOOM_MS, acercamientoAlLeer, acercamientoBusqueda, valorZoom } from '../utils/zoomQr';
 
 interface Props {
   visible: boolean;
@@ -18,45 +23,84 @@ interface Props {
 
 export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, onDeviceSyncDetectado }: Props) {
   const tema = useTema();
-  const { showAlert, showConfirm, showError } = useAlert();
-  const { guardarMateria, config, actualizarConfig } = useStore();
+  const { showAlert, showError } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
+  const { config, actualizarConfig } = useStore();
   const [permission, requestPermission] = useCameraPermissions();
   const [totalEsperado, setTotalEsperado] = useState<number | null>(null);
   const procesando = useRef(false);
   const chunksRef = useRef<(string | undefined)[]>([]);
   const [chunksListos, setChunksListos] = useState(0);
+  /** Carrera ya leída, esperando que se elija el perfil. */
+  const [carrera, setCarrera] = useState<{ materias: Materia[]; tipos: string[] } | null>(null);
+  const [importando, setImportando] = useState(false);
+  const { width: anchoPantalla } = useWindowDimensions();
 
   useEffect(() => {
     if (visible) {
       chunksRef.current = [];
       setTotalEsperado(null);
       setChunksListos(0);
+      setCarrera(null);
       procesando.current = false;
     }
   }, [visible]);
+
+  // ── Zoom automático ──────────────────────────────────────────────────────
+  // El usuario solo apunta: la cámara prueba acercamientos hasta leer y después se queda en el que sirve.
+  const zoomMaximo = useMemo(() => {
+    try { return nativo?.zoomMaximo?.() ?? 1; } catch { return 1; }
+  }, []);
+  const [acercamiento, setAcercamiento] = useState(1);
+  const [linterna, setLinterna] = useState(false);
+  const ultimaLectura = useRef(0);
+  const paso = useRef(0);
+  const camaraLista = visible && Platform.OS !== 'web' && permission?.granted === true;
+  useEffect(() => {
+    if (!camaraLista) { setAcercamiento(1); setLinterna(false); return; }
+    paso.current = 0;
+    ultimaLectura.current = 0;
+    const id = setInterval(() => {
+      if (procesando.current || Date.now() - ultimaLectura.current < ESPERA_SIN_LEER_MS) return;
+      paso.current += 1;
+      setAcercamiento(acercamientoBusqueda(paso.current));
+    }, PASO_ZOOM_MS);
+    return () => clearInterval(id);
+  }, [camaraLista]);
+
+  const alLeer = (r: BarcodeScanningResult) => {
+    ultimaLectura.current = Date.now();
+    const ocupado = (r.bounds?.size?.width ?? 0) / anchoPantalla;
+    setAcercamiento(a => acercamientoAlLeer(a, ocupado));
+    onQrLeido(r);
+  };
 
   // ── Lógica de escaneo ────────────────────────────────────────────────────
   const importar = (encoded: string) => {
     try {
       const { materias: materiaJson, tipos: tiposArchivo } = decodeCarrera(encoded);
       const materias = jsonAMaterias(materiaJson, config.oportunidadesExamenDefault);
-      showConfirm(
-        'Importar carrera',
-        `Se encontraron ${materias.length} materias. ¿Importar?`,
-        () => {
-          const combinados = combinarTipos(config.tiposFormacion, tiposArchivo, materiaJson);
-          if (combinados.length !== config.tiposFormacion.length) {
-            actualizarConfig({ tiposFormacion: combinados });
-          }
-          materias.forEach(m => guardarMateria(m));
-          onCerrar();
-        },
-        { labelConfirmar: 'Importar' },
-      );
+      setCarrera({ materias, tipos: combinarTipos([], tiposArchivo, materiaJson) });
     } catch (e) {
       if (__DEV__) console.warn('[QrScannerModal] Error al decodificar QR de carrera:', e);
       showError('QR-01', e);
       procesando.current = false;
+    }
+  };
+
+  /** La carrera va entera a un perfil: agregarla de a una materia renumeraba las que ya estaban y mezclaba previas. */
+  const importarEn = async (destino: string | 'nuevo') => {
+    if (!carrera) return;
+    if (!(await hacerCopiaPrevia('importar'))) return;
+    setImportando(true);
+    try {
+      const nombre = await aplicarEnPerfil(destino, carrera, { nombre: 'Carrera importada', renombrar: false });
+      onCerrar();
+      showAlert('Carrera importada', `${carrera.materias.length} materias cargadas en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
+    } catch (e) {
+      showError('IMP-05', e);
+    } finally {
+      setImportando(false);
     }
   };
 
@@ -96,6 +140,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       if (parsed.type === 'cursus-config') {
         procesando.current = true;
         try {
+          if (!(await hacerCopiaPrevia('importar'))) { procesando.current = false; return; }
           const decoded = LZString.decompressFromBase64(parsed.data);
           const configData = JSON.parse(decoded ?? '{}');
           const resultado = aplicarConfigJson(configData, actualizarConfig);
@@ -163,6 +208,20 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
   };
 
   if (!visible) return null;
+
+  if (carrera) {
+    return (
+      <ElegirPerfilModal
+        visible
+        titulo="Importar carrera"
+        resumen={`${carrera.materias.length} materias encontradas`}
+        aviso="El QR trae solo el plan de estudios: se pierden las notas, evaluaciones, horarios y faltas de ese perfil. Antes guardamos una copia."
+        ocupado={importando}
+        onElegir={importarEn}
+        onCancelar={onCerrar}
+      />
+    );
+  }
 
   // ── Web: no soportado ────────────────────────────────────────────────────
   if (Platform.OS === 'web') {
@@ -235,7 +294,9 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           style={{ flex: 1 }}
           facing="back"
           barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onBarcodeScanned={procesando.current ? undefined : onQrLeido}
+          onBarcodeScanned={procesando.current ? undefined : alLeer}
+          zoom={valorZoom(acercamiento, Platform.OS, zoomMaximo)}
+          enableTorch={linterna}
         />
 
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 60, paddingHorizontal: 20, alignItems: 'center' }}>
@@ -245,7 +306,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>
                   Escaneado {chunksListos} de {totalEsperado} QRs
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
                   {Array.from({ length: totalEsperado }).map((_, i) => (
                     <View
                       key={i}
@@ -257,22 +318,30 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
                   ))}
                 </View>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 8 }}>
-                  Mostrá el siguiente QR
+                  Seguí apuntando: los QR pasan solos
                 </Text>
               </>
             ) : (
-              <Text style={{ color: '#fff', fontSize: 14 }}>
-                Apuntá la cámara al QR
+              <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>
+                Apuntá al QR. No hace falta que entre justo en el recuadro.
               </Text>
             )}
           </View>
         </View>
 
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center' }} pointerEvents="none">
-          <View style={{ width: 220, height: 220, borderRadius: 12, borderWidth: 2, borderColor: tema.acentoLineas ?? tema.acento, opacity: 0.7 }} />
+          <View style={{ width: 280, height: 280, borderRadius: 12, borderWidth: 2, borderColor: tema.acentoLineas ?? tema.acento, opacity: 0.7 }} />
         </View>
 
-        <View style={{ position: 'absolute', bottom: 48, left: 0, right: 0, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', bottom: 48, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
+          <TouchableOpacity
+            onPress={() => setLinterna(v => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: linterna }}
+            style={{ backgroundColor: linterna ? '#fff' : 'rgba(0,0,0,0.7)', paddingHorizontal: 24, paddingVertical: 14, borderRadius: 30 }}
+          >
+            <Text style={{ color: linterna ? '#000' : '#fff', fontSize: 16 }}>Linterna</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={onCerrar}
             style={{ backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: 40, paddingVertical: 14, borderRadius: 30 }}

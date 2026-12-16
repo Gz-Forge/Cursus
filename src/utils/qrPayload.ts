@@ -2,7 +2,8 @@ import LZString from 'lz-string';
 import { MateriaJson, normalizarEvaluacionesImportadas, sanitizarTipos } from './importExport';
 import type { Evaluacion } from '../types';
 
-export const CHUNK_SIZE = 800;
+/** Caracteres por QR. Menos por QR = cuadros más grandes y más fáciles de leer, aunque sean más QR. */
+export const CHUNK_SIZE = 400;
 
 interface MateriaCompacta {
   n?: number;   // numero (opcional)

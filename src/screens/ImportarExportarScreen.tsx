@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
@@ -13,20 +14,22 @@ import { fileIO } from '../utils/fileIO';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { construirPayload, resumenExportacion, bytesUtf8 } from '../utils/exportPayload';
 import { ProgresoPasos } from '../components/ProgresoPasos';
-import { cargarPerfilEstado, guardarPerfilEstado, MAX_PERFILES } from '../utils/perfiles';
+import { cargarPerfilEstado } from '../utils/perfiles';
+import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
+import { ElegirPerfilModal } from '../components/ElegirPerfilModal';
 import { encodeCarrera, splitEnChunks } from '../utils/qrPayload';
 import { QrShareModal } from '../components/QrShareModal';
 import { generarQrDataUrls, descargarQrsPng, descargarQrsPdf, descargarQrsZip } from '../utils/qrDescarga';
 import { Materia, Perfil, Config } from '../types';
 import { detectarDuplicados, combinarTipos, leerCarreraJson, esCarreraObjeto, aplicarConfigJson, mergeImportar, materiasAJson, previsualizarImportacion } from '../utils/importExport';
-import { leerExportacionCompleta, esExportacionCompleta, versionExportacion, VERSION_EXPORTACION_ACTUAL, combinarConfig, resumenConfig, type PerfilImportable } from '../utils/importCompleto';
+import { leerExportacionCompleta, esExportacionCompleta, versionExportacion, VERSION_EXPORTACION_ACTUAL, resumenConfig, type PerfilImportable } from '../utils/importCompleto';
 import { sanitizarConfigImportada } from '../utils/configImport';
 import { DuplicadosModal } from '../components/DuplicadosModal';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import type { MateriaJson, ModoImport } from '../utils/importExport';
 import { calcularEstadoFinal } from '../utils/calculos';
 import LZString from 'lz-string';
-import QRCode from 'react-native-qrcode-svg';
+import { QrGrande } from '../components/QrGrande';
 
 type Tab = 'importar' | 'exportar';
 
@@ -99,7 +102,8 @@ function coloresDesdeJson(d: any, actual: Config): Partial<Config> {
 function PanelImportar() {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
-  const { reemplazarMaterias, materias, config, actualizarConfig, perfiles, perfilActivoId, crearPerfil, renombrarPerfil } = useStore();
+  const hacerCopiaPrevia = useCopiaPrevia();
+  const { reemplazarMaterias, materias, config, actualizarConfig } = useStore();
   const [mostrarScanner, setMostrarScanner] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
@@ -156,7 +160,7 @@ function PanelImportar() {
     procesarContenido(contenido);
   };
 
-  const procesarContenido = (contenido: string) => {
+  const procesarContenido = async (contenido: string) => {
     let datos: unknown;
     try {
       datos = JSON.parse(contenido);
@@ -251,6 +255,7 @@ function PanelImportar() {
       (datos as any).cursus_config === 1
     ) {
       try {
+        if (!(await hacerCopiaPrevia('importar'))) return;
         const resultado = aplicarConfigJson(datos, actualizarConfig);
         if (resultado.aplicados.length === 0 && resultado.ignorados.length === 0) {
           showAlert('Sin cambios', 'El archivo no contiene campos de configuración reconocidos.');
@@ -286,28 +291,13 @@ function PanelImportar() {
     perfil: PerfilImportable,
     materiasFinales: Materia[],
   ) => {
-    const datos = { config: perfil.config, materias: materiasFinales };
-    if (target === 'nuevo') {
-      const antes = useStore.getState().perfilActivoId;
-      await crearPerfil(perfil.nombre);
-      const st = useStore.getState();
-      if (st.perfilActivoId === antes) throw new Error('No se pudo crear el perfil');
-      await st.reemplazarEstado(materiasFinales, combinarConfig(st.config, datos));
-      showAlert('✅ Perfil creado', `"${perfil.nombre}" con ${materiasFinales.length} materias.\n\n${resumenConfig(perfil)}`);
-    } else if (target === useStore.getState().perfilActivoId) {
-      const st = useStore.getState();
-      await st.reemplazarEstado(materiasFinales, combinarConfig(st.config, datos));
-      await renombrarPerfil(target, perfil.nombre);
-      showAlert('✅ Perfil importado', `${materiasFinales.length} materias cargadas en "${perfil.nombre}".\n\n${resumenConfig(perfil)}`);
-    } else {
-      const estadoActual = await cargarPerfilEstado(target);
-      await guardarPerfilEstado(target, {
-        materias: materiasFinales,
-        config: combinarConfig(estadoActual.config, datos),
-      });
-      await renombrarPerfil(target, perfil.nombre);
-      showAlert('✅ Perfil importado', `${materiasFinales.length} materias cargadas en "${perfil.nombre}".\n\n${resumenConfig(perfil)}`);
-    }
+    const nombre = await aplicarEnPerfil(
+      target, { config: perfil.config, materias: materiasFinales }, { nombre: perfil.nombre, renombrar: true },
+    );
+    showAlert(
+      target === 'nuevo' ? '✅ Perfil creado' : '✅ Perfil importado',
+      `${materiasFinales.length} materias cargadas en "${nombre}".\n\n${resumenConfig(perfil)}`,
+    );
   };
 
   const ejecutarImportPerfil = async (targetPerfilId: string | 'nuevo') => {
@@ -320,6 +310,7 @@ function PanelImportar() {
       setMostrarDuplicadosImport(true);
       return;
     }
+    if (!(await hacerCopiaPrevia('importar'))) return;
     setCargando(true);
     try {
       await aplicarPerfilImportado(targetPerfilId, perfil, perfil.materias);
@@ -372,6 +363,7 @@ function PanelImportar() {
         setMostrarDuplicadosImport(true);
         return;
       }
+      if (!(await hacerCopiaPrevia('importar'))) return;
       aplicarConfigPendiente(pendingImport);
       reemplazarMaterias(merged);
       setPendingImport(null);
@@ -386,6 +378,7 @@ function PanelImportar() {
   /** `lista`: la lista ya sin repetidas (el estado `bufferImport` todavía no se actualizó). */
   const onImportResolve = async (lista: Materia[] = bufferImport) => {
     setMostrarDuplicadosImport(false);
+    if (!(await hacerCopiaPrevia('importar'))) return;
     const target = pendingImportTarget;
     setPendingImportTarget(null);
 
@@ -569,96 +562,15 @@ function PanelImportar() {
         </>
       )}
 
-      <Modal
+      <ElegirPerfilModal
         visible={!!pendingPerfilImport}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPendingPerfilImport(null)}
-      >
-        <View style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: 24,
-        }}>
-          <View style={{
-            backgroundColor: tema.tarjeta,
-            borderRadius: 14,
-            padding: 20,
-            width: '100%',
-            maxWidth: 400,
-          }}>
-            <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
-              Importar perfil "{pendingPerfilImport?.nombre}"
-            </Text>
-            <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 6 }}>
-              {pendingPerfilImport?.materias.length} materias encontradas
-              {pendingPerfilImport?.config ? ' · con configuración' : ' · sin configuración'}
-              {perfiles.length >= MAX_PERFILES ? ' — elegí qué perfil reemplazar' : ''}
-            </Text>
-            <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 14, lineHeight: 17 }}>
-              Las materias{pendingPerfilImport?.config ? ' y la configuración' : ''} del perfil que elijas se reemplazan por las del archivo.
-            </Text>
-
-            {perfiles.length < MAX_PERFILES ? (
-              <>
-                <TouchableOpacity
-                  onPress={() => ejecutarImportPerfil(perfilActivoId)}
-                  style={{
-                    backgroundColor: tema.acentoFondo ?? tema.acento,
-                    padding: 14, borderRadius: 10,
-                    alignItems: 'center', marginBottom: 10,
-                  }}
-                >
-                  <Text style={{ color: '#fff', fontWeight: '700' }}>
-                    Reemplazar "{perfiles.find(p => p.id === perfilActivoId)?.nombre ?? 'Perfil actual'}"
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => ejecutarImportPerfil('nuevo')}
-                  style={{
-                    backgroundColor: tema.fondo,
-                    padding: 14, borderRadius: 10,
-                    alignItems: 'center', marginBottom: 10,
-                    borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento,
-                  }}
-                >
-                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700' }}>Crear perfil nuevo</Text>
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                {perfiles.map(p => (
-                  <TouchableOpacity
-                    key={p.id}
-                    onPress={() => ejecutarImportPerfil(p.id)}
-                    style={{
-                      backgroundColor: p.id === perfilActivoId ? (tema.acentoFondo ?? tema.acento) + '22' : tema.fondo,
-                      padding: 14, borderRadius: 10,
-                      flexDirection: 'row', alignItems: 'center',
-                      marginBottom: 8,
-                      borderWidth: 1,
-                      borderColor: p.id === perfilActivoId ? (tema.acentoLineas ?? tema.acento) : tema.borde,
-                    }}
-                  >
-                    <Text style={{ color: tema.texto, fontWeight: p.id === perfilActivoId ? '700' : '400', flex: 1 }}>
-                      {p.id === perfilActivoId ? '▶ ' : ''}{p.nombre}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </>
-            )}
-
-            <TouchableOpacity
-              onPress={() => setPendingPerfilImport(null)}
-              style={{ alignItems: 'center', marginTop: 4 }}
-            >
-              <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Cancelar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+        titulo={`Importar perfil "${pendingPerfilImport?.nombre ?? ''}"`}
+        resumen={`${pendingPerfilImport?.materias.length ?? 0} materias encontradas · ${pendingPerfilImport?.config ? 'con' : 'sin'} configuración`}
+        aviso={`Sus materias${pendingPerfilImport?.config ? ' y su configuración' : ''} se cambian por las del archivo. Antes guardamos una copia.`}
+        ocupado={cargando}
+        onElegir={ejecutarImportPerfil}
+        onCancelar={() => setPendingPerfilImport(null)}
+      />
 
       <Modal
         visible={!!perfilesArchivo}
@@ -872,8 +784,8 @@ function QrConfigModal({ visible, onCerrar, config }: { visible: boolean; onCerr
             Escaneá este QR desde otro dispositivo con la app Cursus para aplicar esta configuración automáticamente.
           </Text>
           {qrData ? (
-            <View style={{ backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 16 }}>
-              <QRCode value={qrData} size={220} backgroundColor="#fff" color="#000" />
+            <View style={{ marginBottom: 16 }}>
+                <QrGrande value={qrData} />
             </View>
           ) : (
             <ActivityIndicator color={tema.acentoFondo ?? tema.acento} style={{ marginVertical: 24 }} />

@@ -31,7 +31,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     this.setState({ errorInfo });
-    console.error('[GlobalErrorBoundary]', error, errorInfo);
+    if (__DEV__) console.error('[GlobalErrorBoundary]', error, errorInfo);
   }
 
   private buildLog(): string {

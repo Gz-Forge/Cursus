@@ -15,6 +15,7 @@ import { CrearMateriaScreen } from '../screens/CrearMateriaScreen';
 import { TarjetaConfigScreen } from '../screens/TarjetaConfigScreen';
 import { HorarioScreen } from '../screens/HorarioScreen';
 import { ImportarExportarScreen } from '../screens/ImportarExportarScreen';
+import { CopiasScreen } from '../screens/CopiasScreen';
 import { PromptsIAScreen } from '../screens/PromptsIAScreen';
 import { TemaPersonalizadoScreen } from '../screens/TemaPersonalizadoScreen';
 import { WebSidebar } from './WebSidebar';
@@ -108,6 +109,8 @@ export function RootNavigator() {
             component={ImportarExportarScreen}
             options={{ headerShown: true, title: 'Importar / Exportar' }}
           />
+          <Stack.Screen name="Copias" component={CopiasScreen}
+            options={{ headerShown: true, title: 'Copias de seguridad' }} />
           <Stack.Screen
             name="PromptsIA"
             component={PromptsIAScreen}

@@ -1,6 +1,8 @@
 jest.mock('../utils/storage', () => ({ storage: { getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() } }));
 
-import { APP_VERSION, NOVEDADES, compararVersiones, novedadesPendientes } from '../utils/novedades';
+import {
+  APP_VERSION, NOVEDADES, agruparNovedades, compararVersiones, novedadesPendientes, videoNovedades,
+} from '../utils/novedades';
 import { ayudaNotaExamen, ejemploRedondeo, ejemploAprobadoHabilita, fmtNum } from '../utils/ayudas';
 import { Config, Materia } from '../types';
 
@@ -37,6 +39,38 @@ describe('novedades', () => {
 
   test('versión ya vista: nada', () => {
     expect(novedadesPendientes('1.3.5', true, '1.3.5', LISTA)).toEqual([]);
+  });
+});
+
+describe('novedades por categoría', () => {
+  test('agrupa en el orden fijo, sin categorías vacías y con los textos sueltos primero', () => {
+    expect(agruparNovedades([
+      { tipo: 'arreglo', texto: 'a1' }, { tipo: 'nuevo', texto: 'n1' }, 'suelto', { tipo: 'nuevo', texto: 'n2' },
+    ])).toEqual([
+      { titulo: null, textos: ['suelto'] },
+      { titulo: 'Nuevas funciones', textos: ['n1', 'n2'] },
+      { titulo: 'Arreglo de errores', textos: ['a1'] },
+    ]);
+  });
+
+  test('al agrupar no se pierde ningún cambio de ninguna versión', () => {
+    for (const v of NOVEDADES) {
+      expect(agruparNovedades(v.items).flatMap(g => g.textos)).toHaveLength(v.items.length);
+    }
+  });
+
+  test('la versión instalada tiene todos sus cambios con categoría', () => {
+    expect(NOVEDADES[0].items.filter(i => typeof i === 'string')).toEqual([]);
+  });
+
+  test('usa el video de la versión más nueva que tenga; sin video no hay enlace', () => {
+    const url = 'https://youtu.be/abc';
+    expect(videoNovedades([{ version: '3', items: [] }, { version: '2', items: [], video: url }])).toEqual({ version: '2', url });
+    expect(videoNovedades([{ version: '3', items: [] }])).toBeNull();
+  });
+
+  test('los videos son enlaces de YouTube', () => {
+    for (const v of NOVEDADES) if (v.video) expect(v.video).toMatch(/^https:\/\/(www\.youtube\.com|youtu\.be)\//);
   });
 });
 

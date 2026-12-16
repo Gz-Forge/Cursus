@@ -4,46 +4,124 @@ import { storage } from './storage';
 /** Versión instalada, tomada de app.json (la misma que se sube en cada bump). */
 export const APP_VERSION: string = appJson.expo.version;
 
+/** Categorías, en el orden en que se muestran. */
+export const CATEGORIAS_NOVEDAD = {
+  nuevo: 'Nuevas funciones',
+  mejora: 'Mejoras',
+  optimizacion: 'Optimización',
+  seguridad: 'Seguridad y privacidad',
+  arreglo: 'Arreglo de errores',
+} as const;
+
+export type TipoNovedad = keyof typeof CATEGORIAS_NOVEDAD;
+
+/** Las versiones viejas tienen textos sueltos, sin categoría. */
+export type Novedad = string | { tipo: TipoNovedad; texto: string };
+
 export interface NovedadesVersion {
   version: string;
-  items: string[];
+  items: Novedad[];
+  /** Enlace de YouTube que muestra la versión. Si está, aparece "Video en YouTube" abajo. */
+  video?: string;
+}
+
+const de = (tipo: TipoNovedad) => (...textos: string[]): Novedad[] => textos.map(texto => ({ tipo, texto }));
+const nuevo = de('nuevo');
+const mejora = de('mejora');
+const optimizacion = de('optimizacion');
+const seguridad = de('seguridad');
+const arreglo = de('arreglo');
+
+/** Agrupa por categoría, en orden y sin las vacías. Los textos sueltos van primero, sin título. */
+export function agruparNovedades(items: Novedad[]): { titulo: string | null; textos: string[] }[] {
+  const sueltos = items.filter((i): i is string => typeof i === 'string');
+  const grupos = (Object.keys(CATEGORIAS_NOVEDAD) as TipoNovedad[]).map(tipo => ({
+    titulo: CATEGORIAS_NOVEDAD[tipo] as string | null,
+    textos: items.flatMap(i => (typeof i !== 'string' && i.tipo === tipo ? [i.texto] : [])),
+  }));
+  return [{ titulo: null, textos: sueltos }, ...grupos].filter(g => g.textos.length > 0);
+}
+
+/** Video de la versión más nueva que tenga uno. `lista` va de la más nueva a la más vieja. */
+export function videoNovedades(lista: NovedadesVersion[]): { version: string; url: string } | null {
+  const v = lista.find(n => n.video);
+  return v ? { version: v.version, url: v.video! } : null;
 }
 
 /**
  * Novedades de cada versión, de la más nueva a la más vieja.
  * Viajan dentro de la app: no hace falta internet para mostrarlas.
- * Al publicar una versión nueva, agregar su entrada arriba de todo.
+ * Al publicar una versión nueva, agregar su entrada arriba de todo, con cada cambio en su categoría:
+ *   { version: '2.2.0', video: 'https://youtu.be/…', items: [...nuevo('…', '…'), ...arreglo('…')] }
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.1.7',
+    items: [
+      ...nuevo(
+        'Copias de seguridad automáticas: en Ajustes > Datos elegí cada cuánto hacerlas y cuántas conservar. También podés guardar una en el dispositivo o en Drive cuando quieras.',
+        'Restaurá una copia entera o un solo perfil. Antes de importar, sincronizar o borrar, Cursus guarda una copia por si querés volver atrás.',
+        'Al leer una carrera por QR o cargar un archivo, elegí qué perfil reemplazar o creá uno nuevo.',
+      ),
+      ...mejora(
+        'Los QR de la carrera son más grandes y pasan solos. Al leerlos, la cámara acerca y aleja sola, y podés prender la linterna.',
+        '"Cuánto necesitás" tiene nombres más claros: Panorama y Próxima prueba.',
+        'Las novedades ahora están separadas por categoría.',
+      ),
+      ...optimizacion(
+        'Cifrar tus datos para pasarlos a otro celular es mucho más rápido.',
+      ),
+      ...seguridad(
+        'Pasar datos a otro dispositivo es más seguro: la contraseña lleva al menos 8 caracteres, con una letra y un número. Los dos dispositivos tienen que tener esta versión.',
+        'Cursus pide menos permisos: solo cámara e internet.',
+      ),
+      ...arreglo(
+        'Si los datos guardados se dañan, la app avisa y te deja recuperarlos, en lugar de empezar vacía.',
+        'La imagen de fondo ya no se pierde cuando el celular libera espacio.',
+        '"Personalizado" se lee completo en Apariencia, también con letra grande.',
+        'El teclado ya no tapa la contraseña al pasar datos a otro dispositivo.',
+      ),
+    ],
+  },
+  {
     version: '2.1.6',
     items: [
-      'Nuevo "Cuánto necesitás" en Editar materia: te dice qué tenés que sacar en las evaluaciones que faltan para llegar a cada estado, en la escala de cada evaluación.',
-      'Elegí entre ver todos los estados juntos (Escalera) o la nota a la que tenés que apuntar en tu próxima evaluación (Próxima), con aviso de la nota mínima.',
-      'Con "Simular notas" probás qué pasa si sacás tal nota: fijá las que ya imaginás y tocá "Completar lo justo" para ver el mínimo en el resto.',
-      'Tema personalizado: nuevo color "Barras y ventanas" para la franja de arriba de Carrera, Horarios y Métricas. La pantalla Apoyar ahora usa los colores de tu tema.',
-      'Nuevo formulario para reportar un problema o sugerir una mejora desde Apoyar, con tu dispositivo y versión ya completados.',
-      'En Ajustes, "Aprobado" solo aparece en Estados de materia si lo usás, y la aclaración de Reprobado se lee completa debajo de la tabla de umbrales.',
+      ...nuevo(
+        'Nuevo "Cuánto necesitás" en Editar materia: te dice qué tenés que sacar en las evaluaciones que faltan para llegar a cada estado, en la escala de cada evaluación.',
+        'Elegí entre ver todos los estados juntos (Escalera) o la nota a la que tenés que apuntar en tu próxima evaluación (Próxima), con aviso de la nota mínima.',
+        'Con "Simular notas" probás qué pasa si sacás tal nota: fijá las que ya imaginás y tocá "Completar lo justo" para ver el mínimo en el resto.',
+        'Nuevo formulario para reportar un problema o sugerir una mejora desde Apoyar, con tu dispositivo y versión ya completados.',
+      ),
+      ...mejora(
+        'Tema personalizado: nuevo color "Barras y ventanas" para la franja de arriba de Carrera, Horarios y Métricas. La pantalla Apoyar ahora usa los colores de tu tema.',
+        'En Ajustes, "Aprobado" solo aparece en Estados de materia si lo usás, y la aclaración de Reprobado se lee completa debajo de la tabla de umbrales.',
+      ),
     ],
   },
   {
     version: '2.1.5',
     items: [
-      'Filtros más claros en Carrera > Búsqueda: "Estado" y "Tipo" ahora son dos desplegables con casillas y la cantidad de materias de cada opción.',
-      'Al exportar o compartir tu carrera por QR viajan también tus tipos de formación, con su orden y aunque no tengan materias.',
-      'En Ajustes > Tipos de formación, mantené presionado "+ Agregar" 3 segundos (o clic derecho en la computadora) para sumar los tipos que usan tus materias y faltan en la lista.',
-      'Al pasar tus datos a otro dispositivo, tocá el código para copiarlo.',
-      'La vista Mes de Horarios se filtra con el botón Filtrar, igual que la semana, y ahora también oculta las evaluaciones si las desmarcás.',
+      ...mejora(
+        'Filtros más claros en Carrera > Búsqueda: "Estado" y "Tipo" ahora son dos desplegables con casillas y la cantidad de materias de cada opción.',
+        'Al exportar o compartir tu carrera por QR viajan también tus tipos de formación, con su orden y aunque no tengan materias.',
+        'En Ajustes > Tipos de formación, mantené presionado "+ Agregar" 3 segundos (o clic derecho en la computadora) para sumar los tipos que usan tus materias y faltan en la lista.',
+        'Al pasar tus datos a otro dispositivo, tocá el código para copiarlo.',
+        'La vista Mes de Horarios se filtra con el botón Filtrar, igual que la semana, y ahora también oculta las evaluaciones si las desmarcás.',
+      ),
     ],
   },
   {
     version: '2.1.0',
     items: [
-      'Plazo para dar examen: en Ajustes > Notas elegí cuántos años tenés y si aplica a reprobadas, aprobadas o ambas. Si vence antes de usar tus oportunidades, la materia pasa a recursar.',
-      'Asistencia por porcentaje: cargá el % mínimo de teórico o práctico y la app calcula cuántas veces podés faltar según tus clases. Cuando no te quedan faltas, te avisa.',
-      'Para agregar una materia a un semestre, mantené presionado su encabezado 3 segundos (o clic derecho en la computadora).',
-      'La vista Mes de Horarios muestra también tus clases con el color de cada materia, y podés elegir ver solo las evaluaciones.',
-      'Las notas usan coma decimal, podés borrar cualquier uso del historial de oportunidades y el cuello de botella marca bien el semestre siguiente.',
+      ...nuevo(
+        'Plazo para dar examen: en Ajustes > Notas elegí cuántos años tenés y si aplica a reprobadas, aprobadas o ambas. Si vence antes de usar tus oportunidades, la materia pasa a recursar.',
+        'Asistencia por porcentaje: cargá el % mínimo de teórico o práctico y la app calcula cuántas veces podés faltar según tus clases. Cuando no te quedan faltas, te avisa.',
+      ),
+      ...mejora(
+        'Para agregar una materia a un semestre, mantené presionado su encabezado 3 segundos (o clic derecho en la computadora).',
+        'La vista Mes de Horarios muestra también tus clases con el color de cada materia, y podés elegir ver solo las evaluaciones.',
+        'Las notas usan coma decimal, podés borrar cualquier uso del historial de oportunidades y el cuello de botella marca bien el semestre siguiente.',
+      ),
     ],
   },
   {

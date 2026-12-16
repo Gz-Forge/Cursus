@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform, Modal } from 'react-native';
 import LZString from 'lz-string';
-import QRCode from 'react-native-qrcode-svg';
+import { QrGrande } from '../components/QrGrande';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, StackActions } from '@react-navigation/native';
 import { useStore } from '../store/useStore';
@@ -1992,8 +1992,8 @@ export function EditMateriaScreen() {
               const compressed = LZString.compressToBase64(json);
               const qrData = JSON.stringify({ type: 'cursus-horario', data: compressed });
               return (
-                <View style={{ backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 16 }}>
-                  <QRCode value={qrData} size={220} backgroundColor="#fff" color="#000" />
+                <View style={{ marginBottom: 16 }}>
+                <QrGrande value={qrData} />
                 </View>
               );
             })()}

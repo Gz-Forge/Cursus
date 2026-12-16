@@ -72,8 +72,8 @@ describe('splitEnChunks / joinChunks', () => {
     expect(joinChunks(chunks.map(c => c.d))).toBe(original);
   });
 
-  it('splitEnChunks con 60 materias produce <= 3 chunks', () => {
+  it('splitEnChunks con 60 materias produce <= 6 chunks', () => {
     const chunks = splitEnChunks(encodeCarrera(carreraGrande));
-    expect(chunks.length).toBeLessThanOrEqual(3);
+    expect(chunks.length).toBeLessThanOrEqual(6);
   });
 });

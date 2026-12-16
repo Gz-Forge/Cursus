@@ -28,7 +28,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
   { id: 'estado-aprobado', texto: 'Usar estado "Aprobado"', panel: 'notas', claves: ['estados', 'exonerado', 'separado'] },
   { id: 'aprobado-habilita-previas', texto: '"Aprobado" habilita previas', panel: 'notas', claves: ['correlativas', 'previas', 'desbloquear'] },
   { id: 'barra-progreso-notas', texto: 'Barra de progreso de notas', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'avance'] },
-  { id: 'cuanto-necesitas', texto: 'Cuánto necesitás', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'nota necesaria', 'simulador', 'escalera', 'proxima', 'cuanto necesito sacar'] },
+  { id: 'cuanto-necesitas', texto: 'Cuánto necesitás', panel: 'notas', claves: ['evaluaciones', 'editar materia', 'nota necesaria', 'simulador', 'escalera', 'proxima', 'panorama', 'proxima prueba', 'cuanto necesito sacar'] },
   { id: 'tipos-formacion', texto: 'Tipos de formación', panel: 'notas', claves: ['categorias', 'basica', 'especifica', 'tipo de materia'] },
 
   // ── Horario ──────────────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
   { id: 'que-hay-de-nuevo', texto: 'Qué hay de nuevo', panel: 'app', claves: ['novedades', 'version', 'cambios'] },
 
   // ── Datos ────────────────────────────────────────────────────────────────
-  { id: 'copia-de-seguridad', texto: 'Hacer una copia de seguridad', panel: 'datos', claves: ['exportar', 'backup', 'guardar', 'archivo'] },
+  { id: 'copia-de-seguridad', texto: 'Copias de seguridad', panel: 'datos', claves: ['exportar', 'backup', 'guardar', 'archivo', 'restaurar', 'automatica', 'drive', 'recuperar'] },
   { id: 'cargar-datos', texto: 'Cargar datos', panel: 'datos', claves: ['importar', 'archivo', 'qr', 'ia', 'restaurar'] },
   { id: 'pasar-otro-dispositivo', texto: 'Pasar a otro dispositivo', panel: 'datos', claves: ['sincronizar', 'codigo', 'transferir', 'celular'] },
   { id: 'armar-carrera-ia', texto: 'Armar mi carrera con IA', panel: 'datos', claves: ['chatgpt', 'claude', 'prompt', 'inteligencia artificial'] },

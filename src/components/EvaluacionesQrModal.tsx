@@ -1,7 +1,7 @@
 // Cursus/src/components/EvaluacionesQrModal.tsx
 import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, TouchableOpacity, ActivityIndicator } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
+import { QrGrande } from './QrGrande';
 import { codificarEvaluacionesQr } from '../utils/qrPayload';
 import { useTema } from '../theme/ThemeContext';
 import { Evaluacion } from '../types';
@@ -49,8 +49,8 @@ export function EvaluacionesQrModal({ visible, evaluaciones, onCerrar }: Props) 
               <Text style={{ color: tema.textoSecundario, fontSize: 13, textAlign: 'center', marginBottom: 16 }}>
                 Que el receptor abra el escáner QR en su app y escanee este código.
               </Text>
-              <View style={{ backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 16 }}>
-                <QRCode value={qrData} size={220} backgroundColor="#fff" color="#000" />
+              <View style={{ marginBottom: 16 }}>
+                <QrGrande value={qrData} />
               </View>
               <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center' }}>
                 {evaluaciones.length} evaluación{evaluaciones.length !== 1 ? 'es' : ''}

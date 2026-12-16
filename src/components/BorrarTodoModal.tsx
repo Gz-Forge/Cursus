@@ -31,10 +31,10 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
         <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>¿Borrar todo?</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 8 }}>
-            Se borran las {cantidadMaterias} materias de este perfil y la configuración vuelve a la de fábrica. No se puede deshacer.
+            Se borran las {cantidadMaterias} materias de este perfil y la configuración vuelve a la de fábrica. Antes guardamos una copia en este dispositivo.
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
-            <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Si querés, antes hacé una copia de seguridad. </Text>
+            <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Si querés, guardá otra fuera de la app. </Text>
             <TouchableOpacity onPress={copia} accessibilityRole="link" accessibilityLabel="Hacer copia de seguridad">
               <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700' }}>Hacer copia</Text>
             </TouchableOpacity>

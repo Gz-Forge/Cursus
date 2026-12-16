@@ -194,7 +194,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
       </View>
 
       <View style={{ flexDirection: 'row', backgroundColor: tema.superficie, borderRadius: 8, padding: 2, marginBottom: 10 }}>
-        {([['escalera', 'Escalera'], ['proxima', 'Próxima']] as const).map(([v, label]) => {
+        {([['escalera', 'Panorama'], ['proxima', 'Próxima prueba']] as const).map(([v, label]) => {
           const on = vista === v;
           return (
             <TouchableOpacity

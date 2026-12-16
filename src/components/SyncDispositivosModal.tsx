@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Modal, View, Text, TouchableOpacity,
-  Platform, TextInput,
+  KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Rect, Path } from 'react-native-svg';
@@ -10,8 +10,10 @@ import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useStore } from '../store/useStore';
-import { supabase } from '../services/supabase';
+import { borrarSesionSync, crearSesionSync, leerSesionSync } from '../utils/syncServidor';
+import { claveValida, generarClave, requisitosClave } from '../utils/claveSync';
 import {
   capturarSnapshot, aplicarPerfilSync,
   comprimirPayload, descomprimirPayload,
@@ -45,26 +47,12 @@ interface Props {
 }
 
 const EXPIRY_MS = 10 * 60 * 1000; // 10 minutos
-const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-
-function genCode(): string {
-  const array = new Uint8Array(8);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(array);
-  } else {
-    // Fallback para entornos sin Web Crypto API
-    for (let i = 0; i < array.length; i++) {
-      array[i] = Math.floor(Math.random() * 256);
-    }
-  }
-  return Array.from(array, byte => CHARS[byte % CHARS.length]).join('');
-}
-
 export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const { bottom: bottomInset } = useSafeAreaInsets();
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
   const { showAlert } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
   const { perfiles, perfilActivoId } = useStore();
   const [estado, setEstado] = useState<Estado>('idle');
   const [code, setCode] = useState('');
@@ -160,30 +148,12 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       await pintar();
       const datos = await encryptPayload(comprimido, claveEmisor);
       setPasoEmisor(3);
-      const expira_en = new Date(Date.now() + EXPIRY_MS).toISOString();
+      const { codigo, expira } = await crearSesionSync(datos);
 
-      let nuevoCode = '';
-      let codigoLibre = false;
-      for (let intento = 0; intento < 5; intento++) {
-        nuevoCode = genCode();
-        const { data: existente } = await supabase
-          .from('sync_temporal')
-          .select('code')
-          .eq('code', nuevoCode)
-          .maybeSingle();
-        if (!existente) { codigoLibre = true; break; }
-      }
-      if (!codigoLibre) throw new Error('No se pudo generar un código único. Intentá de nuevo.');
-
-      const { error } = await supabase
-        .from('sync_temporal')
-        .insert({ code: nuevoCode, datos, expira_en });
-
-      if (error) throw error;
-
-      setExpiryTs(Date.now() + EXPIRY_MS);
+      // El vencimiento real lo pone el servidor; se topea por si el reloj de este dispositivo está corrido.
+      setExpiryTs(Math.min(expira, Date.now() + EXPIRY_MS));
       setAhora(Date.now());
-      setCode(nuevoCode);
+      setCode(codigo);
       setEstado('emisor_listo');
     } catch (e: any) {
       fallar('SYNC-01', e);
@@ -200,25 +170,13 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     }
     setEstado('receptor_descargando');
     try {
-      const { data, error } = await supabase
-        .from('sync_temporal')
-        .select('datos, expira_en')
-        .eq('code', trimmed)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (!data) {
+      const datos = await leerSesionSync(trimmed);
+      if (!datos) {
         fallar('SYNC-02', `Código ${trimmed} sin datos`);
         return;
       }
 
-      if (new Date(data.expira_en) < new Date()) {
-        fallar('SYNC-03', `Venció ${data.expira_en}`);
-        return;
-      }
-
-      setEncryptedBlob(data.datos);
+      setEncryptedBlob(datos);
       setPendingCode(trimmed);
       setPassphrase('');
       setShowPass(false);
@@ -233,7 +191,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     setErrorClave('');
     setEstado('receptor_desencriptando');
     // Yield al event loop para que React pinte la pantalla de carga antes de
-    // que PBKDF2 (100k iteraciones) tome el hilo JS
+    // que PBKDF2 tome el hilo JS
     await new Promise<void>(r => setTimeout(r, 0));
     try {
       const comprimido = await decryptPayload(encryptedBlob, passphrase);
@@ -248,11 +206,12 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
 
   const aplicarPendingSync = async (target: 'nuevo' | string) => {
     if (!pendingPayload) return;
+    if (!(await hacerCopiaPrevia('sincronizar'))) return;
     setEstado('receptor_aplicando');
     try {
       await aplicarPerfilSync(pendingPayload, target);
-      const { error: deleteError } = await supabase.from('sync_temporal').delete().eq('code', pendingCode);
-      if (deleteError && __DEV__) console.warn('[SyncDispositivosModal] No se pudo borrar la sesión de sync:', deleteError.message);
+      // Si no se puede borrar, el servidor la elimina sola al vencer.
+      await borrarSesionSync(pendingCode).catch(() => {});
       setPendingPayload(null);
       setPendingCode('');
       setEstado('receptor_listo');
@@ -271,6 +230,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     backgroundColor: color,
     padding: 14, borderRadius: 10, alignItems: 'center' as const, marginBottom: 10,
   });
+
+  // No usar tema.borde de fondo: en "Alto contraste" es blanco y el texto no se lee.
+  const btnDeshabilitado = [btnStyle(tema.tarjeta), { borderWidth: 1, borderColor: tema.borde, opacity: 0.6 }];
 
   // Valor del QR: JSON con type + code + exp para que el scanner valide expiración
   const qrPayload = JSON.stringify({
@@ -324,7 +286,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 value={passphrase}
                 onChangeText={setPassphrase}
                 secureTextEntry={!showPass}
-                placeholder="Mínimo 4 caracteres"
+                placeholder="Escribí una contraseña"
                 placeholderTextColor={tema.textoSecundario}
                 autoFocus
                 style={{ flex: 1, color: tema.texto, padding: 12, fontSize: 16 }}
@@ -333,12 +295,29 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 <Text style={{ fontSize: 18 }}>{showPass ? '🙈' : '👁'}</Text>
               </TouchableOpacity>
             </View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: -6, marginBottom: 16 }}>
+              <View>
+                {requisitosClave(passphrase).map(r => (
+                  <Text key={r.texto} accessibilityLabel={`${r.texto}: ${r.cumple ? 'cumple' : 'falta'}`}
+                    style={{ color: r.cumple ? '#4CAF50' : tema.textoSecundario, fontSize: 12, lineHeight: 19 }}>
+                    {r.cumple ? '✓' : '○'} {r.texto}
+                  </Text>
+                ))}
+              </View>
+              <TouchableOpacity
+                onPress={() => { setPassphrase(generarClave()); setShowPass(true); }}
+                accessibilityRole="button" accessibilityLabel="Generar una contraseña"
+                style={{ paddingVertical: 8, paddingLeft: 12 }}
+              >
+                <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 14 }}>Generar</Text>
+              </TouchableOpacity>
+            </View>
             <TouchableOpacity
               onPress={() => iniciarEmisor(passphrase)}
-              disabled={passphrase.length < 4}
-              style={btnStyle(passphrase.length >= 4 ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
+              disabled={!claveValida(passphrase)}
+              style={claveValida(passphrase) ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
+              <Text style={{ color: claveValida(passphrase) ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
@@ -524,9 +503,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             <TouchableOpacity
               onPress={aplicarClave}
               disabled={passphrase.length < 1}
-              style={btnStyle(passphrase.length >= 1 ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
+              style={passphrase.length >= 1 ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
+              <Text style={{ color: passphrase.length >= 1 ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
@@ -636,6 +615,8 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   return (
     <>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
+        {/* Sin esto el teclado tapa la contraseña, sus requisitos y "Generar". */}
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== 'web'} style={{ flex: 1 }}>
         <TouchableOpacity
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
           activeOpacity={1}
@@ -683,6 +664,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Scanner: solo para receptor móvil */}
