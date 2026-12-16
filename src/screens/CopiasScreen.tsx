@@ -9,7 +9,7 @@ import { almacenCopias } from '../utils/almacenCopias';
 import { ArchivoCopia, InfoCopia, PerfilCopia, TEXTO_MOTIVO, listarCopias } from '../utils/copias';
 import { AJUSTES_COPIAS_DEFAULT, AjustesCopias, FRECUENCIAS, guardarAjustesCopias, leerAjustesCopias } from '../utils/copiasAjustes';
 import { compartirCopia, elegirCarpeta, guardarEnDispositivo, tieneCarpeta, tieneCompartir, tieneGuardarAparte } from '../utils/copiasDestino';
-import { copiaManual, leerCopiaInterna, restaurarPerfil, restaurarTodo } from '../utils/copiasServicio';
+import { borrarCopia, borrarTodasLasCopias, copiaManual, leerCopiaInterna, restaurarPerfil, restaurarTodo } from '../utils/copiasServicio';
 import { formatearTamano } from '../utils/exportPayload';
 import { formatearFechaHora } from '../utils/fecha';
 import { isTauri } from '../utils/platform';
@@ -46,7 +46,7 @@ export function CopiasScreen() {
   const hacerCopiaPrevia = useCopiaPrevia();
   const [ajustes, setAjustes] = useState<AjustesCopias>(AJUSTES_COPIAS_DEFAULT);
   const [copias, setCopias] = useState<InfoCopia[] | null>(null);
-  const [abierta, setAbierta] = useState<{ id: string; archivo: ArchivoCopia } | null>(null);
+  const [abierta, setAbierta] = useState<{ id: string; archivo: ArchivoCopia | null } | null>(null);
   const [personalizada, setPersonalizada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
@@ -87,10 +87,31 @@ export function CopiasScreen() {
 
   const abrir = async (c: InfoCopia) => {
     if (abierta?.id === c.id) { setAbierta(null); return; }
-    const archivo = await leerCopiaInterna(c.id).catch(() => null);
-    if (archivo) setAbierta({ id: c.id, archivo });
-    else showAlert('La copia está dañada', 'No se puede restaurar. Probá con otra.');
+    // Una copia dañada también se abre: no se puede restaurar, pero sí borrar.
+    setAbierta({ id: c.id, archivo: await leerCopiaInterna(c.id).catch(() => null) });
   };
+
+  const borrar = (titulo: string, mensaje: string, accion: () => Promise<void>) => {
+    showConfirm(titulo, mensaje, async () => {
+      setOcupado(true);
+      try { await accion(); }
+      catch { showAlert('No pudimos borrar todo', 'Puede haber quedado alguna copia. Revisá la lista y probá de nuevo.'); }
+      finally { setOcupado(false); setAbierta(null); refrescar(); }
+    }, { labelConfirmar: 'Borrar', destructivo: true });
+  };
+
+  const confirmarBorrarUna = (c: InfoCopia) => borrar(
+    '¿Borrar esta copia?',
+    `La del ${formatearFechaHora(c.fecha)}. ${copias?.filter(x => x.sana).length === 1 && c.sana ? 'Es la única que tenés en la app. ' : ''}No se puede deshacer.`,
+    () => borrarCopia(c.id),
+  );
+
+  const confirmarBorrarTodas = () => borrar(
+    '¿Borrar todas las copias?',
+    'Se borran las que están dentro de la app. Tus materias y los archivos que guardaste afuera no cambian. No se puede deshacer.'
+      + (ajustes.frecuenciaDias > 0 ? ' Las automáticas siguen activas: se va a hacer una nueva cuando vuelvas a abrir la app.' : ''),
+    borrarTodasLasCopias,
+  );
 
   const restaurar = (archivo: ArchivoCopia, perfil?: PerfilCopia) => {
     showConfirm(
@@ -121,6 +142,14 @@ export function CopiasScreen() {
   const acento = tema.acentoFondo ?? tema.acento;
   const titulo = (t: string) => <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginTop: 24, marginBottom: 8 }}>{t}</Text>;
   const nota = (t: string, color = tema.textoSecundario) => <Text style={{ color, fontSize: 13, marginBottom: 8 }}>{t}</Text>;
+  const botonBorrar = (t: string, onPress: () => void) => (
+    <TouchableOpacity onPress={onPress} disabled={ocupado} accessibilityRole="button" style={{
+      padding: 13, borderRadius: 10, alignItems: 'center', marginBottom: 8, opacity: ocupado ? 0.5 : 1,
+      borderWidth: 1, borderColor: '#F44336',
+    }}>
+      <Text style={{ color: '#F44336', fontWeight: '700', fontSize: 14 }}>{t}</Text>
+    </TouchableOpacity>
+  );
   const boton = (t: string, onPress: () => void, principal = false) => (
     <TouchableOpacity key={t} onPress={onPress} disabled={ocupado} accessibilityRole="button" style={{
       padding: 13, borderRadius: 10, alignItems: 'center', marginBottom: 8, opacity: ocupado ? 0.5 : 1,
@@ -138,6 +167,7 @@ export function CopiasScreen() {
     </TouchableOpacity>
   );
   const ultima = copias?.find(c => c.sana);
+  const archivoAbierto = abierta?.archivo ?? null;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: tema.fondo }} contentContainerStyle={{ padding: 16, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
@@ -185,8 +215,8 @@ export function CopiasScreen() {
       {copias?.length === 0 && nota('Cuando haya una copia, va a aparecer acá.')}
       {copias?.map(c => (
         <View key={c.id} style={{ backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde, borderRadius: 12, padding: 14, marginBottom: 8 }}>
-          <TouchableOpacity onPress={() => abrir(c)} disabled={!c.sana || ocupado} accessibilityRole="button"
-            accessibilityState={{ expanded: abierta?.id === c.id, disabled: !c.sana }}>
+          <TouchableOpacity onPress={() => abrir(c)} disabled={ocupado} accessibilityRole="button"
+            accessibilityState={{ expanded: abierta?.id === c.id }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14 }}>{formatearFechaHora(c.fecha)}</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 13, marginTop: 2 }}>
               {c.sana ? `${TEXTO_MOTIVO[c.motivo]} · ${c.materias} materias · ${formatearTamano(c.caracteres)}` : 'Dañada: no se puede restaurar'}
@@ -194,16 +224,18 @@ export function CopiasScreen() {
           </TouchableOpacity>
           {abierta?.id === c.id && (
             <View style={{ marginTop: 12 }}>
-              {boton('Restaurar todo', () => restaurar(abierta.archivo), true)}
-              {abierta.archivo.perfiles.map(p => (
-                <View key={p.id}>{boton(`Solo "${p.nombre}" (${p.materias.length} materias)`, () => restaurar(abierta.archivo, p))}</View>
+              {archivoAbierto && boton('Restaurar todo', () => restaurar(archivoAbierto), true)}
+              {archivoAbierto?.perfiles.map(p => (
+                <View key={p.id}>{boton(`Solo "${p.nombre}" (${p.materias.length} materias)`, () => restaurar(archivoAbierto, p))}</View>
               ))}
+              {botonBorrar('Borrar esta copia', () => confirmarBorrarUna(c))}
             </View>
           )}
         </View>
       ))}
       {boton('Restaurar desde un archivo', () => navigation.navigate('ImportarExportar', { tab: 'importar' }))}
       {boton('Exportar eligiendo qué incluir', () => navigation.navigate('ImportarExportar', { tab: 'exportar' }))}
+      {(copias?.length ?? 0) > 0 && <View style={{ marginTop: 16 }}>{botonBorrar('Borrar todas las copias', confirmarBorrarTodas)}</View>}
     </ScrollView>
   );
 }

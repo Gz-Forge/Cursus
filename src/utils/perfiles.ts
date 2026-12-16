@@ -8,7 +8,8 @@ const KEY_META = '@tabla_cursos_perfiles_meta';
 const KEY_LEGACY = '@tabla_cursos_state';
 const PREFIJO_PERFIL = '@tabla_cursos_perfil_';
 const keyPerfil = (id: string) => `${PREFIJO_PERFIL}${id}`;
-const keyDanado = (id: string) => `@tabla_cursos_danado_${id}`;
+const PREFIJO_DANADO = '@tabla_cursos_danado_';
+const keyDanado = (id: string) => `${PREFIJO_DANADO}${id}`;
 
 // ── Perfiles dañados ─────────────────────────────────────────────────────────
 // Un perfil que no se puede leer queda bloqueado para escritura hasta que el usuario
@@ -44,6 +45,11 @@ export async function apartarPerfilDanado(id: string): Promise<void> {
   const raw = danados.get(id);
   if (raw) await storage.setItem(keyDanado(id), raw);
   desmarcarDanado(id);
+}
+
+/** Borra los textos originales guardados por `apartarPerfilDanado`. */
+export async function borrarDatosApartados(): Promise<void> {
+  for (const k of await storage.getAllKeys()) if (k.startsWith(PREFIJO_DANADO)) await storage.removeItem(k);
 }
 
 function interpretarEstado(raw: string): AppState | null {

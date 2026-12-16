@@ -27,7 +27,7 @@ jest.mock('../utils/copiasDestino', () => ({
 import { useStore, guardador } from '../store/useStore';
 import { perfilesDanados } from '../utils/perfiles';
 import {
-  copiaAutomaticaSiToca, copiaManual, copiaPrevia, empezarVacio, leerCopiaInterna, restaurarPerfil, restaurarTodo,
+  borrarCopia, borrarTodasLasCopias, copiaAutomaticaSiToca, copiaManual, copiaPrevia, empezarVacio, leerCopiaInterna, restaurarPerfil, restaurarTodo,
   ultimaCopiaDePerfil,
 } from '../utils/copiasServicio';
 import { guardarAjustesCopias, leerAjustesCopias } from '../utils/copiasAjustes';
@@ -156,4 +156,23 @@ test('perfil dañado: se encuentra su última copia, o se puede empezar vacío',
   await useStore.getState().cargar();
   expect(perfilesDanados()).toEqual([]);
   expect(mockMem.get('@tabla_cursos_danado_p1')).toBe('roto');
+});
+
+test('borrar una copia deja las demás', async () => {
+  await copiaManual(T0);
+  await copiaPrevia('importar', T0 + 1);
+  await borrarCopia(`${T0}_manual`);
+  expect([...mockCopias.keys()]).toEqual([`${T0 + 1}_importar`]);
+});
+
+test('borrar todas: también las dañadas y los datos apartados, sin tocar los perfiles ni la carpeta', async () => {
+  await guardarAjustesCopias({ frecuenciaDias: 1, carpeta: { uri: 'c', nombre: 'c' } });
+  await copiaAutomaticaSiToca(T0);
+  mockCopias.set(`${T0 + 5}_manual`, '{');
+  mockMem.set('@tabla_cursos_danado_p1', 'roto');
+  await borrarTodasLasCopias();
+  expect(mockCopias.size).toBe(0);
+  expect(mockMem.has('@tabla_cursos_danado_p1')).toBe(false);
+  expect(mockCarpeta).toHaveLength(1);
+  expect(JSON.parse(mockMem.get(P1)!).materias).toHaveLength(1);
 });

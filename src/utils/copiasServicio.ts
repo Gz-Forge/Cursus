@@ -8,7 +8,7 @@ import {
 import { guardarAjustesCopias, leerAjustesCopias } from './copiasAjustes';
 import { borrarDeCarpeta, escribirEnCarpeta } from './copiasDestino';
 import {
-  MAX_PERFILES, PerfilDanadoError, apartarPerfilDanado, cargarMeta, cargarPerfilEstado,
+  MAX_PERFILES, PerfilDanadoError, apartarPerfilDanado, borrarDatosApartados, cargarMeta, cargarPerfilEstado,
   eliminarPerfilEstado, guardarMeta, guardarPerfilEstado, perfilesDanados,
 } from './perfiles';
 import { APP_VERSION } from './novedades';
@@ -161,5 +161,17 @@ export function empezarVacio(id: string): Promise<void> {
     await apartarPerfilDanado(id);
     await guardarPerfilEstado(id, { materias: [], config: { ...CONFIG_DEFAULT } });
     await useStore.getState().cargar();
+  });
+}
+
+export function borrarCopia(id: string): Promise<void> {
+  return enCola(() => almacenCopias.borrar(id));
+}
+
+/** Borra las copias internas y los datos dañados apartados. No toca los perfiles ni los archivos fuera de la app. */
+export function borrarTodasLasCopias(): Promise<void> {
+  return enCola(async () => {
+    for (const id of await almacenCopias.listar()) await almacenCopias.borrar(id);
+    await borrarDatosApartados();
   });
 }
