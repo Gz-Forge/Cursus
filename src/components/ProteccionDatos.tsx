@@ -49,8 +49,9 @@ function AvisoGuardado() {
     </TouchableOpacity>
   );
   return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 8, left: 12, right: 12, alignItems: 'center' }}>
     <View accessibilityRole="alert" style={{
-      position: 'absolute', top: top + 8, left: 12, right: 12, alignSelf: 'center', maxWidth: 560,
+      width: '100%', maxWidth: 440,
       backgroundColor: tema.superficie, borderWidth: 1, borderColor: '#F44336', borderRadius: 12, padding: 14,
     }}>
       <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>No pudimos guardar los últimos cambios</Text>
@@ -61,6 +62,7 @@ function AvisoGuardado() {
         {boton('Reintentar', () => { guardador.vaciar(); })}
         {boton('Hacer una copia ahora', copiar)}
       </View>
+    </View>
     </View>
   );
 }
