@@ -25,7 +25,7 @@ interface AlertContextValue {
     titulo: string,
     mensaje: string,
     onConfirmar: () => void | Promise<void>,
-    opciones?: { labelConfirmar?: string; destructivo?: boolean },
+    opciones?: { labelConfirmar?: string; destructivo?: boolean; onCancelar?: () => void },
   ) => void;
   /** Error con código (IMP, EXP, SYNC, QR): título claro, qué hacer y "Copiar detalle". */
   showError: (codigo: CodigoError, error?: unknown, onDismiss?: () => void) => void;
@@ -52,7 +52,7 @@ function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => v
     }
   };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" onRequestClose={() => { config.onCancelar?.(); onClose(); }}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
         <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }}>
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>
@@ -108,7 +108,8 @@ function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => v
 export function AlertProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<AlertConfig | null>(null);
 
-  const close = useCallback(() => setConfig(null), []);
+  // Cierra solo el aviso que lo pidió: si al confirmar se abrió otro, ese queda.
+  const close = useCallback((cual: AlertConfig) => setConfig(c => (c === cual ? null : c)), []);
 
   const showAlert = useCallback((titulo: string, mensaje: string, labelBoton = 'Entendido', onDismiss?: () => void) => {
     setConfig({ titulo, mensaje, labelConfirmar: labelBoton, onConfirmar: onDismiss ?? (() => {}), soloConfirmar: true });
@@ -118,13 +119,14 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
     titulo: string,
     mensaje: string,
     onConfirmar: () => void | Promise<void>,
-    opciones?: { labelConfirmar?: string; destructivo?: boolean },
+    opciones?: { labelConfirmar?: string; destructivo?: boolean; onCancelar?: () => void },
   ) => {
     setConfig({
       titulo,
       mensaje,
       labelConfirmar: opciones?.labelConfirmar ?? 'Confirmar',
       onConfirmar,
+      onCancelar: opciones?.onCancelar,
       destructivo: opciones?.destructivo,
       soloConfirmar: false,
     });
@@ -148,7 +150,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   return (
     <AlertContext.Provider value={{ showAlert, showConfirm, showError }}>
       {children}
-      {config && <AlertModal key={`${config.titulo}|${config.codigo ?? ''}`} config={config} onClose={close} />}
+      {config && <AlertModal key={`${config.titulo}|${config.codigo ?? ''}`} config={config} onClose={() => close(config)} />}
     </AlertContext.Provider>
   );
 }

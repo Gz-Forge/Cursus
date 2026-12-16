@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { MAX_PERFILES, MAX_NOMBRE, cargarPerfilEstado } from '../utils/perfiles';
 import { textoResumenPerfil } from '../utils/resumenPerfil';
 
@@ -27,7 +28,10 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
   const { perfiles, perfilActivoId, cambiarPerfil, crearPerfil, renombrarPerfil, eliminarPerfil, materias, config } =
     useStore();
   const tema = useTema();
-  const { showConfirm } = useAlert();
+  const { showConfirm, showAlert } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
+  const avisarSinGuardar = () =>
+    showAlert('Hay cambios sin guardar', 'No pudimos guardar los últimos cambios, así que no cambiamos de perfil. Probá de nuevo.');
 
   const isWeb = Platform.OS === 'web';
 
@@ -62,7 +66,12 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
   }, [visible, perfiles, perfilActivoId, materias, config]);
 
   const handleCambiar = async (id: string) => {
-    await cambiarPerfil(id);
+    try {
+      await cambiarPerfil(id);
+    } catch {
+      avisarSinGuardar();
+      return;
+    }
     onCerrar();
   };
 
@@ -77,15 +86,20 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     setMenuId(null);
     showConfirm(
       'Eliminar perfil',
-      `¿Eliminar "${nombre}"? Se perderán todas sus materias y configuración.`,
-      () => eliminarPerfil(id),
+      `¿Eliminar "${nombre}"? Antes guardamos una copia en este dispositivo.`,
+      async () => { if (await hacerCopiaPrevia('eliminar')) await eliminarPerfil(id); },
       { labelConfirmar: 'Eliminar', destructivo: true },
     );
   };
 
   const handleCrear = async () => {
     if (!nombreNuevo.trim()) return;
-    await crearPerfil(nombreNuevo);
+    try {
+      await crearPerfil(nombreNuevo);
+    } catch {
+      avisarSinGuardar();
+      return;
+    }
     setCreando(false);
     setNombreNuevo('');
     onCerrar();

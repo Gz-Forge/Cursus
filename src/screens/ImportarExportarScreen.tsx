@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
@@ -99,6 +100,7 @@ function coloresDesdeJson(d: any, actual: Config): Partial<Config> {
 function PanelImportar() {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
   const { reemplazarMaterias, materias, config, actualizarConfig, perfiles, perfilActivoId, crearPerfil, renombrarPerfil } = useStore();
   const [mostrarScanner, setMostrarScanner] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -156,7 +158,7 @@ function PanelImportar() {
     procesarContenido(contenido);
   };
 
-  const procesarContenido = (contenido: string) => {
+  const procesarContenido = async (contenido: string) => {
     let datos: unknown;
     try {
       datos = JSON.parse(contenido);
@@ -251,6 +253,7 @@ function PanelImportar() {
       (datos as any).cursus_config === 1
     ) {
       try {
+        if (!(await hacerCopiaPrevia('importar'))) return;
         const resultado = aplicarConfigJson(datos, actualizarConfig);
         if (resultado.aplicados.length === 0 && resultado.ignorados.length === 0) {
           showAlert('Sin cambios', 'El archivo no contiene campos de configuración reconocidos.');
@@ -320,6 +323,7 @@ function PanelImportar() {
       setMostrarDuplicadosImport(true);
       return;
     }
+    if (!(await hacerCopiaPrevia('importar'))) return;
     setCargando(true);
     try {
       await aplicarPerfilImportado(targetPerfilId, perfil, perfil.materias);
@@ -372,6 +376,7 @@ function PanelImportar() {
         setMostrarDuplicadosImport(true);
         return;
       }
+      if (!(await hacerCopiaPrevia('importar'))) return;
       aplicarConfigPendiente(pendingImport);
       reemplazarMaterias(merged);
       setPendingImport(null);
@@ -386,6 +391,7 @@ function PanelImportar() {
   /** `lista`: la lista ya sin repetidas (el estado `bufferImport` todavía no se actualizó). */
   const onImportResolve = async (lista: Materia[] = bufferImport) => {
     setMostrarDuplicadosImport(false);
+    if (!(await hacerCopiaPrevia('importar'))) return;
     const target = pendingImportTarget;
     setPendingImportTarget(null);
 

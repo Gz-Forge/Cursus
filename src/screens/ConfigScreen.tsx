@@ -4,6 +4,7 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
 import { useStore } from '../store/useStore';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useTema } from '../theme/ThemeContext';
 import { normalizarTipo } from '../utils/importExport';
 import { contarMateriasPorTipo, tiposFaltantesDeMaterias } from '../utils/formulario';
@@ -134,6 +135,7 @@ function materiasEjemplo(config: Config): Materia[] {
 export function ConfigScreen() {
   const { config, actualizarConfig, materias, guardarMateria } = useStore();
   const { showAlert, showConfirm } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
   const [tabActiva, setTabActiva] = useState<Tab>('notas');
   const tema = useTemaPantalla('config');
   const [nuevoTipo, setNuevoTipo] = useState('');
@@ -1347,14 +1349,14 @@ export function ConfigScreen() {
           <>
             <Ancla id="copia-de-seguridad">
             <TouchableOpacity
-              onPress={() => navigation.navigate('ImportarExportar', { tab: 'exportar' })}
+              onPress={() => navigation.navigate('Copias')}
               accessibilityRole="button"
               style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde, borderRadius: 12, padding: 14, marginBottom: 10 }}
             >
               <Text style={{ fontSize: 28, marginRight: 14 }}>💾</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>Hacer una copia de seguridad</Text>
-                <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>Guardá todo en un archivo</Text>
+                <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>Copias de seguridad</Text>
+                <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>Automáticas y manuales, y cómo restaurarlas</Text>
               </View>
               <Text style={{ color: tema.textoSecundario, fontSize: 22, marginLeft: 8 }}>›</Text>
             </TouchableOpacity>
@@ -1482,11 +1484,16 @@ export function ConfigScreen() {
         visible={mostrarBorrar}
         cantidadMaterias={materias.length}
         onCancelar={() => setMostrarBorrar(false)}
-        onHacerCopia={() => { setMostrarBorrar(false); navigation.navigate('ImportarExportar', { tab: 'exportar' }); }}
+        onHacerCopia={() => { setMostrarBorrar(false); navigation.navigate('Copias'); }}
         onConfirmar={async () => {
           setMostrarBorrar(false);
-          await useStore.getState().borrarDatosPerfilActivo();
-          showAlert('Listo', 'Se borraron los datos de este perfil.');
+          if (!(await hacerCopiaPrevia('borrar'))) return;
+          try {
+            await useStore.getState().borrarDatosPerfilActivo();
+            showAlert('Listo', 'Se borraron los datos de este perfil. Podés recuperarlos en Copias de seguridad.');
+          } catch {
+            showAlert('No pudimos borrar los datos', 'No se modificó nada. Probá de nuevo.');
+          }
         }}
       />
     </View>

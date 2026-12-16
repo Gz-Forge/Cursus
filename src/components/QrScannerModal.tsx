@@ -3,6 +3,7 @@ import { View, Text, Modal, TouchableOpacity, Platform, Linking } from 'react-na
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import LZString from 'lz-string';
 import { decodeCarrera, esChunkQR, joinChunks, decodificarEvaluacionesQr } from '../utils/qrPayload';
 import { jsonAMaterias, combinarTipos, aplicarConfigJson } from '../utils/importExport';
@@ -19,6 +20,7 @@ interface Props {
 export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, onDeviceSyncDetectado }: Props) {
   const tema = useTema();
   const { showAlert, showConfirm, showError } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
   const { guardarMateria, config, actualizarConfig } = useStore();
   const [permission, requestPermission] = useCameraPermissions();
   const [totalEsperado, setTotalEsperado] = useState<number | null>(null);
@@ -43,7 +45,8 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       showConfirm(
         'Importar carrera',
         `Se encontraron ${materias.length} materias. ¿Importar?`,
-        () => {
+        async () => {
+          if (!(await hacerCopiaPrevia('importar'))) return;
           const combinados = combinarTipos(config.tiposFormacion, tiposArchivo, materiaJson);
           if (combinados.length !== config.tiposFormacion.length) {
             actualizarConfig({ tiposFormacion: combinados });
@@ -96,6 +99,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       if (parsed.type === 'cursus-config') {
         procesando.current = true;
         try {
+          if (!(await hacerCopiaPrevia('importar'))) { procesando.current = false; return; }
           const decoded = LZString.decompressFromBase64(parsed.data);
           const configData = JSON.parse(decoded ?? '{}');
           const resultado = aplicarConfigJson(configData, actualizarConfig);

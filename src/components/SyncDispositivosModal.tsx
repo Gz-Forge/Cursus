@@ -10,6 +10,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useStore } from '../store/useStore';
 import { supabase } from '../services/supabase';
 import {
@@ -65,6 +66,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
   const { showAlert } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
   const { perfiles, perfilActivoId } = useStore();
   const [estado, setEstado] = useState<Estado>('idle');
   const [code, setCode] = useState('');
@@ -248,6 +250,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
 
   const aplicarPendingSync = async (target: 'nuevo' | string) => {
     if (!pendingPayload) return;
+    if (!(await hacerCopiaPrevia('sincronizar'))) return;
     setEstado('receptor_aplicando');
     try {
       await aplicarPerfilSync(pendingPayload, target);
