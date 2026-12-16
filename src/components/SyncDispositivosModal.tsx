@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Modal, View, Text, TouchableOpacity,
-  Platform, TextInput,
+  KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Rect, Path } from 'react-native-svg';
@@ -231,6 +231,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     padding: 14, borderRadius: 10, alignItems: 'center' as const, marginBottom: 10,
   });
 
+  // No usar tema.borde de fondo: en "Alto contraste" es blanco y el texto no se lee.
+  const btnDeshabilitado = [btnStyle(tema.tarjeta), { borderWidth: 1, borderColor: tema.borde, opacity: 0.6 }];
+
   // Valor del QR: JSON con type + code + exp para que el scanner valide expiración
   const qrPayload = JSON.stringify({
     type: 'cursus-device-sync',
@@ -312,9 +315,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             <TouchableOpacity
               onPress={() => iniciarEmisor(passphrase)}
               disabled={!claveValida(passphrase)}
-              style={btnStyle(claveValida(passphrase) ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
+              style={claveValida(passphrase) ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
+              <Text style={{ color: claveValida(passphrase) ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
@@ -500,9 +503,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             <TouchableOpacity
               onPress={aplicarClave}
               disabled={passphrase.length < 1}
-              style={btnStyle(passphrase.length >= 1 ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
+              style={passphrase.length >= 1 ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
+              <Text style={{ color: passphrase.length >= 1 ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
@@ -612,6 +615,8 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   return (
     <>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
+        {/* Sin esto el teclado tapa la contraseña, sus requisitos y "Generar". */}
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== 'web'} style={{ flex: 1 }}>
         <TouchableOpacity
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
           activeOpacity={1}
@@ -659,6 +664,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Scanner: solo para receptor móvil */}
