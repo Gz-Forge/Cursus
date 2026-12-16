@@ -9,7 +9,7 @@ import { encodeCarrera, splitEnChunks, ChunkQR } from '../utils/qrPayload';
 import { Materia } from '../types';
 
 /** Tiempo de cada QR en pantalla: alcanza para leerlo aunque la cámara esté reenfocando. */
-const PASO_QR_MS = 1400;
+const PASO_QR_MS = 1800;
 
 interface Props {
   visible: boolean;
