@@ -6,8 +6,12 @@ import { sha256 } from '@noble/hashes/sha2.js';
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
-const PBKDF2_ITERATIONS = 20_000;
-const PREFIX = 'E1:';
+// Viaja en el archivo cifrado: se puede subir más adelante sin romper la lectura.
+// En el celular corre en JavaScript, sin ayuda nativa: más repeticiones son más segundos de espera.
+const PBKDF2_ITERATIONS = 60_000;
+const MAX_ITERATIONS = 1_000_000;
+/** E2:<repeticiones>:<base64 de salt + iv + datos cifrados> */
+const PREFIX = 'E2:';
 
 function uint8ToBase64(arr: Uint8Array): string {
   let binary = '';
@@ -22,8 +26,8 @@ function base64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
   return arr;
 }
 
-async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  const pass = new TextEncoder().encode(passphrase);
+async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<Uint8Array> {
+  const pass = new TextEncoder().encode(passphrase.normalize('NFC'));
 
   // Web Crypto API corre en C++ nativo — mucho más rápido que la implementación JS
   if (typeof crypto !== 'undefined' && crypto.subtle) {
@@ -32,7 +36,7 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Pro
         'raw', pass, 'PBKDF2', false, ['deriveBits'],
       );
       const bits = await crypto.subtle.deriveBits(
-        { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+        { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
         keyMaterial,
         KEY_BYTES * 8,
       );
@@ -42,29 +46,33 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Pro
     }
   }
 
-  return pbkdf2Async(sha256, pass, salt, { c: PBKDF2_ITERATIONS, dkLen: KEY_BYTES });
+  return pbkdf2Async(sha256, pass, salt, { c: iterations, dkLen: KEY_BYTES });
 }
 
 export async function encryptPayload(compressedData: string, passphrase: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
   const iv = randomBytes(IV_BYTES);
-  const key = await deriveKey(passphrase, salt);
+  const key = await deriveKey(passphrase, salt, PBKDF2_ITERATIONS);
   const data = new TextEncoder().encode(compressedData);
   const ciphertext = gcm(key, iv).encrypt(data); // incluye authTag (16 bytes) al final
   const combined = new Uint8Array(SALT_BYTES + IV_BYTES + ciphertext.length);
   combined.set(salt, 0);
   combined.set(iv, SALT_BYTES);
   combined.set(ciphertext, SALT_BYTES + IV_BYTES);
-  return PREFIX + uint8ToBase64(combined);
+  return `${PREFIX}${PBKDF2_ITERATIONS}:${uint8ToBase64(combined)}`;
 }
 
 export async function decryptPayload(encryptedData: string, passphrase: string): Promise<string> {
-  // Compatibilidad con datos legacy (sin encriptación)
-  if (!encryptedData.startsWith(PREFIX)) return encryptedData;
+  // Nunca aceptar datos sin cifrar: cualquiera podría haberlos puesto en el servidor.
+  const partes = /^E2:(\d{1,7}):(.+)$/.exec(encryptedData);
+  const iterations = partes ? Number(partes[1]) : 0;
+  if (!partes || iterations < 1 || iterations > MAX_ITERATIONS) {
+    throw new Error('Los datos no son de esta versión de Cursus. Actualizá la app en los dos dispositivos.');
+  }
 
   let combined: Uint8Array<ArrayBuffer>;
   try {
-    combined = base64ToUint8(encryptedData.slice(PREFIX.length));
+    combined = base64ToUint8(partes[2]);
   } catch {
     throw new Error('Formato de datos inválido');
   }
@@ -76,7 +84,7 @@ export async function decryptPayload(encryptedData: string, passphrase: string):
   const salt = combined.slice(0, SALT_BYTES);
   const iv = combined.slice(SALT_BYTES, SALT_BYTES + IV_BYTES);
   const ciphertext = combined.slice(SALT_BYTES + IV_BYTES);
-  const key = await deriveKey(passphrase, salt);
+  const key = await deriveKey(passphrase, salt, iterations);
 
   try {
     const decrypted = gcm(key, iv).decrypt(ciphertext);

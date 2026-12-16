@@ -37,7 +37,7 @@ export const ERRORES: Record<CodigoError, InfoError> = {
   'EXP-03': { titulo: 'No pudimos generar los QR', mensaje: 'Probá de nuevo. Si la carrera es muy grande, usá "Descargar" para pasar los datos en un archivo.' },
 
   'SYNC-01': { titulo: 'No pudimos subir tus datos', mensaje: 'Revisá tu conexión a internet y probá de nuevo.' },
-  'SYNC-02': { titulo: 'Código no encontrado', mensaje: 'Revisá que el código esté bien escrito. Si ya se usó o venció, generá uno nuevo en el otro dispositivo.' },
+  'SYNC-02': { titulo: 'Código no encontrado', mensaje: 'Revisá que el código esté bien escrito. Si ya se usó o venció, generá uno nuevo en el otro dispositivo. Los dos tienen que tener la última versión de Cursus.' },
   'SYNC-03': { titulo: 'El código venció', mensaje: 'Los códigos duran 10 minutos. Generá uno nuevo en el otro dispositivo.' },
   'SYNC-04': { titulo: 'No pudimos descargar los datos', mensaje: 'Revisá tu conexión a internet y probá de nuevo.' },
   'SYNC-05': { titulo: 'No pudimos aplicar los datos', mensaje: 'Tus datos no se modificaron. Probá sincronizar de nuevo.' },
