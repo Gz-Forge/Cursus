@@ -27,7 +27,7 @@ import { ZonaArchivo } from '../components/ZonaArchivo';
 import type { MateriaJson, ModoImport } from '../utils/importExport';
 import { calcularEstadoFinal } from '../utils/calculos';
 import LZString from 'lz-string';
-import QRCode from 'react-native-qrcode-svg';
+import { QrGrande } from '../components/QrGrande';
 
 type Tab = 'importar' | 'exportar';
 
@@ -878,8 +878,8 @@ function QrConfigModal({ visible, onCerrar, config }: { visible: boolean; onCerr
             Escaneá este QR desde otro dispositivo con la app Cursus para aplicar esta configuración automáticamente.
           </Text>
           {qrData ? (
-            <View style={{ backgroundColor: '#fff', padding: 12, borderRadius: 12, marginBottom: 16 }}>
-              <QRCode value={qrData} size={220} backgroundColor="#fff" color="#000" />
+            <View style={{ marginBottom: 16 }}>
+                <QrGrande value={qrData} />
             </View>
           ) : (
             <ActivityIndicator color={tema.acentoFondo ?? tema.acento} style={{ marginVertical: 24 }} />
