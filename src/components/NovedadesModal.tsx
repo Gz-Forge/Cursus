@@ -1,12 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { create } from 'zustand';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import {
   APP_VERSION, NOVEDADES, NovedadesVersion,
-  leerUltimaVersionVista, marcarVersionVista, novedadesAMostrar,
+  agruparNovedades, leerUltimaVersionVista, marcarVersionVista, novedadesAMostrar, videoNovedades,
 } from '../utils/novedades';
+import { abrirUrl } from '../utils/abrirUrl';
 
 interface NovedadesState {
   visibles: NovedadesVersion[] | null;
@@ -34,6 +35,7 @@ export function NovedadesModal() {
   const tema = useTema();
   const visibles = useNovedades(s => s.visibles);
   const cerrar = useNovedades(s => s.cerrar);
+  const [errorVideo, setErrorVideo] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -55,6 +57,7 @@ export function NovedadesModal() {
   };
 
   if (!visibles) return null;
+  const video = videoNovedades(visibles);
   const titulo = visibles.length === 1
     ? `Novedades de la ${visibles[0].version}`
     : `Novedades desde la ${visibles[visibles.length - 1].version}`;
@@ -72,22 +75,45 @@ export function NovedadesModal() {
                     Versión {v.version}
                   </Text>
                 )}
-                {/* Un cambio por tarjeta, con franja de color, para que se vea dónde empieza y termina cada uno */}
-                {v.items.map((item, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 8,
-                      borderLeftWidth: 3, borderLeftColor: tema.acentoLineas ?? tema.acento,
-                      paddingVertical: 10, paddingHorizontal: 12,
-                    }}
-                  >
-                    <Text style={{ color: tema.texto, fontSize: 14, lineHeight: 20 }}>{item}</Text>
+                {agruparNovedades(v.items).map(g => (
+                  <View key={g.titulo ?? ''} style={{ marginBottom: 6 }}>
+                    {g.titulo && (
+                      <Text accessibilityRole="header" style={{ color: tema.texto, fontSize: 15, fontWeight: '700', marginTop: 4, marginBottom: 8 }}>
+                        {g.titulo}
+                      </Text>
+                    )}
+                    {/* Un cambio por tarjeta, con franja de color, para que se vea dónde empieza y termina cada uno */}
+                    {g.textos.map(texto => (
+                      <View
+                        key={texto}
+                        style={{
+                          backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 8,
+                          borderLeftWidth: 3, borderLeftColor: tema.acentoLineas ?? tema.acento,
+                          paddingVertical: 10, paddingHorizontal: 12,
+                        }}
+                      >
+                        <Text style={{ color: tema.texto, fontSize: 14, lineHeight: 20 }}>{texto}</Text>
+                      </View>
+                    ))}
                   </View>
                 ))}
               </View>
             ))}
           </ScrollView>
+          {video && (
+            <TouchableOpacity
+              onPress={() => { abrirUrl(video.url).catch(() => setErrorVideo(true)); }}
+              accessibilityRole="link"
+              style={{ borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 8 }}
+            >
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700' }}>
+                Video en YouTube{visibles.length > 1 ? ` (${video.version})` : ''}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {video && errorVideo && (
+            <Text selectable style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 6 }}>No pudimos abrirlo. Buscalo en {video.url}</Text>
+          )}
           <TouchableOpacity
             onPress={entendido}
             accessibilityRole="button"
