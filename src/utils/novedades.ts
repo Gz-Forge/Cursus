@@ -28,6 +28,9 @@ export interface NovedadesVersion {
 const de = (tipo: TipoNovedad) => (...textos: string[]): Novedad[] => textos.map(texto => ({ tipo, texto }));
 const nuevo = de('nuevo');
 const mejora = de('mejora');
+const optimizacion = de('optimizacion');
+const seguridad = de('seguridad');
+const arreglo = de('arreglo');
 
 /** Agrupa por categoría, en orden y sin las vacías. Los textos sueltos van primero, sin título. */
 export function agruparNovedades(items: Novedad[]): { titulo: string | null; textos: string[] }[] {
@@ -52,6 +55,34 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
  *   { version: '2.2.0', video: 'https://youtu.be/…', items: [...nuevo('…', '…'), ...arreglo('…')] }
  */
 export const NOVEDADES: NovedadesVersion[] = [
+  {
+    version: '2.1.7',
+    items: [
+      ...nuevo(
+        'Copias de seguridad automáticas: en Ajustes > Datos elegí cada cuánto hacerlas y cuántas conservar. También podés guardar una en el dispositivo o en Drive cuando quieras.',
+        'Restaurá una copia entera o un solo perfil. Antes de importar, sincronizar o borrar, Cursus guarda una copia por si querés volver atrás.',
+        'Al leer una carrera por QR o cargar un archivo, elegí qué perfil reemplazar o creá uno nuevo.',
+      ),
+      ...mejora(
+        'Los QR de la carrera son más grandes y pasan solos. Al leerlos, la cámara acerca y aleja sola, y podés prender la linterna.',
+        '"Cuánto necesitás" tiene nombres más claros: Panorama y Próxima prueba.',
+        'Las novedades ahora están separadas por categoría.',
+      ),
+      ...optimizacion(
+        'Cifrar tus datos para pasarlos a otro celular es mucho más rápido.',
+      ),
+      ...seguridad(
+        'Pasar datos a otro dispositivo es más seguro: la contraseña lleva al menos 8 caracteres, con una letra y un número. Los dos dispositivos tienen que tener esta versión.',
+        'Cursus pide menos permisos: solo cámara e internet.',
+      ),
+      ...arreglo(
+        'Si los datos guardados se dañan, la app avisa y te deja recuperarlos, en lugar de empezar vacía.',
+        'La imagen de fondo ya no se pierde cuando el celular libera espacio.',
+        '"Personalizado" se lee completo en Apariencia, también con letra grande.',
+        'El teclado ya no tapa la contraseña al pasar datos a otro dispositivo.',
+      ),
+    ],
+  },
   {
     version: '2.1.6',
     items: [
