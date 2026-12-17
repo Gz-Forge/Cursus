@@ -57,6 +57,7 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
 export const NOVEDADES: NovedadesVersion[] = [
   {
     version: '2.1.7',
+    video: 'https://www.youtube.com/shorts/QMu44K2WWLU',
     items: [
       ...nuevo(
         'Copias de seguridad automáticas: en Ajustes > Datos elegí cada cuánto hacerlas y cuántas conservar. También podés guardar una en el dispositivo o en Drive cuando quieras.',
