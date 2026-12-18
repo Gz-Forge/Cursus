@@ -203,6 +203,8 @@ export interface Logro {
   fecha: string;    // ISO yyyy-mm-dd
 }
 
+export type VistaMapa = 'semestre' | 'completo' | 'cadena' | 'camino';
+
 export interface Config {
   tema: 'oscuro' | 'claro' | 'personalizado';
   temaPersonalizado?: TemaPersonalizado;
@@ -268,6 +270,7 @@ export interface Config {
   coloresGruposEvaluacion?: Record<string, ColorBloque>;   // por GrupoEvaluacion.id
   coloresEvaluacionesSimples?: Record<string, ColorBloque>; // por EvaluacionSimple.id
   semestreExpandidoMap?: Record<string, boolean>; // key = semestre como string; undefined/ausente = expandido
+  vistaMapa?: VistaMapa;               // 2.1.8: última vista usada en la pestaña Mapa de Carrera
   carreraFiltroEstadosOcultos?: EstadoMateria[]; // estados desmarcados en el filtro de Carrera (ausente/[] = se muestran todos)
   evaluacionesColapsadas?: Record<string, boolean>; // key = id de Evaluacion/SubEvaluacion; true = colapsada
   creditosModalIncluirAprobado?: boolean;      // toggle "Incluir Aprobado" en el modal de Créditos obtenidos

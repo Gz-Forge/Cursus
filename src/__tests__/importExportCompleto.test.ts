@@ -72,6 +72,7 @@ const CONFIG_COMPLETA: Required<Config> = {
   horarioMostrarLineaHoraActual: false,
   horarioFontSize: 14,
   horariosPorPagina: 40,
+  vistaMapa: 'cadena',
   metricasOcultas: ['promedio'],
   metricasOrden: ['creditos', 'promedio'],
   notasObtenidasRedondeo: 'arriba',

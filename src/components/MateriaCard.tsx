@@ -39,6 +39,8 @@ interface Props {
   todasLasMaterias: Materia[];
   config: Config;
   onEditar: () => void;
+  /** Abre la cadena de previas de esta materia en el Mapa. */
+  onVerCadena?: () => void;
   onToggleCursando?: (v: boolean) => void;
   mostrarToggleCursando?: boolean;
   /** Marcar/fijar la materia: toque largo en celular, clic derecho en web y escritorio. */
@@ -48,7 +50,7 @@ interface Props {
   resaltar?: string;
 }
 
-export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onToggleCursando, mostrarToggleCursando, onMarcar, pinned, resaltar }: Props) {
+export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVerCadena, onToggleCursando, mostrarToggleCursando, onMarcar, pinned, resaltar }: Props) {
   const [expandida, setExpandida] = useState(false);
   const esWeb = Platform.OS === 'web';
   const envolturaRef = useRef<View>(null);
@@ -260,6 +262,15 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onTog
                 </TouchableOpacity>
               );
             })()}
+            {onVerCadena && (
+              <TouchableOpacity
+                onPress={onVerCadena}
+                accessibilityRole="button"
+                style={{ marginTop: 8, padding: 7, borderRadius: 6, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, alignSelf: 'flex-end' }}
+              >
+                <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13 }}>Ver cadena</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={s.botonEditar} onPress={onEditar}>
               <Text style={{ color: '#fff', fontSize: 13 }}>✏️ Editar</Text>
             </TouchableOpacity>

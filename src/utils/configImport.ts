@@ -219,6 +219,7 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   coloresGruposEvaluacion: mapa(colorBloque),
   coloresEvaluacionesSimples: mapa(colorBloque),
   semestreExpandidoMap: mapa(bool),
+  vistaMapa: uno('semestre', 'completo', 'cadena', 'camino'),
   carreraFiltroEstadosOcultos: arr(uno(...ESTADOS)),
   evaluacionesColapsadas: mapa(bool),
   creditosModalIncluirAprobado: bool,

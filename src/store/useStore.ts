@@ -69,6 +69,7 @@ export const CONFIG_DEFAULT: Config = {
   creditosModalAgruparTipo: false,
   tarjetaDiseno: 'clasica',
   metricasCreditosContar: 'exonerados_aprobados',
+  vistaMapa: 'semestre',
   metricasOcultas: [],
   cuelloBotellaUmbral: 3,
   cuelloBotellaSoloSiguiente: false,

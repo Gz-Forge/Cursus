@@ -509,7 +509,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
             style={{ flex: 1, paddingVertical: 8, alignItems: 'center',
               borderBottomWidth: 2, borderBottomColor: tab === v ? (t.acentoLineas ?? t.acento) : 'transparent' }}>
             <Text style={{ color: tab === v ? (t.acentoTexto ?? t.acento) : t.textoSecundario, fontWeight: '600', fontSize: 12 }}>
-              {v === 'carrera' ? 'Carrera' : v === 'semestre' ? 'Semestre' : 'Búsqueda'}
+              {v === 'carrera' ? 'Carrera' : v === 'semestre' ? 'Mapa' : 'Búsqueda'}
             </Text>
           </TouchableOpacity>
         ))}

@@ -64,6 +64,7 @@ interface Props {
   config: Config;
   colorAcento: string;
   onEditar: (m: Materia) => void;
+  onVerCadena?: (m: Materia) => void;
   expandidoExterno?: boolean;
   onToggle?: () => void;
   webGrid?: boolean;
@@ -72,7 +73,7 @@ interface Props {
   onAgregar?: (semestre: number) => void;
 }
 
-export function SemestreSection({ semestre, materias, totalMaterias, todasLasMaterias, config, colorAcento, onEditar, expandidoExterno, onToggle, webGrid, onToggleCursando, onAgregar }: Props) {
+export function SemestreSection({ semestre, materias, totalMaterias, todasLasMaterias, config, colorAcento, onEditar, onVerCadena, expandidoExterno, onToggle, webGrid, onToggleCursando, onAgregar }: Props) {
   const [expandidoLocal, setExpandidoLocal] = useState(true);
   const expandido = expandidoExterno !== undefined ? expandidoExterno : expandidoLocal;
   const toggleExpandido = onToggle ?? (() => setExpandidoLocal(v => !v));
@@ -126,6 +127,7 @@ export function SemestreSection({ semestre, materias, totalMaterias, todasLasMat
                   todasLasMaterias={todasLasMaterias}
                   config={config}
                   onEditar={() => onEditar(m)}
+                  onVerCadena={onVerCadena ? () => onVerCadena(m) : undefined}
                   mostrarToggleCursando={config.tarjetaMostrarToggleCursando ?? true}
                   onToggleCursando={onToggleCursando ? (v) => onToggleCursando(m, v) : undefined}
                 />
@@ -141,6 +143,7 @@ export function SemestreSection({ semestre, materias, totalMaterias, todasLasMat
               todasLasMaterias={todasLasMaterias}
               config={config}
               onEditar={() => onEditar(m)}
+              onVerCadena={onVerCadena ? () => onVerCadena(m) : undefined}
               mostrarToggleCursando={config.tarjetaMostrarToggleCursando ?? true}
               onToggleCursando={onToggleCursando ? (v) => onToggleCursando(m, v) : undefined}
             />
