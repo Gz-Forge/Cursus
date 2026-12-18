@@ -1,10 +1,11 @@
 // Cursus/src/components/PeriodoExamenModal.tsx
 import React, { useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, Platform, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform, Switch } from 'react-native';
+import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
+import { showAviso } from '../utils/avisos';
 import { useStore } from '../store/useStore';
-import { useAlert } from '../contexts/AlertContext';
 import { PeriodoExamen } from '../types';
 import { ordenarPeriodos, inicioAIso, finAIso } from '../utils/periodosExamen';
 import {
@@ -85,7 +86,6 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
   const { config, actualizarConfig } = useStore();
-  const { showAlert } = useAlert();
   const hoy = hoyIso();
   const [ancla, setAncla] = useState<string>(`${hoy.slice(0, 7)}-01`);
   const [selInicio, setSelInicio] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
       ? { inicio: isoADdmm(iniIso), fin: isoADdmm(finIsoSel) }
       : { inicio: iniIso, fin: finIsoSel };
     if (periodos.some(p => p.inicio === nuevo.inicio && p.fin === nuevo.fin)) {
-      showAlert('Período duplicado', 'Ese período ya está en la lista.');
+      showAviso('Período duplicado', 'Ese período ya está en la lista.');
       return;
     }
     actualizarConfig({ periodosExamen: ordenarPeriodos([...periodos, nuevo]) });
@@ -135,6 +135,23 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
     actualizarConfig({
       periodosExamen: periodos.filter(x => !(x.inicio === p.inicio && x.fin === p.fin)),
       fechasEjecutadas: config.fechasEjecutadas.filter(x => x !== finEjecutado),
+    });
+    const yaDescontado = config.fechasEjecutadas.includes(finEjecutado);
+    const perfil = useStore.getState().perfilActivoId;
+    showAviso('Período de examen borrado', '', {
+      label: 'Deshacer',
+      onPress: () => {
+        const { config: ahora, perfilActivoId } = useStore.getState();
+        // Al cambiar "repetir cada año" las fechas pasan a otro formato: ya no es el mismo período.
+        if (perfilActivoId !== perfil || (ahora.examenRepetirCiclo ?? false) !== ciclo) return;
+        const lista = ahora.periodosExamen ?? [];
+        if (lista.some(x => x.inicio === p.inicio && x.fin === p.fin)) return;
+        actualizarConfig({
+          periodosExamen: ordenarPeriodos([...lista, p]),
+          // Sin esto, el período volvería a descontar una oportunidad que ya se descontó.
+          ...(yaDescontado ? { fechasEjecutadas: [...new Set([...ahora.fechasEjecutadas, finEjecutado])] } : {}),
+        });
+      },
     });
   };
 

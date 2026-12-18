@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Modal, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { textoPillFiltro } from '../utils/busquedaFiltros';
 

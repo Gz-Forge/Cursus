@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { textoConfirmaBorrado } from '../utils/borrarTodo';
 

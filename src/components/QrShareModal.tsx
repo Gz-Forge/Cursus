@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Modal, TouchableOpacity, ActivityIndicator, Platform, PanResponder } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Platform, PanResponder } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { QrGrande } from './QrGrande';
 import { useAlert } from '../contexts/AlertContext';

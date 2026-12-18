@@ -16,6 +16,7 @@ export interface EvaluacionDelDia {
   fecha: string;
   hora?: number;
   horaFin?: number;
+  salon?: string;
 }
 
 type ConfigPeriodos = Pick<Config, 'periodosExamen' | 'examenRepetirCiclo'>;
@@ -28,7 +29,7 @@ function listarEvaluacionesConFecha(materias: Materia[]): EvaluacionDelDia[] {
       const base = { materiaId: m.id, materiaNombre: m.nombre, materiaNumero: m.numero };
       if (ev.tipo === 'simple') {
         if (!ev.fecha) continue;
-        out.push({ ...base, evaluacionId: ev.id, nombre: ev.nombre, fecha: ev.fecha, hora: ev.hora, horaFin: ev.horaFin });
+        out.push({ ...base, evaluacionId: ev.id, nombre: ev.nombre, fecha: ev.fecha, hora: ev.hora, horaFin: ev.horaFin, salon: ev.salon });
       } else {
         for (const sub of ev.subEvaluaciones ?? []) {
           if (!sub.fecha) continue;
@@ -40,6 +41,7 @@ function listarEvaluacionesConFecha(materias: Materia[]): EvaluacionDelDia[] {
             fecha: sub.fecha,
             hora: sub.hora,
             horaFin: sub.horaFin,
+            salon: sub.salon,
           });
         }
       }

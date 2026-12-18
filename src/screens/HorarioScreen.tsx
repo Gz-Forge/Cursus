@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Modal, Platform, Animated, TextInput, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Platform, Animated, TextInput, KeyboardAvoidingView } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import { useAlert } from '../contexts/AlertContext';
 import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../store/useStore';
+import { showAviso } from '../utils/avisos';
+import { borradoBloque, borradoEvaluacion } from '../utils/deshacer';
+import { CompartirImagenModal } from '../components/CompartirImagenModal';
+import { ImagenHorario } from '../components/ImagenHorario';
+import { ANCHO_IMAGEN, datosImagenHorario, tituloSemana } from '../utils/imagenHorario';
+import { borrarEnMateria, textoEvaluacionBorrada } from '../utils/useBorradoConDeshacer';
 import { useTema } from '../theme/ThemeContext';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
@@ -156,7 +163,7 @@ export function HorarioScreen() {
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const BLOCK_FONT   = config.horarioFontSize ?? (Platform.OS === 'web' ? 12 : 8);
   const BLOCK_LINE_H = BLOCK_FONT + 4;
-  const { showAlert, showConfirm } = useAlert();
+  const { showAlert } = useAlert();
   const tema = useTemaPantalla('horario');
   const { width, height } = useWindowDimensions();
   const isFocused = useIsFocused();
@@ -174,6 +181,8 @@ export function HorarioScreen() {
   const [modalImport, setModalImport] = useState(false);
   const [modalDatos, setModalDatos] = useState(false);
   const [modalFiltro, setModalFiltro] = useState(false);
+  /** Los siete días de la semana que se comparte como imagen; null = cerrado. */
+  const [semanaImagen, setSemanaImagen] = useState<string[] | null>(null);
   const [seleccionadas, setSeleccionadas] = useState<Set<string>>(new Set());
 
   type ModoImportHorario = 'menu' | 'texto' | 'csv' | 'json' | 'ics';
@@ -700,10 +709,10 @@ export function HorarioScreen() {
       if (elegidas.length === 0) return;
       if (formatoExport === 'ics') {
         await Clipboard.setStringAsync(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones }));
-        showAlert('Copiado', 'El calendario (.ics) fue copiado al portapapeles.');
+        showAviso('Copiado', 'El calendario (.ics) fue copiado al portapapeles.');
       } else {
         await Clipboard.setStringAsync(exportarJSONMultiMateria(elegidas));
-        showAlert('Copiado', 'El JSON de horarios fue copiado al portapapeles.');
+        showAviso('Copiado', 'El JSON de horarios fue copiado al portapapeles.');
       }
     } catch (e: any) {
       showAlert('Error al copiar', e.message);
@@ -1107,6 +1116,19 @@ export function HorarioScreen() {
   const diaSelEfectivo = diaSel.startsWith(mesIso.slice(0, 7))
     ? diaSel
     : (hoyIso.startsWith(mesIso.slice(0, 7)) ? hoyIso : mesIso);
+  // En la vista Mes, la semana del día elegido
+  const fechasImagen = vista === 'semana'
+    ? fechasSemana
+    : (() => {
+        const inicio = startOfWeek(new Date(`${diaSelEfectivo}T12:00:00`), config.horarioPrimerDia as 'lunes' | 'domingo');
+        return Array.from({ length: 7 }, (_, i) => isoDate(addDays(inicio, i)));
+      })();
+  const datosImagen = semanaImagen ? datosImagenHorario(materias, config, semanaImagen) : null;
+  const abrirImagen = () => {
+    setModalDatos(false);
+    if (datosImagenHorario(materias, config, fechasImagen)) setSemanaImagen(fechasImagen);
+    else showAviso('No hay nada en esa semana', 'Andá a una semana con clases y probá de nuevo.');
+  };
   const selectorVista = (
     <View style={{ flexDirection: 'row', marginTop: 4, borderRadius: 8, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, overflow: 'hidden' }}>
       {(['semana', 'mes'] as const).map(v => {
@@ -1142,7 +1164,7 @@ export function HorarioScreen() {
     const m = modalFechaStr.match(/^(\d{1,2})\/(\d{1,2})$/);
     if (!m) {
       setModalTab('edicion');
-      showAlert('Día inválido', 'Ingresá el día con formato DD/MM en la pestaña Edición.');
+      showAviso('Día inválido', 'Ingresá el día con formato DD/MM en la pestaña Edición.');
       return;
     }
     const [, d, mo] = m;
@@ -1150,7 +1172,7 @@ export function HorarioScreen() {
     const nuevaFecha = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
     if (isNaN(Date.parse(nuevaFecha + 'T00:00:00'))) {
       setModalTab('edicion');
-      showAlert('Día inválido', 'Esa fecha no existe. Revisá el día en la pestaña Edición.');
+      showAviso('Día inválido', 'Esa fecha no existe. Revisá el día en la pestaña Edición.');
       return;
     }
     const { guardarMateria, materias: mats } = useStore.getState();
@@ -1180,7 +1202,7 @@ export function HorarioScreen() {
         const notaVal = notaTxt === '' ? null : parsearDecimal(notaTxt);
         if (notaTxt !== '' && notaVal === null) {
           setModalTab('nota');
-          showAlert('Nota inválida', 'Ingresá un número en la pestaña Nota.');
+          showAviso('Nota inválida', 'Ingresá un número en la pestaña Nota.');
           return;
         }
         const maxParsed = parsearDecimal(modalNotaMaxStr);
@@ -2311,11 +2333,20 @@ export function HorarioScreen() {
             <TouchableOpacity
               onPress={() => { setModalDatos(false); setSeleccionadas(new Set(materias.map(m => m.id))); setModalExport(true); }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
-                backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 16 }}>
+                backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 10 }}>
               <Text style={{ fontSize: 22 }}>📤</Text>
               <View>
                 <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>Exportar</Text>
                 <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>Como archivo JSON o para tu calendario (.ics)</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={abrirImagen}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
+                backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 16 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>Compartir como imagen</Text>
+                <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>{tituloSemana(fechasImagen)}</Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity
@@ -2326,6 +2357,19 @@ export function HorarioScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+
+      {semanaImagen && datosImagen && (
+        <CompartirImagenModal
+          visible
+          titulo="Compartir horario"
+          nombreArchivo={`horario-${semanaImagen[0]}`}
+          ancho={ANCHO_IMAGEN}
+          alto={datosImagen.alto}
+          descripcion={`Horario. ${tituloSemana(semanaImagen)}`}
+          dibujo={<ImagenHorario datos={datosImagen} subtitulo={tituloSemana(semanaImagen)} tema={tema} />}
+          onCerrar={() => setSemanaImagen(null)}
+        />
+      )}
 
       {/* Modal importar — multi-formato */}
       <Modal visible={modalImport} transparent animationType="fade" onRequestClose={() => { setModalImport(false); resetImport(); }}>
@@ -2409,7 +2453,7 @@ export function HorarioScreen() {
                             }
                           });
                           setModalImport(false); resetImport();
-                          showAlert('Importado', `Se procesaron ${importadas.length} materia(s).`);
+                          showAviso('Importado', `Se procesaron ${importadas.length} materia(s).`);
                         } catch (e: any) { showAlert('Error al importar', e.message); }
                       }}
                       style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
@@ -2456,7 +2500,7 @@ export function HorarioScreen() {
                     <TouchableOpacity
                       onPress={() => {
                         if (importMateriasSelec.size === 0) {
-                          showAlert('Sin materias', 'Seleccioná al menos una materia.');
+                          showAviso('Sin materias', 'Seleccioná al menos una materia.');
                           return;
                         }
                         setImportMateriaConfirmada(true);
@@ -2502,7 +2546,7 @@ export function HorarioScreen() {
                           <Text style={{ color: '#fff', fontSize: 11 }}>⬇ Descargar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploTexto()); showAlert('Copiado', ''); }}
+                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploTexto()); showAviso('Copiado'); }}
                           style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
                             borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
                           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
@@ -2542,14 +2586,14 @@ export function HorarioScreen() {
                     <TouchableOpacity
                       onPress={() => {
                         const validas = importFilas.filter(f => !f.error);
-                        if (validas.length === 0) { showAlert('Sin datos', 'Pegá texto con al menos una fila válida.'); return; }
+                        if (validas.length === 0) { showAviso('Sin datos', 'Pegá texto con al menos una fila válida.'); return; }
                         const bloques: BloqueHorario[] = validas.map(f => ({
                           id: `${Date.now()}_${Math.random()}`,
                           fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
                         }));
                         const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                         setModalImport(false); resetImport();
-                        showAlert('Importado', `${total} bloque(s) agregados.`);
+                        showAviso('Importado', `${total} bloque(s) agregados.`);
                       }}
                       disabled={importFilas.filter(f => !f.error).length === 0}
                       style={{ flex: 2, padding: 12,
@@ -2589,7 +2633,7 @@ export function HorarioScreen() {
                           <Text style={{ color: '#fff', fontSize: 11 }}>⬇ Descargar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploCSV()); showAlert('Copiado', ''); }}
+                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploCSV()); showAviso('Copiado'); }}
                           style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
                             borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
                           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
@@ -2634,7 +2678,7 @@ export function HorarioScreen() {
                           }));
                           const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                           setModalImport(false); resetImport();
-                          showAlert('Importado', `${total} bloque(s) agregados.`);
+                          showAviso('Importado', `${total} bloque(s) agregados.`);
                         }}
                         disabled={importFilas.filter(f => !f.error).length === 0}
                         style={{ flex: 2, padding: 12,
@@ -2672,7 +2716,7 @@ export function HorarioScreen() {
                               const texto = await leerArchivo(['text/calendar', '*/*']);
                               if (!texto) return;
                               const eventos = extraerEventosICS(texto);
-                              if (eventos.length === 0) { showAlert('Sin eventos', 'No se encontraron eventos en el archivo ICS.'); return; }
+                              if (eventos.length === 0) { showAviso('Sin eventos', 'No se encontraron eventos en el archivo ICS.'); return; }
                               setImportEventosICS(eventos);
                             } catch (e: any) { showAlert('Error', e.message); }
                           }}
@@ -2702,12 +2746,12 @@ export function HorarioScreen() {
                         <TouchableOpacity
                           onPress={() => {
                             const semanas = parseInt(importSemanasICS, 10);
-                            if (isNaN(semanas) || semanas < 1) { showAlert('Semanas inválidas', 'Ingresá un número mayor a 0.'); return; }
-                            if (semanas > 52) { showAlert('Máximo 52 semanas permitidas', ''); return; }
+                            if (isNaN(semanas) || semanas < 1) { showAviso('Semanas inválidas', 'Ingresá un número mayor a 0.'); return; }
+                            if (semanas > 52) { showAviso('Máximo 52 semanas permitidas'); return; }
                             const bloques = expandirEventosICS(importEventosICS, semanas);
                             const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                             setModalImport(false); resetImport();
-                            showAlert('Importado', `${total} bloque(s) agregados.`);
+                            showAviso('Importado', `${total} bloque(s) agregados.`);
                           }}
                           style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
                           <Text style={{ color: '#fff', fontWeight: '700' }}>Importar</Text>
@@ -3115,36 +3159,21 @@ export function HorarioScreen() {
               style={{ marginTop: 8, padding: 10, backgroundColor: '#F4433622', borderRadius: 8, alignItems: 'center', borderWidth: 1, borderColor: '#F44336' }}
               onPress={() => {
                 if (!modalEdicionRapida) return;
-                showConfirm(
-                  'Eliminar bloque',
-                  '¿Estás seguro de que querés eliminar este bloque del horario?',
-                  () => {
-                    const { guardarMateria, materias: mats } = useStore.getState();
-                    if (modalEdicionRapida.tipo === 'regular') {
-                      const materia = mats.find(mat => mat.bloques?.some(bl => bl.id === modalEdicionRapida.bloqueId));
-                      if (materia) {
-                        guardarMateria({ ...materia, bloques: (materia.bloques ?? []).filter(bl => bl.id !== modalEdicionRapida.bloqueId) });
-                        setCardEnEdicion(null);
-                        setDraftBloque(null);
-                      }
-                    } else {
-                      const materia = mats.find(m2 => m2.id === modalEdicionRapida.materiaId);
-                      if (materia) {
-                        const eliminarEval = (evs: typeof materia.evaluaciones): typeof materia.evaluaciones =>
-                          (evs.map(ev => {
-                            if (ev.tipo === 'simple' && ev.id === modalEdicionRapida.bloqueId) return null;
-                            if (ev.tipo === 'grupo') {
-                              return { ...ev, subEvaluaciones: ev.subEvaluaciones.filter(sub => sub.id !== modalEdicionRapida.bloqueId) };
-                            }
-                            return ev;
-                          }).filter(Boolean) as typeof materia.evaluaciones);
-                        guardarMateria({ ...materia, evaluaciones: eliminarEval(materia.evaluaciones) });
-                      }
-                    }
-                    setModalEdicionRapida(null);
-                  },
-                  { labelConfirmar: 'Eliminar', destructivo: true },
-                );
+                const { materias: mats } = useStore.getState();
+                const { bloqueId } = modalEdicionRapida;
+                setModalEdicionRapida(null);
+                if (modalEdicionRapida.tipo === 'regular') {
+                  const materia = mats.find(mat => mat.bloques?.some(bl => bl.id === bloqueId));
+                  if (!materia) return;
+                  setCardEnEdicion(null);
+                  setDraftBloque(null);
+                  borrarEnMateria(materia, borradoBloque(materia, bloqueId), `${materia.nombre}: horario borrado`);
+                } else {
+                  const materia = mats.find(m2 => m2.id === modalEdicionRapida.materiaId);
+                  if (!materia) return;
+                  const borrado = borradoEvaluacion(materia, bloqueId);
+                  borrarEnMateria(materia, borrado, textoEvaluacionBorrada(borrado));
+                }
               }}
             >
               <Text style={{ color: '#F44336', fontWeight: '600' }}>Eliminar bloque</Text>

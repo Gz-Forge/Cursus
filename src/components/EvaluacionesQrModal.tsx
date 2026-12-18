@@ -1,6 +1,7 @@
 // Cursus/src/components/EvaluacionesQrModal.tsx
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Modal } from './ModalApp';
 import { QrGrande } from './QrGrande';
 import { codificarEvaluacionesQr } from '../utils/qrPayload';
 import { useTema } from '../theme/ThemeContext';

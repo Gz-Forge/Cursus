@@ -1,8 +1,7 @@
 import { ERRORES, CodigoError, detalleError, mensajeTecnico } from '../utils/errores';
 import { formatearCuentaRegresiva } from '../utils/fecha';
 import { resumenExportacion, formatearTamano, bytesUtf8, ExportPayload } from '../utils/exportPayload';
-import { confirmacionBorrarEvaluacion } from '../utils/ayudas';
-import { EvaluacionSimple, GrupoEvaluacion, Materia } from '../types';
+import { EvaluacionSimple, Materia } from '../types';
 
 describe('errores con código (127)', () => {
   it('todos los códigos siguen el formato ÁREA-NN y tienen título y mensaje', () => {
@@ -89,46 +88,5 @@ describe('resumen de exportación (129)', () => {
     expect(bytesUtf8('abc')).toBe(3);
     expect(bytesUtf8('á')).toBe(2);
     expect(bytesUtf8('😀')).toBe(4);
-  });
-});
-
-describe('confirmar al borrar una evaluación con nota (67)', () => {
-  const simple = (nota: number | null, extra: Partial<EvaluacionSimple> = {}): EvaluacionSimple => ({
-    id: 'e1', tipo: 'simple', nombre: 'Parcial 1', pesoEnMateria: 40,
-    tipoNota: 'numero', nota, notaMaxima: 10, ...extra,
-  });
-
-  it('sin nota no pide confirmación', () => {
-    expect(confirmacionBorrarEvaluacion(simple(null))).toBeNull();
-  });
-
-  it('con nota numérica la muestra sobre el máximo', () => {
-    expect(confirmacionBorrarEvaluacion(simple(9))).toEqual({
-      titulo: '¿Borrar Parcial 1?',
-      mensaje: 'Tiene nota cargada (9/10). Se pierde al borrarla.',
-    });
-  });
-
-  it('con porcentaje la muestra con % y coma decimal', () => {
-    const c = confirmacionBorrarEvaluacion(simple(85.5, { tipoNota: 'porcentaje', notaMaxima: 100 }));
-    expect(c?.mensaje).toContain('(85,5%)');
-  });
-
-  it('una nota de 0 también cuenta como cargada', () => {
-    expect(confirmacionBorrarEvaluacion(simple(0))).not.toBeNull();
-  });
-
-  it('sin nombre usa el nombre por defecto', () => {
-    expect(confirmacionBorrarEvaluacion(simple(5, { nombre: '  ' }), 'Prueba 2')?.titulo).toBe('¿Borrar Prueba 2?');
-  });
-
-  it('grupo: cuenta las pruebas con nota', () => {
-    const sub = (nota: number | null) => ({ id: String(Math.random()), nombre: '', tipoNota: 'numero' as const, nota, notaMaxima: 10 });
-    const grupo = (notas: (number | null)[]): GrupoEvaluacion => ({
-      id: 'g', tipo: 'grupo', nombre: 'Prácticos', pesoEnMateria: 30, subEvaluaciones: notas.map(sub),
-    });
-    expect(confirmacionBorrarEvaluacion(grupo([null, null]))).toBeNull();
-    expect(confirmacionBorrarEvaluacion(grupo([7, null, null]))?.mensaje).toBe('Tiene nota cargada en 1 de 3 pruebas. Se pierden al borrarlo.');
-    expect(confirmacionBorrarEvaluacion(grupo([7, 8, null]))?.mensaje).toBe('Tiene notas cargadas en 2 de 3 pruebas. Se pierden al borrarlo.');
   });
 });

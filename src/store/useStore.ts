@@ -15,6 +15,7 @@ import { migrarPeriodosExamen } from '../utils/periodosExamen';
 import { migrarTemas } from '../theme/temasGuardados';
 import { registrarUso } from '../utils/oportunidades';
 import { crearGuardador } from '../utils/guardador';
+import { restaurarMateria } from '../utils/deshacer';
 
 export const CONFIG_DEFAULT: Config = {
   tema: 'oscuro',
@@ -100,7 +101,8 @@ interface Store extends AppState {
   reemplazarEstado: (materias: Materia[], config: Config) => Promise<void>;
   /** Punto 125: vacía las materias y deja la config de fábrica en el perfil activo (conserva el perfil y su nombre). */
   borrarDatosPerfilActivo: () => Promise<void>;
-  eliminarMateria: (id: string, numero: number) => void;
+  /** Borra la materia y devuelve la función que la recupera (no hace nada si ya se cambió de perfil). */
+  eliminarMateria: (id: string, numero: number) => () => void;
   actualizarConfig: (c: Partial<Config>) => void;
   decrementarPeriodoExamen: () => Materia[];
 
@@ -216,6 +218,18 @@ export const useStore = create<Store>((set, get) => ({
     }));
     set({ materias: nuevas });
     guardador.encolar(perfilActivoId, { materias: nuevas, config });
+
+    const borrada = materias.find(m => m.id === id && m.numero === numero);
+    return () => {
+      const ahora = get();
+      if (!borrada || ahora.perfilActivoId !== perfilActivoId) return;
+      // Si nada cambió desde entonces, vuelve todo exactamente igual.
+      const restauradas = ahora.materias === nuevas
+        ? materias
+        : ajustarFechasPlazo(restaurarMateria(ahora.materias, materias, borrada), ahora.config);
+      set({ materias: restauradas });
+      guardador.encolar(perfilActivoId, { materias: restauradas, config: ahora.config });
+    };
   },
 
   actualizarConfig: (parcial) => {

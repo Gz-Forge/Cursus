@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { BloqueHorario } from '../types';
 import { resumenImportacion } from '../utils/bloquesLote';

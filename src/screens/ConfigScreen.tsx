@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'react';
-import { View, Text, ScrollView, TextInput, Modal, TouchableOpacity, Platform, Animated, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, Animated, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
 import { useStore } from '../store/useStore';
+import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useTema } from '../theme/ThemeContext';
@@ -237,7 +239,7 @@ export function ConfigScreen() {
     const faltantes = tiposFaltantesDeMaterias(materias, config.tiposFormacion)
       .slice(0, Math.max(0, 50 - config.tiposFormacion.length));
     if (faltantes.length === 0) {
-      showAlert('Sin tipos nuevos', 'Todos los tipos que usan tus materias ya están en la lista.');
+      showAviso('Sin tipos nuevos', 'Todos los tipos que usan tus materias ya están en la lista.');
       return;
     }
     showConfirm(
@@ -893,7 +895,7 @@ export function ConfigScreen() {
                 const nuevo = textoEdicion.trim();
                 if (!nuevo || nuevo === tipo) { setEditandoTipo(null); return; }
                 if (config.tiposFormacion.some((t, j) => j !== i && normalizarTipo(t) === normalizarTipo(nuevo))) {
-                  showAlert('Tipo duplicado', 'Ya existe un tipo con ese nombre (se compara sin mayúsculas ni acentos).');
+                  showAviso('Tipo duplicado', 'Ya existe un tipo con ese nombre (se compara sin mayúsculas ni acentos).');
                   return;
                 }
                 actualizarConfig({ tiposFormacion: config.tiposFormacion.map((t, j) => j === i ? nuevo : t) });
@@ -1493,7 +1495,7 @@ export function ConfigScreen() {
           if (!(await hacerCopiaPrevia('borrar'))) return;
           try {
             await useStore.getState().borrarDatosPerfilActivo();
-            showAlert('Listo', 'Se borraron los datos de este perfil. Podés recuperarlos en Copias de seguridad.');
+            showAviso('Listo', 'Se borraron los datos de este perfil. Podés recuperarlos en Copias de seguridad.');
           } catch {
             showAlert('No pudimos borrar los datos', 'No se modificó nada. Probá de nuevo.');
           }

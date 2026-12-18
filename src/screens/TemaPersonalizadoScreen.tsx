@@ -17,6 +17,7 @@ import { SemestreSection } from '../components/SemestreSection';
 import { BarraProgresoNotas } from '../components/BarraProgresoNotas';
 import { Materia, TemaGuardado } from '../types';
 import { temaOscuro, estadoColores } from '../theme/colors';
+import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { TemaPersonalizado, FondoPantalla, ColoresScreen, ColoresSemestres } from '../types';
@@ -42,7 +43,7 @@ function FondoEditor({
 
   const elegirImagen = async () => {
     if (Platform.OS === 'web') {
-      showAlert('Web', 'En la versión web ingresá una URL de imagen directamente.');
+      showAviso('Web', 'En la versión web ingresá una URL de imagen directamente.');
       return;
     }
     // El selector del sistema no necesita permiso: solo entrega la imagen que elige el usuario.
@@ -1291,7 +1292,7 @@ export function TemaPersonalizadoScreen() {
   const confirmarNombre = () => {
     if (!temaActivo) return;
     if (!nombreTemaValido(nombreEdit)) {
-      showAlert('Nombre inválido', `El nombre no puede estar vacío ni tener más de ${MAX_NOMBRE_TEMA} caracteres.`);
+      showAviso('Nombre inválido', `El nombre no puede estar vacío ni tener más de ${MAX_NOMBRE_TEMA} caracteres.`);
       return;
     }
     actualizarConfig({ temasGuardados: renombrarTema(temas, temaActivo.id, nombreEdit) });

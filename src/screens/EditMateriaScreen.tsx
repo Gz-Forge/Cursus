@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ZonaArchivo } from '../components/ZonaArchivo';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform, Modal } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, StackActions } from '@react-navigation/native';
 import { useStore } from '../store/useStore';
+import { showAviso } from '../utils/avisos';
+import { borradoBloque, borradoEvaluacion, borradoFalta } from '../utils/deshacer';
+import { textoEvaluacionBorrada, useBorradoConDeshacer } from '../utils/useBorradoConDeshacer';
 import { useTema } from '../theme/ThemeContext';
 import { Materia, Evaluacion, BloqueHorario, TipoBloque, TipoNota, RegistroFalta } from '../types';
 import { EvaluacionItem } from '../components/EvaluacionItem';
@@ -224,6 +228,11 @@ export function EditMateriaScreen() {
     evaluaciones: [], oportunidadesExamen: config.oportunidadesExamenDefault,
     tipoFormacion: undefined, bloques: [],
   });
+  const borrar = useBorradoConDeshacer(form.id, setForm);
+  const borrarEvaluacion = (id: string) => {
+    const b = borradoEvaluacion(form, id);
+    borrar(b, textoEvaluacionBorrada(b));
+  };
   const [semestreStr, setSemestreStr] = useState(String(materiaOriginal?.semestre ?? 1));
   const [camposError, setCamposError] = useState({ nombre: false, semestre: false });
   const [mostrarFormBloque, setMostrarFormBloque] = useState(false);
@@ -398,9 +407,12 @@ export function EditMateriaScreen() {
     setDropdownMes(false);
   }, []);
 
+  // Con una ref, para no volver a dibujar todas las filas cada vez que cambia el formulario
+  const formActual = useRef(form);
+  formActual.current = form;
   const handleEliminarBloque = useCallback((id: string) => {
-    setForm(f => ({ ...f, bloques: (f.bloques ?? []).filter(x => x.id !== id) }));
-  }, []);
+    borrar(borradoBloque(formActual.current, id), 'Horario borrado');
+  }, [borrar]);
 
   const esMateriaExistente = !!materiaOriginal;
 
@@ -455,7 +467,7 @@ export function EditMateriaScreen() {
     const faltantes = validarObligatorios();
     if (faltantes.length > 0) {
       irAFaltantes(faltantes);
-      showAlert(
+      showAviso(
         'Campos obligatorios',
         `Te faltan completar campos obligatorios: ${faltantes.join(', ')}.`,
       );
@@ -464,7 +476,7 @@ export function EditMateriaScreen() {
     const excedidos = gruposQueExceden(form.evaluaciones);
     if (excedidos.length > 0) {
       setTabActiva('general');
-      showAlert('Revisá los porcentajes', `En "${excedidos[0]}" las pruebas suman más que el % del grupo.`);
+      showAviso('Revisá los porcentajes', `En "${excedidos[0]}" las pruebas suman más que el % del grupo.`);
       return;
     }
     guardarMateria(form);
@@ -507,11 +519,11 @@ export function EditMateriaScreen() {
   const confirmarBloque = () => {
     // Punto 1: la fecha viene completa del calendario (ya no se arma con el año actual)
     if (!esIsoValida(bloqueNuevo.fecha)) {
-      showAlert('Falta la fecha', 'Elegí un día en el calendario.');
+      showAviso('Falta la fecha', 'Elegí un día en el calendario.');
       return;
     }
     if (bloqueNuevo.horaFin <= bloqueNuevo.horaInicio) {
-      showAlert('Horario inválido', 'El fin debe ser posterior al inicio.');
+      showAviso('Horario inválido', 'El fin debe ser posterior al inicio.');
       return;
     }
     const bloqueActualizado: BloqueHorario = {
@@ -609,7 +621,7 @@ export function EditMateriaScreen() {
     try {
       const eventos = extraerEventosICS(texto);
       if (eventos.length === 0) {
-        showAlert('Sin eventos', 'No se encontraron eventos en el archivo ICS.');
+        showAviso('Sin eventos', 'No se encontraron eventos en el archivo ICS.');
         return;
       }
       setEventosICS(eventos);
@@ -622,11 +634,11 @@ export function EditMateriaScreen() {
   const confirmarICS = () => {
     const semanas = parseInt(semanasICS, 10);
     if (isNaN(semanas) || semanas < 1) {
-      showAlert('Semanas inválidas', 'Ingresá un número mayor a 0.');
+      showAviso('Semanas inválidas', 'Ingresá un número mayor a 0.');
       return;
     }
     if (semanas > 52) {
-      showAlert('Semanas inválidas', 'El máximo permitido es 52 semanas.');
+      showAviso('Semanas inválidas', 'El máximo permitido es 52 semanas.');
       return;
     }
     const bloques = expandirEventosICS(eventosICS, semanas);
@@ -649,7 +661,7 @@ export function EditMateriaScreen() {
 
   const copiarAlPortapapeles = async (texto: string, etiqueta = 'Copiado') => {
     await Clipboard.setStringAsync(texto);
-    showAlert(etiqueta, 'Contenido copiado al portapapeles.');
+    showAviso(etiqueta, 'Contenido copiado al portapapeles.');
   };
 
   const descargarEjemploCSV = async () => {
@@ -735,7 +747,7 @@ export function EditMateriaScreen() {
           }
           procesadas++;
         });
-        showAlert('Importar evaluaciones', `${procesadas} de ${total} materias procesadas.`);
+        showAviso('Importar evaluaciones', `${procesadas} de ${total} materias procesadas.`);
       } else {
         // Flat single-materia format: array of evaluaciones for current materia
         const evaluaciones = normalizarEvaluacionesImportadas((parsed as unknown[]).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT));
@@ -785,7 +797,7 @@ export function EditMateriaScreen() {
   const confirmarFalta = () => {
     const fecha = parsearFecha(faltaNueva.fechaStr);
     if (!fecha) {
-      showAlert('Fecha inválida', 'Usá el formato DD/MM/AAAA.');
+      showAviso('Fecha inválida', 'Usá el formato DD/MM/AAAA.');
       return;
     }
     const nueva: RegistroFalta = {
@@ -990,7 +1002,8 @@ export function EditMateriaScreen() {
                 key={ev.id}
                 evaluacion={ev}
                 onChange={nueva => setForm(f => ({ ...f, evaluaciones: f.evaluaciones.map((e, j) => j === i ? nueva : e) }))}
-                onEliminar={() => setForm(f => ({ ...f, evaluaciones: f.evaluaciones.filter((_, j) => j !== i) }))}
+                onEliminar={() => borrarEvaluacion(ev.id)}
+                onEliminarPrueba={borrarEvaluacion}
                 isColapsada={isEvalColapsada}
                 onToggleColapso={toggleEvalColapsada}
                 maximoSugerido={ultimoMaximo(form.evaluaciones, materias)}
@@ -1913,7 +1926,7 @@ export function EditMateriaScreen() {
                       ) : null}
                     </View>
                     <TouchableOpacity
-                      onPress={() => setForm(f => ({ ...f, faltas: (f.faltas ?? []).filter(x => x.id !== falta.id) }))}
+                      onPress={() => borrar(borradoFalta(form, falta.id), 'Falta borrada')}
                     
                       accessibilityRole="button"
                       accessibilityLabel={`Borrar falta del ${fmtFechaBloque(falta.fecha)}`}
@@ -2007,10 +2020,15 @@ export function EditMateriaScreen() {
       <ConfirmModal
         visible={showConfirmEliminar}
         titulo="Eliminar materia"
-        mensaje={`¿Seguro que querés eliminar "${form.nombre}"? Esta acción no se puede deshacer.`}
+        mensaje={`¿Seguro que querés eliminar "${form.nombre}"? Se borran también sus notas y su horario.`}
         labelConfirmar="Eliminar"
         destructivo
-        onConfirmar={() => { setShowConfirmEliminar(false); eliminarMateria(form.id, form.numero); navigation.goBack(); }}
+        onConfirmar={() => { 
+          setShowConfirmEliminar(false);
+          const deshacer = eliminarMateria(form.id, form.numero);
+          navigation.goBack();
+          showAviso(`${form.nombre.trim() || 'Materia'}: materia borrada`, '', { label: 'Deshacer', onPress: deshacer });
+        }}
         onCancelar={() => setShowConfirmEliminar(false)}
       />
       <EdicionLoteModal

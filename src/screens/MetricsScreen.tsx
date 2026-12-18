@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, useWindowDimensions,
-  Platform, Animated, Modal, Switch, Pressable,
+  Platform, Animated, Switch, Pressable,
 } from 'react-native';
+import { CompartirImagenModal } from '../components/CompartirImagenModal';
+import { ImagenAvance, LADO_AVANCE } from '../components/ImagenAvance';
+import { datosAvance } from '../utils/avanceCarrera';
+import { Modal } from '../components/ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
@@ -77,6 +81,8 @@ export function MetricsScreen() {
   const [semestreTorta, setSemestreTorta] = useState<number | null>(null);
   const [panelActivo, setPanelActivo] = useState<Panel>('general');
   const [modalPersonalizar, setModalPersonalizar] = useState(false);
+  const [modalImagen, setModalImagen] = useState(false);
+  const [imagenConPromedio, setImagenConPromedio] = useState(false);
   const [materiaMapaSeleccionada, setMateriaMapaSeleccionada] = useState<Materia | null>(null);
   const [notaBarraSeleccionada, setNotaBarraSeleccionada] = useState<{ label: string; materias: Materia[] } | null>(null);
   const [tipoFormacionSeleccionado, setTipoFormacionSeleccionado] = useState<{ tipo: string; materias: Materia[] } | null>(null);
@@ -688,8 +694,36 @@ export function MetricsScreen() {
     );
   };
 
+  const avance = datosAvance({
+    creditos, creditosTotal, exoneradas: conteo.exonerado, materias: materias.length,
+    promedio: promedioEnEscala, notaMaxima: config.notaMaxima, labelExonerado: getLabel('exonerado'),
+  });
+
   const innerContent = (
     <View style={{ flex: 1, backgroundColor: fondoPantalla ? 'transparent' : tema.fondo }}>
+      <CompartirImagenModal
+        visible={modalImagen}
+        titulo="Compartir mi avance"
+        nombreArchivo="mi-avance"
+        ancho={LADO_AVANCE}
+        alto={LADO_AVANCE}
+        descripcion={`Mi avance: ${avance.pct}% ${avance.base}`}
+        dibujo={<ImagenAvance datos={avance} conPromedio={imagenConPromedio} tema={tema} />}
+        onCerrar={() => setModalImagen(false)}
+      >
+        {avance.promedio && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+            <Text style={{ color: tema.texto, fontSize: 14 }}>Incluir promedio</Text>
+            <Switch
+              value={imagenConPromedio}
+              onValueChange={setImagenConPromedio}
+              accessibilityLabel="Incluir promedio"
+              trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
+              thumbColor="#fff"
+            />
+          </View>
+        )}
+      </CompartirImagenModal>
 
       {/* ── Pestañas + botón personalizar ── */}
       <View style={{
@@ -709,6 +743,15 @@ export function MetricsScreen() {
             </TouchableOpacity>
           ))}
         </View>
+        {materias.length > 0 && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Compartir mi avance como imagen"
+            onPress={() => { setImagenConPromedio(false); setModalImagen(true); }}
+            style={{ paddingLeft: 14, paddingVertical: 10 }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 0 }}
+          >
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Compartir</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Personalizar métricas"
           onPress={() => setModalPersonalizar(true)}
           style={{ paddingHorizontal: 14, paddingVertical: 10 }}

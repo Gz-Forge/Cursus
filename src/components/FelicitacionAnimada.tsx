@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Modal, Platform, Pressable, Text } from 'react-native';
+import { Animated, Platform, Pressable, Text } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 
 interface Props {

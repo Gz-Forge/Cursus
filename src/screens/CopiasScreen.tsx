@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTemaPantalla } from '../utils/useFondoPantalla';
+import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { CampoNumerico } from '../components/CampoNumerico';
@@ -74,8 +75,10 @@ export function CopiasScreen() {
         showAlert('Copia preparada', `Si elegiste Drive, revisá ahí que se haya subido "${nombre}".${nota}`);
       } else {
         const r = await guardarEnDispositivo(nombre, texto);
-        if (r === 'guardada') showAlert('Copia guardada', `${nombre}.${nota}`);
-        if (r === 'descargada') showAlert('Copia descargada', `Buscá "${nombre}" en tus descargas.${nota}`);
+        // Si no quedó la copia interna, conviene leerlo con calma.
+        const avisar = interna ? showAviso : showAlert;
+        if (r === 'guardada') avisar('Copia guardada', `${nombre}.${nota}`);
+        if (r === 'descargada') avisar('Copia descargada', `Buscá "${nombre}" en tus descargas.${nota}`);
       }
     } catch {
       showAlert('No pudimos hacer la copia', 'Revisá que haya espacio libre y probá de nuevo.');

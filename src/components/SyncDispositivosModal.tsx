@@ -1,15 +1,15 @@
 // src/components/SyncDispositivosModal.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  Modal, View, Text, TouchableOpacity,
+import { View, Text, TouchableOpacity,
   KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
+import { Modal } from './ModalApp';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Rect, Path } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
-import { useAlert } from '../contexts/AlertContext';
+import { showAviso } from '../utils/avisos';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useStore } from '../store/useStore';
 import { borrarSesionSync, crearSesionSync, leerSesionSync } from '../utils/syncServidor';
@@ -51,7 +51,6 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const { bottom: bottomInset } = useSafeAreaInsets();
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
-  const { showAlert } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
   const { perfiles, perfilActivoId } = useStore();
   const [estado, setEstado] = useState<Estado>('idle');
@@ -165,7 +164,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const descargarComoReceptor = async (inputCode: string) => {
     const trimmed = inputCode.trim().toUpperCase();
     if (trimmed.length !== 8) {
-      showAlert('Código inválido', 'El código debe tener exactamente 8 caracteres.');
+      showAviso('Código inválido', 'El código debe tener exactamente 8 caracteres.');
       return;
     }
     setEstado('receptor_descargando');
