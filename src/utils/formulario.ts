@@ -3,7 +3,7 @@
  */
 import { normalizarTipo } from './importExport';
 import { asignadoGrupo } from './calculos';
-import type { Evaluacion } from '../types';
+import type { Evaluacion, Materia } from '../types';
 
 export type NivelContador = 'normal' | 'cerca' | 'lleno';
 
@@ -100,4 +100,15 @@ export function tituloFaltantes(faltantes: string[]): string {
     ? `el % del grupo ${grupos[0]}`
     : `el % de los grupos ${grupos.slice(0, -1).join(', ')} y ${grupos[grupos.length - 1]}`;
   return titulo ? `${titulo}. Revisá ${rev}` : `Revisá ${rev}`;
+}
+
+/**
+ * Qué hacer al salir de Crear materia sin tocar "Crear materia":
+ * nada si no se cargó nada, avisar lo que falta, o preguntar si se guarda cuando ya está completa.
+ */
+export function salidaDeCrear(form: Materia, faltantes: string[]): 'salir' | 'faltan' | 'preguntar' {
+  const tocada = !!form.nombre.trim() || (form.bloques ?? []).length > 0 || form.evaluaciones.length > 0
+    || form.previasNecesarias.length > 0 || (form.faltas ?? []).length > 0;
+  if (!tocada) return 'salir';
+  return faltantes.length > 0 ? 'faltan' : 'preguntar';
 }

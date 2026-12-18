@@ -32,7 +32,7 @@ import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoCursandoFila } from '../components/EstadoCursandoFila';
 import { SelectorTipoFormacion } from '../components/SelectorTipoFormacion';
-import { nivelContador, gruposQueExceden, faltantesGrupos } from '../utils/formulario';
+import { nivelContador, gruposQueExceden, faltantesGrupos, salidaDeCrear } from '../utils/formulario';
 import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
@@ -52,6 +52,7 @@ import { encabezadoSemana } from '../utils/calendario';
 import { parsearMes } from '../utils/fecha';
 import { CampoSalon } from '../components/CampoSalon';
 import { SalidaIncompletaModal } from '../components/SalidaIncompletaModal';
+import { GuardarAlSalirModal } from '../components/GuardarAlSalirModal';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
 
 
@@ -290,6 +291,8 @@ export function CrearMateriaScreen() {
   const posCampos = useRef<Record<string, number>>({});
   const saliendo = useRef(false);
   const [salidaIncompleta, setSalidaIncompleta] = useState<{ faltantes: string[]; accion: any } | null>(null);
+  const [salidaSinGuardar, setSalidaSinGuardar] = useState<{ accion: any } | null>(null);
+  const perfilInicial = useRef(useStore.getState().perfilActivoId).current;
   /** Resalta todos los campos que faltan y baja hasta el primero. */
   const irAFaltantes = (faltantes: string[]) => {
     setCamposError({ nombre: faltantes.includes('Nombre'), semestre: faltantes.includes('Semestre') });
@@ -300,17 +303,18 @@ export function CrearMateriaScreen() {
     }, 80);
   };
 
-  // Al salir sin guardar: si ya se cargó algo y falta un obligatorio, preguntar.
+  // Al salir sin guardar: si ya se cargó algo, avisar lo que falta o preguntar si se guarda.
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
       if (saliendo.current) return;
-      const tocada = !!form.nombre.trim() || (form.bloques ?? []).length > 0 || form.evaluaciones.length > 0
-        || form.previasNecesarias.length > 0 || (form.faltas ?? []).length > 0;
-      if (!tocada) return;
-      const faltantes = validarObligatorios();
-      if (faltantes.length === 0) return;
+      // Al cambiar de perfil (por ejemplo, al salir del tutorial) no se ofrece guardar: iría a parar a otra carrera.
+      if (useStore.getState().perfilActivoId !== perfilInicial) return;
+      const faltantes = [...validarObligatorios(), ...faltantesGrupos(form.evaluaciones)];
+      const salida = salidaDeCrear(form, faltantes);
+      if (salida === 'salir') return;
       e.preventDefault();
-      setSalidaIncompleta({ faltantes, accion: e.data.action });
+      if (salida === 'faltan') setSalidaIncompleta({ faltantes, accion: e.data.action });
+      else setSalidaSinGuardar({ accion: e.data.action });
     });
     return unsubscribe;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,6 +342,12 @@ export function CrearMateriaScreen() {
     guardarMateria(form);
     saliendo.current = true;
     navigation.goBack();
+  };
+
+  const salirCon = (accion: any) => {
+    setSalidaSinGuardar(null);
+    saliendo.current = true;
+    if (accion) navigation.dispatch(accion); else navigation.goBack();
   };
 
   const confirmarBloque = () => {
@@ -1712,6 +1722,13 @@ export function CrearMateriaScreen() {
           saliendo.current = true;
           if (accion) navigation.dispatch(accion); else navigation.goBack();
         }}
+      />
+      <GuardarAlSalirModal
+        visible={salidaSinGuardar !== null}
+        nombre={form.nombre}
+        onSeguir={() => setSalidaSinGuardar(null)}
+        onGuardar={() => { guardarMateria(form); salirCon(salidaSinGuardar?.accion); }}
+        onDescartar={() => salirCon(salidaSinGuardar?.accion)}
       />
       <AvisoRequisitosModal
         faltantes={avisoRequisitos}
