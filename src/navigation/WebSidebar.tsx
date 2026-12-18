@@ -55,7 +55,8 @@ export function WebSidebar({ navRef }: Props) {
   };
 
   const navigate = (tabName: string) => {
-    navRef.current?.navigate('Tabs', { screen: tabName } as any);
+    // Con pop se vuelve a las pestañas abiertas; sin eso se apila otra copia encima de la pantalla actual.
+    navRef.current?.navigate('Tabs', { screen: tabName } as any, { pop: true });
   };
 
   return (
