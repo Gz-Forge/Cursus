@@ -56,6 +56,20 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.1.8',
+    items: [
+      ...nuevo(
+        'Mapa de previas en Carrera: mirá todas las materias juntas, la cadena de una materia o el camino que te falta para llegar a ella. La vista por semestre sigue ahí.',
+        'Deshacer: si borrás una materia, evaluación, horario, falta o período de examen sin querer, tocá "Deshacer" y vuelve a su lugar.',
+        'Compartí tu horario semanal o el avance de tu carrera como imagen.',
+      ),
+      ...mejora(
+        'Desde Búsqueda podés abrir una materia directo en el mapa, y desde su tarjeta, ver su cadena de previas.',
+        'Los avisos simples aparecen abajo y se van solos, sin frenarte.',
+      ),
+    ],
+  },
+  {
     version: '2.1.7',
     video: 'https://www.youtube.com/shorts/QMu44K2WWLU',
     items: [
