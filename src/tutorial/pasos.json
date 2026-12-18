@@ -1,0 +1,617 @@
+{
+  "version": 1,
+  "nota": "Textos del tutorial. 'ancla' es lo que se resalta; 'guia', a qué recurrir (en orden) si todavía no se ve. 'fin': aparece:<ancla>, estado:<regla de reglas.ts>, evento:<avisarTutorial> o leer. 'com' y 'dcom' son los textos de computadora cuando difieren.",
+  "lecciones": [
+    {
+      "id": "ajustes",
+      "titulo": "Ajustes esenciales",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "1.1",
+          "t": "Abrí Ajustes.",
+          "fin": "aparece:nota-maxima",
+          "ruta": "Tabs",
+          "ancla": "tab-Ajustes"
+        },
+        {
+          "id": "1.2",
+          "t": "Elegí la nota máxima con − y +.",
+          "d": "Es la nota más alta que se puede sacar en todas las materias de este perfil.",
+          "fin": "estado:notaMaxima",
+          "seguir": "Ya está bien",
+          "ruta": "Ajustes",
+          "ancla": "nota-maxima",
+          "guia": [
+            "panel-notas",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "1.3",
+          "t": "Mirá los umbrales de estado.",
+          "d": "Marcan desde qué nota exonerás, aprobás o vas a examen. Cada facultad usa los suyos: los podés escribir en % o en nota.",
+          "fin": "leer",
+          "ruta": "Ajustes",
+          "ancla": "umbrales-estado",
+          "guia": [
+            "panel-notas",
+            "tab-Ajustes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "materia",
+      "titulo": "Crear una materia",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "2.1",
+          "t": "En Carrera, tocá + y elegí \"Agregar Materia/s\".",
+          "fin": "aparece:agregar-mano",
+          "ruta": "Carrera",
+          "ancla": "fab-agregar",
+          "guia": [
+            "fab",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "2.2",
+          "t": "Elegí \"A mano\".",
+          "d": "También podés copiar la carrera de un compañero con un QR, armarla con IA o importar un archivo.",
+          "dcom": "También podés armarla con IA o importar un archivo.",
+          "fin": "aparece:crear-datos",
+          "ruta": "Carrera",
+          "ancla": "agregar-mano",
+          "guia": [
+            "fab-agregar",
+            "fab",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "2.3",
+          "t": "Escribí el nombre, el semestre y los créditos.",
+          "fin": "evento:formularioCompleto",
+          "ruta": "CrearMateria",
+          "ancla": "crear-datos"
+        },
+        {
+          "id": "2.4",
+          "t": "Tocá \"Crear materia\".",
+          "fin": "estado:materiaNueva",
+          "ruta": "CrearMateria",
+          "ancla": "crear-guardar"
+        },
+        {
+          "id": "2.5",
+          "t": "Abrí la tarjeta de la materia y tocá \"Cursando\".",
+          "d": "Las materias que estás cursando son las que aparecen en Horarios.",
+          "fin": "estado:cursando",
+          "ruta": "Carrera",
+          "ancla": "cursando",
+          "guia": [
+            "tarjeta-nueva",
+            "vista-carrera",
+            "tab-Carrera"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notas",
+      "titulo": "Evaluaciones y notas",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "3.1",
+          "t": "Tocá \"+ Evaluación\" y cargá el nombre, el peso y la nota.",
+          "d": "El peso es cuánto vale esa evaluación en la nota final.",
+          "fin": "estado:evaluacionConNota",
+          "ruta": "EditMateria",
+          "ancla": "evaluacion-nueva",
+          "guia": [
+            "mas-evaluacion",
+            "edit-general"
+          ]
+        },
+        {
+          "id": "3.2",
+          "t": "Mirá la barra de progreso.",
+          "d": "Muestra cuánto sumaste y cuánto falta para cada estado.",
+          "fin": "leer",
+          "ruta": "EditMateria",
+          "ancla": "barra",
+          "guia": [
+            "edit-general"
+          ]
+        },
+        {
+          "id": "3.3",
+          "t": "Tocá \"+ Grupo\".",
+          "d": "Sirve para varias pruebas que comparten un mismo porcentaje.",
+          "fin": "estado:grupo",
+          "ruta": "EditMateria",
+          "ancla": "mas-grupo",
+          "guia": [
+            "edit-general"
+          ]
+        },
+        {
+          "id": "3.4",
+          "t": "Mirá \"Cuánto necesitás\".",
+          "d": "Te dice qué tenés que sacar en lo que falta. Panorama muestra todos los estados; Próxima prueba, la nota a la que apuntar.",
+          "fin": "leer",
+          "ruta": "EditMateria",
+          "ancla": "cuanto",
+          "guia": [
+            "edit-general"
+          ]
+        },
+        {
+          "id": "3.5",
+          "t": "Abrí \"Simular notas\" y, en \"Completar lo justo para\", elegí un estado.",
+          "d": "Las notas de la simulación no se guardan en la materia.",
+          "fin": "evento:simulado",
+          "ruta": "EditMateria",
+          "ancla": "completar",
+          "guia": [
+            "simular",
+            "edit-general"
+          ]
+        },
+        {
+          "id": "3.6",
+          "t": "Borrá una evaluación y tocá \"Deshacer\".",
+          "d": "Tenés unos segundos para recuperarla. También funciona con materias, horarios y faltas.",
+          "fin": "evento:deshecho",
+          "ruta": "EditMateria",
+          "ancla": "deshacer",
+          "guia": [
+            "borrar-evaluacion",
+            "edit-general"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mapa",
+      "titulo": "Previas, Mapa y Búsqueda",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "4.1",
+          "t": "En Editar materia, agregá una previa con \"＋ Agregar\".",
+          "d": "Buscala por nombre o número.",
+          "fin": "estado:previaNueva",
+          "ruta": "EditMateria",
+          "ancla": "buscar-previa",
+          "guia": [
+            "mas-previa",
+            "edit-general"
+          ]
+        },
+        {
+          "id": "4.2",
+          "t": "Volvé a Carrera, abrí Mapa y elegí Completo.",
+          "d": "Cada cuadro es una materia y el color es su estado.",
+          "fin": "aparece:mapa",
+          "ruta": "Carrera",
+          "ancla": "mapa-completo",
+          "guia": [
+            "vista-mapa",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "4.3",
+          "t": "Tocá una materia del mapa.",
+          "d": "Violeta: lo que necesita antes. Verde: lo que abre después.",
+          "fin": "evento:elegidaMapa",
+          "ruta": "Carrera",
+          "ancla": "mapa",
+          "guia": [
+            "mapa-completo",
+            "vista-mapa",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "4.4",
+          "t": "Tocá \"Ver cadena\".",
+          "d": "Arriba vas a ver lo que pide y abajo lo que habilita.",
+          "fin": "aparece:cadena",
+          "ruta": "Carrera",
+          "ancla": "ver-cadena",
+          "guia": [
+            "mapa-completo",
+            "vista-mapa",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "4.5",
+          "t": "Abrí Camino.",
+          "d": "Muestra en orden lo que te falta para llegar a esa materia.",
+          "fin": "aparece:camino",
+          "ruta": "Carrera",
+          "ancla": "mapa-camino",
+          "guia": [
+            "vista-mapa",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "4.6",
+          "t": "En Búsqueda, mantené apretada una materia para marcarla.",
+          "com": "En Búsqueda, hacé clic derecho en una materia para marcarla.",
+          "d": "Arriba, \"Cursar\" muestra las que ya podés hacer y \"Examen\", las que tenés pendientes.",
+          "fin": "evento:marcada",
+          "ruta": "Carrera",
+          "ancla": "busqueda-lista",
+          "guia": [
+            "vista-busqueda",
+            "tab-Carrera"
+          ]
+        },
+        {
+          "id": "4.7",
+          "t": "Tocá \"Ver en el mapa\".",
+          "fin": "aparece:mapa",
+          "ruta": "Carrera",
+          "ancla": "ver-mapa",
+          "guia": [
+            "vista-busqueda",
+            "tab-Carrera"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "horarios",
+      "titulo": "Horarios y asistencia",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "5.1",
+          "t": "En Horarios, tocá dos veces un espacio vacío y creá un bloque.",
+          "com": "En Horarios, hacé clic derecho en un espacio vacío y creá un bloque.",
+          "d": "Puede ser una clase o una evaluación.",
+          "fin": "estado:bloqueNuevo",
+          "ruta": "Horarios",
+          "ancla": "crear-bloque",
+          "guia": [
+            "grilla",
+            "ver-semana",
+            "tab-Horarios"
+          ]
+        },
+        {
+          "id": "5.2",
+          "t": "Mantené apretado el bloque y arrastralo a otra hora.",
+          "com": "Hacé clic en el bloque y arrastralo a otra hora.",
+          "d": "Se ajusta de a 15 minutos. Estirando los bordes cambiás la duración.",
+          "fin": "estado:bloqueMovido",
+          "ruta": "Horarios",
+          "ancla": "bloque",
+          "guia": [
+            "ver-semana",
+            "tab-Horarios"
+          ]
+        },
+        {
+          "id": "5.3",
+          "t": "Tocá dos veces el bloque para abrir la edición rápida.",
+          "com": "Hacé clic derecho en el bloque para abrir la edición rápida.",
+          "d": "Cambiás día, hora y salón sin entrar a la materia.",
+          "fin": "aparece:edicion-rapida",
+          "ruta": "Horarios",
+          "ancla": "bloque",
+          "guia": [
+            "ver-semana",
+            "tab-Horarios"
+          ]
+        },
+        {
+          "id": "5.4",
+          "t": "Cambiá a la vista Mes.",
+          "d": "Muestra clases y evaluaciones del mes. Tocá un día para ver el detalle.",
+          "fin": "aparece:mes",
+          "ruta": "Horarios",
+          "ancla": "ver-mes",
+          "guia": [
+            "tab-Horarios"
+          ]
+        },
+        {
+          "id": "5.5",
+          "t": "Abrí \"Datos\" y mirá las opciones.",
+          "d": "Importar horarios, exportarlos a tu calendario o compartir la semana como imagen.",
+          "fin": "aparece:compartir-horario",
+          "ruta": "Horarios",
+          "ancla": "datos-horario",
+          "guia": [
+            "tab-Horarios"
+          ]
+        },
+        {
+          "id": "5.6",
+          "t": "En Editar materia, abrí Asistencia.",
+          "d": "Podés poner un máximo de faltas o un porcentaje mínimo, y ver cuántas te quedan.",
+          "fin": "aparece:mas-falta",
+          "ruta": "EditMateria",
+          "ancla": "edit-asistencia"
+        },
+        {
+          "id": "5.7",
+          "t": "Tocá \"＋ Registrar falta\", elegí la fecha y tocá \"Registrar\".",
+          "d": "Las justificadas se marcan aparte.",
+          "fin": "estado:faltaNueva",
+          "ruta": "EditMateria",
+          "ancla": "form-falta",
+          "guia": [
+            "mas-falta",
+            "edit-asistencia"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metricas",
+      "titulo": "Métricas",
+      "opcional": false,
+      "pasos": [
+        {
+          "id": "6.1",
+          "t": "En Métricas, mirá el progreso general.",
+          "d": "Créditos, materias exoneradas y promedio.",
+          "fin": "leer",
+          "ruta": "Métricas",
+          "ancla": "progreso",
+          "guia": [
+            "ver-general",
+            "tab-Métricas"
+          ]
+        },
+        {
+          "id": "6.2",
+          "t": "Abrí Gráficos.",
+          "d": "Promedio por semestre, notas obtenidas y tipos de formación.",
+          "fin": "aparece:graficos",
+          "ruta": "Métricas",
+          "ancla": "ver-graficos",
+          "guia": [
+            "tab-Métricas"
+          ]
+        },
+        {
+          "id": "6.3",
+          "t": "Tocá el engranaje.",
+          "d": "Ahí elegís qué métricas ver y en qué orden.",
+          "fin": "aparece:personalizar",
+          "ruta": "Métricas",
+          "ancla": "engranaje",
+          "guia": [
+            "tab-Métricas"
+          ]
+        },
+        {
+          "id": "6.4",
+          "t": "Cerrá esa ventana y tocá \"Compartir\".",
+          "d": "Crea una imagen de tu avance. El promedio viene apagado: vos decidís si mostrarlo.",
+          "fin": "aparece:imagen-avance",
+          "ruta": "Métricas",
+          "ancla": "compartir-avance",
+          "guia": [
+            "tab-Métricas"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "datos",
+      "titulo": "Cuidar y compartir tus datos",
+      "opcional": true,
+      "pasos": [
+        {
+          "id": "7.1",
+          "t": "En Ajustes > Datos, abrí Copias de seguridad y elegí cada cuánto hacerlas.",
+          "d": "Cursus no usa cuentas: tus datos están en este dispositivo y las copias son tu respaldo. Este ajuste vale para toda la app.",
+          "fin": "evento:frecuencia",
+          "seguir": "Ya está bien",
+          "ruta": "Copias",
+          "ancla": "frecuencia",
+          "guia": [
+            "copia-de-seguridad",
+            "panel-datos",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "7.2",
+          "t": "Mirá cómo guardar una copia afuera de la app.",
+          "d": "Las que quedan adentro se pierden si la desinstalás. El archivo no está cifrado: cuidá a quién se lo pasás.",
+          "fin": "leer",
+          "ruta": "Copias",
+          "ancla": "guardar-copia",
+          "guia": [
+            "copia-de-seguridad",
+            "panel-datos",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "7.3",
+          "t": "Mirá la lista de copias.",
+          "d": "Desde cada una podés restaurar todo o un solo perfil.",
+          "fin": "leer",
+          "ruta": "Copias",
+          "ancla": "lista-copias",
+          "guia": [
+            "copia-de-seguridad",
+            "panel-datos",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "7.4",
+          "t": "Volvé a Datos y mirá \"Pasar a otro dispositivo\".",
+          "d": "Pasa tus datos con un código de 8 letras y una contraseña.",
+          "fin": "leer",
+          "ruta": "Ajustes",
+          "ancla": "pasar-otro-dispositivo",
+          "guia": [
+            "panel-datos",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "7.5",
+          "t": "Mirá \"Armar mi carrera con IA\".",
+          "d": "Copiás un texto, lo pegás en ChatGPT o Claude con tu plan de estudios y cargás lo que te devuelve.",
+          "fin": "leer",
+          "ruta": "Ajustes",
+          "ancla": "armar-carrera-ia",
+          "guia": [
+            "panel-datos",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "7.6",
+          "t": "En Carrera, tocá el nombre del perfil.",
+          "d": "Podés tener hasta 3, por ejemplo uno por carrera.",
+          "fin": "aparece:lista-perfiles",
+          "ruta": "Carrera",
+          "ancla": "perfil",
+          "guia": [
+            "tab-Carrera"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "personalizar",
+      "titulo": "Personalizar",
+      "opcional": true,
+      "pasos": [
+        {
+          "id": "8.1",
+          "t": "En Ajustes > App, cambiá la apariencia.",
+          "d": "En \"Personalizado\" hay seis temas listos y podés crear el tuyo, con imagen de fondo.",
+          "fin": "estado:tema",
+          "seguir": "Dejar este",
+          "ruta": "Ajustes",
+          "ancla": "tema",
+          "guia": [
+            "panel-app",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "8.2",
+          "t": "Abrí \"Configurar tarjetas de materia\".",
+          "d": "Elegís qué muestra cada tarjeta, con vista previa.",
+          "fin": "aparece:vista-tarjeta",
+          "ruta": "Ajustes",
+          "ancla": "tarjetas-materia",
+          "guia": [
+            "panel-app",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "8.3",
+          "t": "Volvé a Ajustes y abrí Horario.",
+          "d": "Ahí están los colores de cada materia y el primer día de la semana.",
+          "fin": "aparece:colores-horario",
+          "ruta": "Ajustes",
+          "ancla": "panel-horario",
+          "guia": [
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "8.4",
+          "t": "En Notas, mirá los períodos de examen.",
+          "d": "La app puede descontar sola una oportunidad al terminar cada período. Cerca están el plazo para dar examen y los tipos de formación.",
+          "fin": "leer",
+          "ruta": "Ajustes",
+          "ancla": "periodos-examen",
+          "guia": [
+            "panel-notas",
+            "tab-Ajustes"
+          ]
+        },
+        {
+          "id": "8.5",
+          "t": "Escribí algo en el buscador de Ajustes.",
+          "d": "Te lleva directo a lo que buscás.",
+          "fin": "evento:buscador",
+          "ruta": "Ajustes",
+          "ancla": "buscador-ajustes",
+          "guia": [
+            "tab-Ajustes"
+          ]
+        }
+      ]
+    }
+  ],
+  "ventanas": {
+    "inicio": {
+      "titulo": "Te damos la bienvenida a Cursus",
+      "texto": "¿Querés aprender a usarla con una carrera de ejemplo? Lo que hagas ahí no toca tus datos.",
+      "si": "Empezar tutorial",
+      "no": "Continuar sin tutorial"
+    },
+    "caminos": {
+      "titulo": "¿Cómo querés cargar tu carrera?",
+      "opciones": [
+        [
+          "Con IA",
+          "Un texto para ChatGPT o Claude arma tu plan de estudios"
+        ],
+        [
+          "Importar",
+          "Desde un archivo o el QR de un compañero"
+        ],
+        [
+          "A mano",
+          "Cargás tus materias de a una"
+        ]
+      ],
+      "cerrar": "Después"
+    },
+    "salir": {
+      "titulo": "¿Salir del tutorial?",
+      "texto": "Podés retomarlo donde lo dejaste desde Ajustes > App > Tutorial.",
+      "si": "Salir",
+      "no": "Seguir"
+    },
+    "finLeccion": {
+      "titulo": "Lección lista",
+      "si": "Siguiente",
+      "no": "Terminar acá"
+    },
+    "final": {
+      "titulo": "Ya sabés usar Cursus",
+      "texto": "¿Qué hacemos con el perfil de tutorial?",
+      "dejar": "Dejarlo",
+      "borrar": "Borrarlo",
+      "ajustes": "Usar en mi carrera los ajustes que elegí",
+      "si": "Empezar la mía"
+    },
+    "sinLugar": {
+      "titulo": "No hay lugar para el perfil de tutorial",
+      "texto": "Ya tenés 3 perfiles. Para hacer el tutorial necesitás eliminar uno."
+    },
+    "retomar": {
+      "titulo": "¿Seguimos con el tutorial?",
+      "texto": "Quedaste en la lección \"{leccion}\".",
+      "si": "Seguir",
+      "no": "Ahora no"
+    }
+  }
+}

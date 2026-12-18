@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, Animated, Pressable, StyleSheet } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { useTema } from '../theme/ThemeContext';
 
 export interface FabAction {
@@ -64,6 +65,7 @@ export function FabSpeedDial({ acciones }: Props) {
                 {accion.label}
               </Text>
               <TouchableOpacity
+                ref={accion.label === 'Agregar Materia/s' && abierto ? ancla('fab-agregar') : undefined}
                 style={[s.miniBoton, { backgroundColor: tema.superficie, borderColor: tema.acentoLineas ?? tema.acento }]}
                 onPress={() => { animar(false); accion.onPress(); }}
                 accessibilityLabel={accion.label}
@@ -76,6 +78,7 @@ export function FabSpeedDial({ acciones }: Props) {
         })}
 
         <TouchableOpacity
+          ref={ancla('fab')}
           style={[s.fab, { backgroundColor: tema.acentoFondo ?? tema.acento }]}
           onPress={() => animar(!abierto)}
           activeOpacity={0.85}

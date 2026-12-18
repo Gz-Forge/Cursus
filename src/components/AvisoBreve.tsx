@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { Aviso, agregarCapa, cerrarAviso, duracionAviso, extenderAviso, quitarCapa, usarAccion, useAvisos } from '../utils/avisos';
@@ -68,6 +69,7 @@ function Tarjeta({ aviso, separacion }: { aviso: Aviso; separacion: number }) {
         </Pressable>
         {aviso.accion && (
           <TouchableOpacity
+            ref={aviso.accion.label === 'Deshacer' ? ancla('deshacer') : undefined}
             onPress={() => usarAccion(aviso)}
             accessibilityRole="button"
             style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}

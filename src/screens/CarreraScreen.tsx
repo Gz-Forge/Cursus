@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Animated, useWindowDimensions, TextInput, Switch } from 'react-native';
+import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -89,6 +90,7 @@ export function CarreraScreen() {
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const scrollRef = React.useRef<any>(null);
+  desplazable('Carrera', scrollRef);
   const scrollPositions = React.useRef<Record<string, number>>({});
   const [contentHeight, setContentHeight] = useState(0);
 
@@ -176,7 +178,7 @@ export function CarreraScreen() {
         onToggleCursando={(v) => handleToggleCursandoCard(m, v)}
         resaltar={opciones?.resaltar}
         {...(opciones?.fijable ? {
-          onMarcar: () => setMateriaPinned(prev => prev?.numero === m.numero ? null : m),
+          onMarcar: () => { setMateriaPinned(prev => prev?.numero === m.numero ? null : m); avisarTutorial('marcada'); },
           pinned: materiaPinned?.numero === m.numero,
         } : {})}
       />
@@ -550,6 +552,7 @@ export function CarreraScreen() {
       {isWeb ? (
         <View style={{ backgroundColor: surfaceBg, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: tema.borde, flexDirection: 'row', alignItems: 'center' }}>
           <TouchableOpacity
+            ref={ancla('perfil')}
             onPress={() => setMostrarPerfilSheet(true)}
             style={{
               flexDirection: 'row',
@@ -572,6 +575,7 @@ export function CarreraScreen() {
         </View>
       ) : (
         <TouchableOpacity
+          ref={ancla('perfil')}
           onPress={() => setMostrarPerfilSheet(true)}
           style={{
             flexDirection: 'row',
@@ -620,6 +624,7 @@ export function CarreraScreen() {
         {(Object.keys(VISTA_LABELS) as Vista[]).map(v => (
           <TouchableOpacity
             key={v}
+            ref={ancla(`vista-${v}`)}
             onPress={() => setVista(v)}
             style={{ flex: 1, padding: 10, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: vista === v ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
           >
@@ -635,6 +640,7 @@ export function CarreraScreen() {
             {(Object.keys(VISTA_MAPA_LABELS) as VistaMapa[]).map(v => (
               <TouchableOpacity
                 key={v}
+                ref={ancla(`mapa-${v}`)}
                 onPress={() => cambiarVistaMapa(v)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: vistaMapa === v }}
@@ -659,6 +665,7 @@ export function CarreraScreen() {
                       </Text>
                     </View>
                     <TouchableOpacity
+                      ref={ancla('ver-cadena')}
                       onPress={() => abrirMapa(elegidaMapa, 'cadena')}
                       accessibilityRole="button"
                       hitSlop={6}
@@ -822,7 +829,7 @@ export function CarreraScreen() {
 
         {/* VISTA MAPA */}
         {vista === 'mapa' && vistaMapa === 'completo' && (
-          <View onLayout={e => { mapaY.current = e.nativeEvent.layout.y; }}>
+          <View ref={ancla('mapa')} collapsable={false} onLayout={e => { mapaY.current = e.nativeEvent.layout.y; }}>
             {materias.length === 0 ? (
               <Text style={{ color: tema.textoSecundario, fontSize: 14, textAlign: 'center', paddingVertical: 32 }}>Todavía no cargaste materias.</Text>
             ) : (
@@ -831,7 +838,7 @@ export function CarreraScreen() {
                 materias={materias}
                 config={config}
                 elegidaId={elegidaMapa?.id ?? null}
-                onElegir={elegirEnMapa}
+                onElegir={id => { elegirEnMapa(id); if (id) avisarTutorial('elegidaMapa'); }}
                 onPosicion={y => scrollRef.current?.scrollTo({ y: Math.max(0, mapaY.current + y - 120), animated: true })}
                 fondo={tema.superficie}
               />
@@ -839,10 +846,14 @@ export function CarreraScreen() {
           </View>
         )}
         {vista === 'mapa' && vistaMapa === 'cadena' && (
-          <CadenaPrevias key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+          <View ref={ancla('cadena')} collapsable={false}>
+            <CadenaPrevias key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+          </View>
         )}
         {vista === 'mapa' && vistaMapa === 'camino' && (
-          <CaminoMateria key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+          <View ref={ancla('camino')} collapsable={false}>
+            <CaminoMateria key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+          </View>
         )}
         {enSemestre && (
           <>
@@ -961,6 +972,7 @@ export function CarreraScreen() {
                   📌 Marcada: {pinnedActual.nombre}
                 </Text>
                 <TouchableOpacity
+                  ref={ancla('ver-mapa')}
                   onPress={() => abrirMapa(pinnedActual, 'completo')}
                   accessibilityRole="button"
                   accessibilityLabel={`Ver ${pinnedActual.nombre} en el mapa`}
@@ -1012,10 +1024,12 @@ export function CarreraScreen() {
                         {sec.titulo}
                       </Text>
                     )}
+                    <View ref={i === 0 ? ancla('busqueda-lista') : undefined} collapsable={false}>
                     {renderMateriasList(sec.lista, {
                       resaltar: hayTextoBusqueda ? textoBusqueda : undefined,
                       fijable: true,
                     })}
+                    </View>
                   </React.Fragment>
                 ))}
                 {resultadoBusqueda.avisoRelacion && (

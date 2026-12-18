@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { ancla } from '../tutorial/anclas';
+import { useTutorial } from '../tutorial/estadoTutorial';
 import { Materia, Config, EstadoMateria } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
@@ -54,6 +56,8 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
   const [expandida, setExpandida] = useState(false);
   const esWeb = Platform.OS === 'web';
   const envolturaRef = useRef<View>(null);
+  // Lección "Crear una materia": la recién creada es la única que no es de la carrera de ejemplo.
+  const enTutorial = useTutorial(s => s.lugar !== null) && !materia.id.startsWith('tut-');
   const onMarcarRef = useRef(onMarcar);
   onMarcarRef.current = onMarcar;
   const marcable = !!onMarcar;
@@ -159,7 +163,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
   }
 
   return (
-    <View ref={envolturaRef}>
+    <View ref={n => { envolturaRef.current = n; if (enTutorial) ancla('tarjeta-nueva')(n); }} collapsable={false}>
     <TouchableOpacity style={s.tarjeta} onPress={() => setExpandida(!expandida)} onLongPress={esWeb ? undefined : onMarcar} activeOpacity={0.75}>
       {dosLineas ? (
         <View>
@@ -239,6 +243,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
               const colorCursando = getColor('cursando');
               return (
                 <TouchableOpacity
+                  ref={enTutorial ? ancla('cursando') : undefined}
                   onPress={() => onToggleCursando(!activo)}
                   accessibilityRole="switch"
                   accessibilityState={{ checked: activo }}

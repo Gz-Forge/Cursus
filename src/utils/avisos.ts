@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { avisarTutorial } from '../tutorial/anclas';
 
 /** Avisos breves: aparecen abajo y se van solos. Hay uno por vez; el nuevo reemplaza al anterior. */
 export interface AccionAviso {
@@ -65,6 +66,7 @@ export function usarAccion(aviso: Aviso): void {
   if (useAvisos.getState().aviso?.id !== aviso.id) return;
   cerrarAviso(aviso.id);
   aviso.accion?.onPress();
+  if (aviso.accion?.label === 'Deshacer') avisarTutorial('deshecho');
 }
 
 export function agregarCapa(): number {

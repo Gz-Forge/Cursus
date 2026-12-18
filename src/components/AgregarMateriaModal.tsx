@@ -1,6 +1,7 @@
 // Cursus/src/components/AgregarMateriaModal.tsx
 import React from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
@@ -38,6 +39,7 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
       {opciones.map(o => (
         <TouchableOpacity
           key={o.titulo}
+          ref={o.principal ? ancla('agregar-mano') : undefined}
           onPress={() => { onCerrar(); o.onPress(); }}
           accessibilityRole="button"
           accessibilityLabel={`${o.titulo}. ${o.detalle}`}

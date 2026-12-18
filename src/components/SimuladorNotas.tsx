@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { ancla, avisarTutorial } from '../tutorial/anclas';
 import { Modal } from './ModalApp';
 import Slider from '@react-native-community/slider';
 import { useTema } from '../theme/ThemeContext';
@@ -166,12 +167,12 @@ export function SimuladorNotas({ visible, onCerrar, pendientes, obtenido, umbral
             </View>
 
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 6 }}>Completar lo justo para:</Text>
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <View ref={ancla('completar')} collapsable={false} style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {estados.map(e => (
                 <TouchableOpacity
                   key={e}
                   accessibilityRole="button"
-                  onPress={() => completar(e)}
+                  onPress={() => { completar(e); avisarTutorial('simulado'); }}
                   style={{ flexGrow: 1, flexBasis: 90, backgroundColor: getColor(e), borderRadius: 8, paddingVertical: 9, alignItems: 'center' }}
                 >
                   <Text style={{ color: '#111', fontSize: 13, fontWeight: '700' }}>{getLabelSingular(e)}</Text>

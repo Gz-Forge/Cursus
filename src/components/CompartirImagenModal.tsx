@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import Svg from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal } from './ModalApp';
@@ -84,7 +85,7 @@ export function CompartirImagenModal({ visible, titulo, nombreArchivo, ancho, al
         <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 20, width: '100%', maxWidth: 520, maxHeight: '100%' }}>
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700', marginBottom: 12 }}>{titulo}</Text>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ alignItems: 'center' }}>
-            <View accessible accessibilityRole="image" accessibilityLabel={descripcion} style={{ borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: tema.borde }}>
+            <View ref={ancla('imagen-avance')} accessible accessibilityRole="image" accessibilityLabel={descripcion} style={{ borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: tema.borde }}>
               <Svg ref={svgRef} width={ancho * escala} height={alto * escala} viewBox={`0 0 ${ancho} ${alto}`}>
                 {dibujo}
               </Svg>

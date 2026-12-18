@@ -8,6 +8,7 @@ import {
   Platform,
   type DimensionValue,
 } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, CONFIG_DEFAULT } from '../store/useStore';
@@ -260,6 +261,8 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
           >
             <TouchableOpacity activeOpacity={1} onPress={() => {}}>
               <View
+                ref={ancla('lista-perfiles')}
+                collapsable={false}
                 style={{
                   backgroundColor: tema.superficie,
                   borderRadius: 16,
@@ -287,6 +290,8 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
           />
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View
+              ref={ancla('lista-perfiles')}
+              collapsable={false}
               style={{
                 backgroundColor: tema.superficie,
                 borderTopLeftRadius: 20,

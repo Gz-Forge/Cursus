@@ -23,8 +23,11 @@ function enCola<T>(f: () => Promise<T>): Promise<T> {
 
 async function armar(motivo: MotivoCopia, ahora: number): Promise<ArchivoCopia> {
   const meta = await cargarMeta();
+  // El perfil del tutorial es de ejemplo: no se copia.
+  const perfiles = meta.perfiles.filter(p => !p.tutorial);
+  const activoId = perfiles.some(p => p.id === meta.activoId) ? meta.activoId : perfiles[0]?.id ?? meta.activoId;
   const archivo = await construirCopia({
-    perfiles: meta.perfiles, activoId: meta.activoId, motivo, app: APP_VERSION, ahora,
+    perfiles, activoId, motivo, app: APP_VERSION, ahora,
     // Lo que está en memoria puede ser más nuevo que lo guardado (o no haberse podido guardar).
     estadoDe: async id => {
       const s = useStore.getState();

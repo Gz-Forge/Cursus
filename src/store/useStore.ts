@@ -108,7 +108,7 @@ interface Store extends AppState {
   decrementarPeriodoExamen: () => Materia[];
 
   cambiarPerfil: (id: string) => Promise<void>;
-  crearPerfil: (nombre: string) => Promise<void>;
+  crearPerfil: (nombre: string, extra?: Pick<Perfil, 'tutorial'>) => Promise<void>;
   renombrarPerfil: (id: string, nombre: string) => Promise<void>;
   eliminarPerfil: (id: string) => Promise<void>;
 }
@@ -286,7 +286,7 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
 
-  crearPerfil: async (nombre) => {
+  crearPerfil: async (nombre, extra) => {
     if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     const meta = await cargarMeta();
     if (meta.perfiles.length >= MAX_PERFILES) return;
@@ -297,7 +297,7 @@ export const useStore = create<Store>((set, get) => ({
     await guardarPerfilEstado(id, nuevoEstado);
     const nuevaMeta: PerfilesMeta = {
       activoId: id,
-      perfiles: [...meta.perfiles, { id, nombre: nombre.trim().slice(0, MAX_NOMBRE) }],
+      perfiles: [...meta.perfiles, { id, nombre: nombre.trim().slice(0, MAX_NOMBRE), ...extra }],
     };
     await guardarMeta(nuevaMeta);
     set({

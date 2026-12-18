@@ -636,7 +636,9 @@ function PanelImportar() {
 
 function PanelExportar() {
   const tema = useTema();
-  const { materias, perfiles, perfilActivoId, config } = useStore();
+  const { materias, perfiles: todos, perfilActivoId, config } = useStore();
+  // El perfil del tutorial no se exporta, salvo que sea el que está abierto.
+  const perfiles = todos.filter(p => !p.tutorial || p.id === perfilActivoId);
   const [inclNotas, setInclNotas] = useState(false);
   const [inclEvaluaciones, setInclEvaluaciones] = useState(false);
   const [inclHorarios, setInclHorarios] = useState(false);

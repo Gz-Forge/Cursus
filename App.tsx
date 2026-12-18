@@ -8,6 +8,7 @@ import { ThemeProvider } from './src/theme/ThemeContext';
 import { AlertProvider } from './src/contexts/AlertContext';
 import { GlobalErrorBoundary } from './src/components/GlobalErrorBoundary';
 import { NovedadesModal } from './src/components/NovedadesModal';
+import { Tutorial } from './src/tutorial/CapaTutorial';
 import { CapaAvisos } from './src/components/AvisoBreve';
 import { ProteccionDatos } from './src/components/ProteccionDatos';
 
@@ -55,6 +56,7 @@ export default function App() {
               <RootNavigator />
               {/* Por encima de la barra de pestañas y del botón "+" */}
               <CapaAvisos separacion={Platform.OS === 'web' ? 92 : 144} />
+              <Tutorial />
               <NovedadesModal />
               <ProteccionDatos />
             </AlertProvider>

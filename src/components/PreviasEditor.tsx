@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
@@ -76,6 +77,7 @@ export function PreviasEditor({ previas, onCambiar, materias, config, excluirId 
         })}
         {!buscando && (
           <TouchableOpacity
+            ref={ancla('mas-previa')}
             onPress={() => setBuscando(true)}
             accessibilityRole="button"
             style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: tema.acentoLineas ?? tema.acento }}
@@ -92,7 +94,7 @@ export function PreviasEditor({ previas, onCambiar, materias, config, excluirId 
       )}
 
       {buscando && (
-        <View style={{ marginTop: 8 }}>
+        <View ref={ancla('buscar-previa')} collapsable={false} style={{ marginTop: 8 }}>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <TextInput
               autoFocus

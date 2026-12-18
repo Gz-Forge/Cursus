@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform } from 'react-native';
+import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
@@ -285,6 +286,7 @@ export function CrearMateriaScreen() {
 
   // ── Punto 79: salir con campos obligatorios vacíos ──
   const scrollRef = useRef<ScrollView>(null);
+  desplazable('CrearMateria', scrollRef);
   const posCampos = useRef<Record<string, number>>({});
   const saliendo = useRef(false);
   const [salidaIncompleta, setSalidaIncompleta] = useState<{ faltantes: string[]; accion: any } | null>(null);
@@ -313,6 +315,9 @@ export function CrearMateriaScreen() {
     return unsubscribe;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation, form, semestreStr]);
+
+  const datosCompletos = !!form.nombre.trim() && form.semestre >= 1 && form.creditosQueDA > 0;
+  useEffect(() => { if (datosCompletos) avisarTutorial('formularioCompleto'); }, [datosCompletos]);
 
   const guardar = () => {
     const faltantes = validarObligatorios();
@@ -669,6 +674,7 @@ export function CrearMateriaScreen() {
         {tabActiva === 'general' && (<>
 
         <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10 }}>INFORMACIÓN GENERAL</Text>
+        <View ref={ancla('crear-datos')} collapsable={false}>
         <View onLayout={e => { posCampos.current.Nombre = e.nativeEvent.layout.y; }}>
         {campo('Nombre', form.nombre, v => {
           setForm(f => ({ ...f, nombre: v }));
@@ -721,6 +727,7 @@ export function CrearMateriaScreen() {
             decimal
             onTexto={v => { const n = parsearDecimal(v); if (n !== null) setForm(f => ({ ...f, creditosNecesarios: Math.max(0, n) })); }}
           />
+        </View>
         </View>
 
         <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>TIPO DE FORMACIÓN</Text>
@@ -1613,7 +1620,7 @@ export function CrearMateriaScreen() {
         </>)}
 
         {/* ── Footer: botón crear siempre visible ── */}
-        <TouchableOpacity onPress={guardar}
+        <TouchableOpacity ref={ancla('crear-guardar')} onPress={guardar}
           style={{ backgroundColor: tema.acento, padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 12, marginTop: 8 }}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>💾 Crear materia</Text>
         </TouchableOpacity>

@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { NavigationContainerRef } from '@react-navigation/native';
+import { ancla } from '../tutorial/anclas';
 import { useTema } from '../theme/ThemeContext';
 
 const TABS = [
@@ -72,6 +73,7 @@ export function WebSidebar({ navRef }: Props) {
         return (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={tab.name} accessibilityState={{ selected: isActive }}
             key={tab.name}
+            ref={ancla(`tab-${tab.name}`)}
             onPress={() => navigate(tab.name)}
             style={{
               flexDirection: 'row',

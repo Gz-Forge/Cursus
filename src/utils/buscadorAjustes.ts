@@ -51,6 +51,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
   { id: 'felicitaciones-anio', texto: 'Felicitaciones por año completo', panel: 'app', claves: ['motivacion', 'mensajes', 'frases', 'academico'] },
   { id: 'estados-materia', texto: 'Estados de materia', panel: 'app', claves: ['nombre', 'color', 'icono', 'exonerado', 'cursando', 'recursar'] },
   { id: 'restaurar-estados', texto: 'Restaurar todos los estados', panel: 'app', claves: ['estados', 'colores', 'iconos', 'nombres', 'reset'] },
+  { id: 'tutorial', texto: 'Tutorial', panel: 'app', claves: ['aprender', 'ayuda', 'guia', 'lecciones', 'como se usa'] },
   { id: 'idioma', texto: 'Idioma', panel: 'app', claves: ['lenguaje', 'español', 'traduccion'] },
   { id: 'novedades-al-actualizar', texto: 'Mostrar novedades al actualizar', panel: 'app', claves: ['que hay de nuevo', 'version', 'cambios', 'actualizacion'] },
   { id: 'que-hay-de-nuevo', texto: 'Qué hay de nuevo', panel: 'app', claves: ['novedades', 'version', 'cambios'] },

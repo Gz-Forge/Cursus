@@ -1,7 +1,7 @@
 // Cursus/src/navigation/RootNavigator.tsx
 import React, { useMemo } from 'react';
 import { View, Platform, Text } from 'react-native';
-import { NavigationContainer, useNavigationContainerRef, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useTema } from '../theme/ThemeContext';
@@ -19,9 +19,16 @@ import { CopiasScreen } from '../screens/CopiasScreen';
 import { PromptsIAScreen } from '../screens/PromptsIAScreen';
 import { TemaPersonalizadoScreen } from '../screens/TemaPersonalizadoScreen';
 import { WebSidebar } from './WebSidebar';
+import { navegacion } from './navegacion';
+import { ancla } from '../tutorial/anclas';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
+
+/** El tutorial señala la pestaña por su ícono (en escritorio esta barra no se ve: señala la lateral). */
+function IconoPestana({ nombre, icono }: { nombre: string; icono: string }) {
+  return <View ref={Platform.OS === 'web' ? undefined : ancla(`tab-${nombre}`)} collapsable={false}><Text>{icono}</Text></View>;
+}
 
 function TabNavigator() {
   const tema = useTema();
@@ -43,17 +50,17 @@ function TabNavigator() {
         headerShadowVisible: false,
       }}
     >
-      <Tab.Screen name="Carrera"       component={CarreraScreen}   options={{ tabBarIcon: () => <Text>🎓</Text> }} />
-      <Tab.Screen name="Horarios"      component={HorarioScreen}   options={{ tabBarIcon: () => <Text>📅</Text> }} />
-      <Tab.Screen name="Métricas"      component={MetricsScreen}   options={{ tabBarIcon: () => <Text>📊</Text> }} />
-      <Tab.Screen name="Ajustes"       component={ConfigScreen}     options={{ tabBarIcon: () => <Text>⚙️</Text> }} />
-      <Tab.Screen name="Apoyar"         component={DonacionScreen}  options={{ tabBarIcon: () => <Text>❤️</Text> }} />
+      <Tab.Screen name="Carrera"       component={CarreraScreen}   options={{ tabBarIcon: () => <IconoPestana nombre="Carrera" icono="🎓" /> }} />
+      <Tab.Screen name="Horarios"      component={HorarioScreen}   options={{ tabBarIcon: () => <IconoPestana nombre="Horarios" icono="📅" /> }} />
+      <Tab.Screen name="Métricas"      component={MetricsScreen}   options={{ tabBarIcon: () => <IconoPestana nombre="Métricas" icono="📊" /> }} />
+      <Tab.Screen name="Ajustes"       component={ConfigScreen}     options={{ tabBarIcon: () => <IconoPestana nombre="Ajustes" icono="⚙️" /> }} />
+      <Tab.Screen name="Apoyar"         component={DonacionScreen}  options={{ tabBarIcon: () => <IconoPestana nombre="Apoyar" icono="❤️" /> }} />
     </Tab.Navigator>
   );
 }
 
 export function RootNavigator() {
-  const navRef = useNavigationContainerRef();
+  const navRef = navegacion;
   const tema = useTema();
   const materias = useStore(s => s.materias);
   // Luminancia aproximada del fondo para elegir la base clara u oscura de react-navigation.

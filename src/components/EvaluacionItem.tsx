@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Evaluacion, EvaluacionSimple, GrupoEvaluacion, SubEvaluacion, TipoNota } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
@@ -208,6 +209,8 @@ interface Props {
   onChange: (ev: Evaluacion) => void;
   onEliminar: () => void;
   onEliminarPrueba: (id: string) => void;
+  /** El tutorial señala el tacho de esta evaluación. */
+  senalarBorrar?: boolean;
   isColapsada: (id: string) => boolean;
   onToggleColapso: (id: string) => void;
   /** Punto 64: máximo para una prueba nueva si el grupo todavía no tiene ninguna en modo Número. */
@@ -218,7 +221,7 @@ interface Props {
   diasConClase?: string[];
 }
 
-export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPrueba, isColapsada, onToggleColapso, maximoSugerido, horariosSugeridos, ocupadosDe, diasConClase }: Props) {
+export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPrueba, senalarBorrar, isColapsada, onToggleColapso, maximoSugerido, horariosSugeridos, ocupadosDe, diasConClase }: Props) {
   const tema = useTema();
   const contribucion = calcularPorcentajeEvaluacion(evaluacion);
 
@@ -334,7 +337,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             {contribucion !== null ? `${formatearDecimal(contribucion, 2)} / ${evaluacion.pesoEnMateria}` : `${evaluacion.pesoEnMateria}%`}
           </Text>
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{colapsada ? '▼' : '▲'}</Text>
-          <TouchableOpacity onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${evaluacion.nombre || 'evaluación'}`}>
+          <TouchableOpacity ref={senalarBorrar ? ancla('borrar-evaluacion') : undefined} onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${evaluacion.nombre || 'evaluación'}`}>
             <Text style={{ color: '#F44336' }}>🗑️</Text>
           </TouchableOpacity>
         </TouchableOpacity>
@@ -487,7 +490,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
           {parcialGrupo !== null ? `${formatearDecimal(parcialGrupo, 2)} / ${fmtNum(grupo.pesoEnMateria)}` : `${fmtNum(grupo.pesoEnMateria)}%`}
         </Text>
         <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{grupoColapsado ? '▼' : '▲'}</Text>
-        <TouchableOpacity onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${grupo.nombre || 'grupo'}`}>
+        <TouchableOpacity ref={senalarBorrar ? ancla('borrar-evaluacion') : undefined} onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${grupo.nombre || 'grupo'}`}>
           <Text style={{ color: '#F44336' }}>🗑️</Text>
         </TouchableOpacity>
       </TouchableOpacity>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, Animated, useWindowDimensions } from 'react-native';
+import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
+import { MenuTutorial } from '../tutorial/CapaTutorial';
 import { Modal } from '../components/ModalApp';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
@@ -53,7 +55,8 @@ function Ancla({ id, children }: { id: string; children: React.ReactNode }) {
   useEffect(() => () => olvidar(id), [id]);
   return (
     <View
-      ref={nodo => { if (nodo) registrarNodo(id, nodo); }}
+      ref={nodo => { if (nodo) registrarNodo(id, nodo); ancla(id)(nodo); }}
+      collapsable={false}
       onLayout={e => registrar(id, e.nativeEvent.layout.y)}
       style={{ borderRadius: 10, backgroundColor: resaltado === id ? colorResaltado : 'transparent' }}
     >
@@ -93,6 +96,7 @@ function TabBar({ activa, onCambiar, tema }: { activa: Tab; onCambiar: (t: Tab) 
       {tabs.map(t => (
         <TouchableOpacity
           key={t.id}
+          ref={ancla(`panel-${t.id}`)}
           onPress={() => onCambiar(t.id)}
           style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
         >
@@ -157,6 +161,7 @@ export function ConfigScreen() {
     .filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
   const navigation = useNavigation<any>();
   const scrollConfigRef = useRef<any>(null);
+  desplazable('Ajustes', scrollConfigRef);
   const [mostrarLogros, setMostrarLogros] = useState(false);
   // Buscador de ajustes + anclas
   const [busqueda, setBusqueda] = useState('');
@@ -358,10 +363,10 @@ export function ConfigScreen() {
         >
 
           {/* Buscador de ajustes: arriba de las pestañas, así se ve desde cualquier panel */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 10, borderWidth: 1, borderColor: tema.borde, paddingHorizontal: 12, marginBottom: 12 }}>
+          <View ref={ancla('buscador-ajustes')} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 10, borderWidth: 1, borderColor: tema.borde, paddingHorizontal: 12, marginBottom: 12 }}>
             <TextInput
               value={busqueda}
-              onChangeText={setBusqueda}
+              onChangeText={v => { setBusqueda(v); if (v.trim().length > 1) avisarTutorial('buscador'); }}
               placeholder="Buscar un ajuste…"
               placeholderTextColor={tema.textoSecundario}
               accessibilityLabel="Buscar un ajuste"
@@ -723,6 +728,12 @@ export function ConfigScreen() {
               );
             })}
           </View>
+          </Ancla>
+
+          <Ancla id="tutorial">
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14, fontWeight: '600', marginBottom: 4, marginTop: 4 }}>TUTORIAL</Text>
+            <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 8 }}>Se hace en un perfil de ejemplo: no toca tus materias.</Text>
+            <MenuTutorial />
           </Ancla>
 
           {/* ── GENERAL ─────────────────────────────────── */}

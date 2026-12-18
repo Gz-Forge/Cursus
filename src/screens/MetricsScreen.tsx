@@ -3,6 +3,7 @@ import {
   View, Text, ScrollView, TouchableOpacity, useWindowDimensions,
   Platform, Animated, Switch, Pressable,
 } from 'react-native';
+import { ancla, desplazable } from '../tutorial/anclas';
 import { CompartirImagenModal } from '../components/CompartirImagenModal';
 import { ImagenAvance, LADO_AVANCE } from '../components/ImagenAvance';
 import { datosAvance } from '../utils/avanceCarrera';
@@ -93,6 +94,7 @@ export function MetricsScreen() {
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const scrollRef = React.useRef<any>(null);
+  desplazable('Métricas', scrollRef);
   const scrollPositions = React.useRef<Record<string, number>>({});
   const [contentHeight, setContentHeight] = useState(0);
 
@@ -409,7 +411,7 @@ export function MetricsScreen() {
             }}
           >
             {/* Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <View ref={ancla('personalizar')} collapsable={false} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16 }}>Personalizar métricas</Text>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" onPress={() => setModalPersonalizar(false)}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 22 }}>✕</Text>
@@ -730,7 +732,7 @@ export function MetricsScreen() {
       }}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {(['general', 'graficos'] as Panel[]).map(p => (
-            <TouchableOpacity key={p} onPress={() => setPanelActivo(p)}
+            <TouchableOpacity key={p} ref={ancla(`ver-${p}`)} onPress={() => setPanelActivo(p)}
               style={{
                 flex: 1, padding: 12, alignItems: 'center',
                 borderBottomWidth: 2, borderBottomColor: panelActivo === p ? (tema.acentoLineas ?? tema.acento) : 'transparent',
@@ -742,7 +744,7 @@ export function MetricsScreen() {
           ))}
         </View>
         {materias.length > 0 && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Compartir mi avance como imagen"
+          <TouchableOpacity ref={ancla('compartir-avance')} accessibilityRole="button" accessibilityLabel="Compartir mi avance como imagen"
             onPress={() => { setImagenConPromedio(false); setModalImagen(true); }}
             style={{ paddingLeft: 14, paddingVertical: 10 }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 0 }}
@@ -750,7 +752,7 @@ export function MetricsScreen() {
             <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Compartir</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Personalizar métricas"
+        <TouchableOpacity ref={ancla('engranaje')} accessibilityRole="button" accessibilityLabel="Personalizar métricas"
           onPress={() => setModalPersonalizar(true)}
           style={{ paddingHorizontal: 14, paddingVertical: 10 }}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -793,7 +795,7 @@ export function MetricsScreen() {
                   </View>
                 );
                 return (
-                  <View key="progreso" style={col}>
+                  <View key="progreso" ref={ancla('progreso')} collapsable={false} style={col}>
                     {seccion('PROGRESO GENERAL')}
                     <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                       <View accessibilityLabel={`${pctCr}% de los créditos obtenidos`}>
@@ -826,7 +828,7 @@ export function MetricsScreen() {
               }
 
               if (m.id === 'progreso') return (
-                <View key="progreso" style={col}>
+                <View key="progreso" ref={ancla('progreso')} collapsable={false} style={col}>
                   {seccion('PROGRESO GENERAL')}
                   <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -1067,7 +1069,7 @@ export function MetricsScreen() {
         {/* ══════════ PANEL GRÁFICOS ══════════ */}
         {panelActivo === 'graficos' && (
           <>
-            <View style={isWeb ? { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 } : {}}>
+            <View ref={ancla('graficos')} collapsable={false} style={isWeb ? { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 } : {}}>
 
               {metricasGraficosOrdenadas.map(m => {
                 if (!esVisible(m.id)) return null;

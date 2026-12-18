@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Platform, Animated, TextInput, KeyboardAvoidingView } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import { useAlert } from '../contexts/AlertContext';
 import * as Clipboard from 'expo-clipboard';
@@ -1136,6 +1137,7 @@ export function HorarioScreen() {
         return (
           <TouchableOpacity
             key={v}
+            ref={ancla(`ver-${v}`)}
             onPress={() => cambiarVista(v)}
             accessibilityRole="button"
             accessibilityState={{ selected: activo }}
@@ -1273,6 +1275,7 @@ export function HorarioScreen() {
             {/* Derecha: botones Datos y Filtrar */}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
+                ref={ancla('datos-horario')}
                 onPress={() => setModalDatos(true)}
                 style={{ backgroundColor: tema.tarjeta, borderRadius: 8, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento,
                   paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1319,6 +1322,7 @@ export function HorarioScreen() {
             </TouchableOpacity>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <TouchableOpacity
+                ref={ancla('datos-horario')}
                 onPress={() => setModalDatos(true)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={{ backgroundColor: tema.tarjeta, paddingHorizontal: 10, paddingVertical: 5,
@@ -1347,6 +1351,7 @@ export function HorarioScreen() {
       </View>
 
       {vista === 'mes' && (
+        <View ref={ancla('mes')} collapsable={false} style={{ flex: 1 }}>
         <VistaMesHorario
           materias={materias}
           config={config}
@@ -1360,6 +1365,7 @@ export function HorarioScreen() {
           onAbrirMateria={(materiaId) => navigation.navigate('EditMateria', { materiaId })}
           materiasClases={materiasEnCurso}
         />
+        </View>
       )}
       {/* La vista semana queda montada (oculta) en modo Mes para conservar sus medidas */}
       <View style={{ flex: vista === 'semana' ? 1 : 0, display: vista === 'semana' ? 'flex' : 'none' }}>
@@ -1400,7 +1406,7 @@ export function HorarioScreen() {
 
       {/* Grilla horaria — columna horas fija + scroll horizontal + scroll vertical */}
       <View
-        ref={gridAreaRef}
+        ref={n => { (gridAreaRef as React.MutableRefObject<View | null>).current = n; ancla('grilla')(n); }}
         onLayout={(e) => {
           // Medir gridW desde el View (más confiable que desde el ScrollView en Android)
           const w = e.nativeEvent.layout.width - TIME_COL_W;
@@ -1590,7 +1596,7 @@ export function HorarioScreen() {
                           return (
                             <View
                               key={b.id}
-                              ref={(el) => { if (el) cardRefs.current.set(b.id, el as View); else cardRefs.current.delete(b.id); }}
+                              ref={(el) => { if (el) cardRefs.current.set(b.id, el as View); else cardRefs.current.delete(b.id); if (b.id === bloquesEstaSemana[0]?.id) ancla('bloque')(el); }}
                               style={{
                                 position: 'absolute', top, height,
                                 left, width: bWidth,
@@ -1668,7 +1674,7 @@ export function HorarioScreen() {
                             }}
                           >
                             <View
-                              ref={(el) => { if (el) cardRefs.current.set(b.id, el as View); else cardRefs.current.delete(b.id); }}
+                              ref={(el) => { if (el) cardRefs.current.set(b.id, el as View); else cardRefs.current.delete(b.id); if (b.id === bloquesEstaSemana[0]?.id) ancla('bloque')(el); }}
                               style={{
                                 position: 'absolute', top, height,
                                 left, width: bWidth,
@@ -2341,6 +2347,7 @@ export function HorarioScreen() {
               </View>
             </TouchableOpacity>
             <TouchableOpacity
+              ref={ancla('compartir-horario')}
               onPress={abrirImagen}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
                 backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 16 }}>
@@ -2968,7 +2975,7 @@ export function HorarioScreen() {
         onPress={() => setModalEdicionRapida(null)}
       >
         <Pressable onPress={() => {}}>
-          <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 20, width: 300 }}>
+          <View ref={ancla('edicion-rapida')} collapsable={false} style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 20, width: 300 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15, marginBottom: 2 }}>
               Edición rápida
             </Text>
@@ -3214,6 +3221,7 @@ export function HorarioScreen() {
       >
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable
+            ref={ancla('crear-bloque')}
             onPress={() => {}}
             style={{
               backgroundColor: tema.tarjeta,

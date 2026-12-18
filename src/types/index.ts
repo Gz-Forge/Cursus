@@ -320,6 +320,8 @@ export interface AppState {
 export interface Perfil {
   id: string;
   nombre: string;
+  /** 2.1.9: perfil de ejemplo del tutorial. Queda afuera de las copias y de las exportaciones. */
+  tutorial?: boolean;
 }
 
 export interface PerfilesMeta {

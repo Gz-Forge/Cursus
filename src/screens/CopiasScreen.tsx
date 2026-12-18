@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { useNavigation } from '@react-navigation/native';
 import { useTemaPantalla } from '../utils/useFondoPantalla';
 import { showAviso } from '../utils/avisos';
@@ -44,6 +45,8 @@ export function CopiasScreen() {
   const tema = useTemaPantalla('config');
   const navigation = useNavigation<any>();
   const { showAlert, showConfirm } = useAlert();
+  const scrollRef = useRef<ScrollView>(null);
+  desplazable('Copias', scrollRef);
   const hacerCopiaPrevia = useCopiaPrevia();
   const [ajustes, setAjustes] = useState<AjustesCopias>(AJUSTES_COPIAS_DEFAULT);
   const [copias, setCopias] = useState<InfoCopia[] | null>(null);
@@ -173,20 +176,22 @@ export function CopiasScreen() {
   const archivoAbierto = abierta?.archivo ?? null;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: tema.fondo }} contentContainerStyle={{ padding: 16, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+    <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: tema.fondo }} contentContainerStyle={{ padding: 16, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
       <Text style={{ color: tema.texto, fontSize: 15 }}>
         {copias === null ? 'Buscando copias…' : ultima ? `Última copia: ${formatearFechaHora(ultima.fecha)}` : 'Todavía no hay copias'}
       </Text>
 
       {titulo('Hacer una copia ahora')}
+      <View ref={ancla('guardar-copia')} collapsable={false}>
       {tieneGuardarAparte && boton(Platform.OS === 'web' && !isTauri() ? 'Descargar' : 'Guardar en el dispositivo', () => copiar('dispositivo'), true)}
       {tieneCompartir && boton(tieneGuardarAparte ? 'Drive u otra app' : 'Guardar en Archivos, Drive u otra app', () => copiar('compartir'), !tieneGuardarAparte)}
+      </View>
       {nota('Incluye todos los perfiles. El archivo no está cifrado: quien lo tenga puede ver tus notas. Las imágenes de fondo no se incluyen.')}
 
       {titulo('Copias automáticas')}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+      <View ref={ancla('frecuencia')} collapsable={false} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         {FRECUENCIAS.map(f => chip(f.texto, !personalizada && ajustes.frecuenciaDias === f.dias,
-          () => { setPersonalizada(false); cambiar({ frecuenciaDias: f.dias }); }))}
+          () => { setPersonalizada(false); cambiar({ frecuenciaDias: f.dias }); avisarTutorial('frecuencia'); }))}
         {chip('Otra', personalizada, () => setPersonalizada(true))}
       </View>
       {personalizada && (
@@ -213,6 +218,7 @@ export function CopiasScreen() {
       <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14, marginTop: 6, marginBottom: 4 }}>Para tenerlas en Drive</Text>
       {nota(AYUDA_DRIVE)}
 
+      <View ref={ancla('lista-copias')} collapsable={false}>
       {titulo('Restaurar')}
       {copias === null && <ActivityIndicator color={acento} />}
       {copias?.length === 0 && nota('Cuando haya una copia, va a aparecer acá.')}
@@ -236,6 +242,7 @@ export function CopiasScreen() {
           )}
         </View>
       ))}
+      </View>
       {boton('Restaurar desde un archivo', () => navigation.navigate('ImportarExportar', { tab: 'importar' }))}
       {boton('Exportar eligiendo qué incluir', () => navigation.navigate('ImportarExportar', { tab: 'exportar' }))}
       {(copias?.length ?? 0) > 0 && <View style={{ marginTop: 16 }}>{botonBorrar('Borrar todas las copias', confirmarBorrarTodas)}</View>}

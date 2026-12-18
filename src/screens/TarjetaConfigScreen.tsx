@@ -1,6 +1,7 @@
 // Cursus/src/screens/TarjetaConfigScreen.tsx
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, useWindowDimensions } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
@@ -86,7 +87,7 @@ export function TarjetaConfigScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
       {/* ── Selector de panel ── */}
-      <View style={{ flexDirection: 'row', backgroundColor: tema.fondo, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
+      <View ref={ancla('vista-tarjeta')} collapsable={false} style={{ flexDirection: 'row', backgroundColor: tema.fondo, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
         {(['colapsada', 'extendida'] as Panel[]).map(p => (
           <TouchableOpacity
             key={p}

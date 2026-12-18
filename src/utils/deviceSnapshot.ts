@@ -34,7 +34,7 @@ export async function capturarSnapshot(): Promise<DeviceSyncPayload> {
       version: 2,
       type: 'cursus-device-sync',
       creadoEn: new Date().toISOString(),
-      meta: { activoId: meta.activoId, perfiles: [perfilActivo] },
+      meta: { activoId: meta.activoId, perfiles: [{ id: perfilActivo.id, nombre: perfilActivo.nombre }] },
       estados: [{ perfilId: meta.activoId, materias: estado.materias, config: configParaSync }],
     };
   } catch (e) {

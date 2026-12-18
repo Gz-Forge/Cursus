@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform } from 'react-native';
+import { ancla, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
@@ -189,6 +190,7 @@ function TabBarEdit({ activa, onCambiar, tema }: { activa: TabEdit; onCambiar: (
       {tabs.map(t => (
         <TouchableOpacity
           key={t.id}
+          ref={ancla(`edit-${t.id}`)}
           onPress={() => onCambiar(t.id)}
           style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
         >
@@ -486,6 +488,7 @@ export function EditMateriaScreen() {
 
   // ── Punto 79: salir con campos obligatorios vacíos ──
   const scrollRef = useRef<ScrollView>(null);
+  desplazable('EditMateria', scrollRef);
   const posCampos = useRef<Record<string, number>>({});
   const saliendo = useRef(false);
   const [salidaIncompleta, setSalidaIncompleta] = useState<{ faltantes: string[]; accion: any } | null>(null);
@@ -988,22 +991,27 @@ export function EditMateriaScreen() {
         ) : (
           <>
             <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10 }}>EVALUACIONES</Text>
+            <View ref={ancla('barra')} collapsable={false}>
             <BarraProgresoNotas
               evaluaciones={form.evaluaciones}
               esNotaExamen={form.esNotaExamen}
               oportunidadesExamen={form.oportunidadesExamen}
             />
-            <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
+            </View>
+            <View ref={ancla('cuanto')} collapsable={false}>
+              <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
+            </View>
             {avisoPeso(form.evaluaciones) && (
               <Text style={{ color: '#FF9800', fontSize: 12, marginBottom: 8 }}>{avisoPeso(form.evaluaciones)}</Text>
             )}
             {form.evaluaciones.map((ev, i) => (
+              <View key={ev.id} ref={i === form.evaluaciones.length - 1 && !ev.id.startsWith('tut-') ? ancla('evaluacion-nueva') : undefined} collapsable={false}>
               <EvaluacionItem
-                key={ev.id}
                 evaluacion={ev}
                 onChange={nueva => setForm(f => ({ ...f, evaluaciones: f.evaluaciones.map((e, j) => j === i ? nueva : e) }))}
                 onEliminar={() => borrarEvaluacion(ev.id)}
                 onEliminarPrueba={borrarEvaluacion}
+                senalarBorrar={i === 0}
                 isColapsada={isEvalColapsada}
                 onToggleColapso={toggleEvalColapsada}
                 maximoSugerido={ultimoMaximo(form.evaluaciones, materias)}
@@ -1011,13 +1019,14 @@ export function EditMateriaScreen() {
                 ocupadosDe={(f, excluir) => horariosOcupados([...materias.filter(m => m.id !== form.id), { ...form, cursando: true }], f, excluir)}
                 diasConClase={(form.bloques ?? []).map(b => b.fecha)}
               />
+              </View>
             ))}
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-              <TouchableOpacity onPress={() => agregarEvaluacion('simple')}
+              <TouchableOpacity ref={ancla('mas-evaluacion')} onPress={() => agregarEvaluacion('simple')}
                 style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
                 <Text style={{ color: tema.acento }}>+ Evaluación</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => agregarEvaluacion('grupo')}
+              <TouchableOpacity ref={ancla('mas-grupo')} onPress={() => agregarEvaluacion('grupo')}
                 style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
                 <Text style={{ color: tema.acento }}>+ Grupo</Text>
               </TouchableOpacity>
@@ -1734,7 +1743,7 @@ export function EditMateriaScreen() {
 
         {/* Formulario de nueva falta */}
         {mostrarFormFalta && (
-          <View style={{ backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 12 }}>
+          <View ref={ancla('form-falta')} collapsable={false} style={{ backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 12 }}>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 6 }}>Tipo</Text>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
               {(
@@ -1871,6 +1880,7 @@ export function EditMateriaScreen() {
         {/* Botón agregar falta */}
         {!mostrarFormFalta && (
           <TouchableOpacity
+            ref={ancla('mas-falta')}
             onPress={() => setMostrarFormFalta(true)}
             style={{ backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center', marginBottom: 12 }}
           >

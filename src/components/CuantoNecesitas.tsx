@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { ancla } from '../tutorial/anclas';
 import { Evaluacion } from '../types';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
@@ -217,6 +218,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
       )}
 
       <TouchableOpacity
+        ref={ancla('simular')}
         accessibilityRole="button"
         onPress={() => setSimulando(true)}
         style={{ marginTop: 12, borderWidth: 1, borderColor: colorAcento, borderRadius: 8, paddingVertical: 9, alignItems: 'center' }}
