@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Animated, useWindowDimensions, TextInput, Modal, Switch } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Animated, useWindowDimensions, TextInput, Switch } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
@@ -20,7 +21,7 @@ import { creditosAcumulados, materiasDisponibles, calcularEstadoFinal, agruparPo
 import { CifrasCarrera } from '../components/CifrasCarrera';
 import { jsonAMaterias, combinarTipos } from '../utils/importExport';
 import { importarCarrera } from '../utils/importExportNative';
-import { EstadoMateria, Materia, Logro } from '../types';
+import { EstadoMateria, Materia, Logro, VistaMapa } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
 import { registrarLogro } from '../utils/logros';
 import { hoyIso } from '../utils/calendario';
@@ -36,11 +37,18 @@ import { Mostrar, placeholderBusqueda } from '../utils/busqueda';
 import { FiltrosBusqueda } from '../components/FiltrosBusqueda';
 import { alternarEnLista, contarPorEstado, contarPorTipoFormacion, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
 import { creditosSugeridos } from '../utils/numerosNotas';
+import { MapaCompleto } from '../components/mapa/MapaCompleto';
+import { CadenaPrevias } from '../components/mapa/CadenaPrevias';
+import { CaminoMateria } from '../components/mapa/CaminoMateria';
+import { cadenaDe } from '../utils/mapaPrevias';
 import { periodosTerminadosPendientes } from '../utils/periodosExamen';
 
-type Vista = 'carrera' | 'semestre' | 'busqueda';
+type Vista = 'carrera' | 'mapa' | 'busqueda';
 const VISTA_LABELS: Record<Vista, string> = {
-  carrera: 'Carrera', semestre: 'Semestre', busqueda: 'Búsqueda',
+  carrera: 'Carrera', mapa: 'Mapa', busqueda: 'Búsqueda',
+};
+const VISTA_MAPA_LABELS: Record<VistaMapa, string> = {
+  semestre: 'Semestre', completo: 'Completo', cadena: 'Cadena', camino: 'Camino',
 };
 
 export function CarreraScreen() {
@@ -62,7 +70,7 @@ export function CarreraScreen() {
   const chipsSemLayout = React.useRef<Record<number, { x: number; w: number }>>({});
   const [chipsSemAncho, setChipsSemAncho] = useState(0);
   const [materiaPinned, setMateriaPinned] = useState<typeof materias[0] | null>(null);
-  const { getColor, getLabel, getIcono } = useEstadoEstilo();
+  const { getColor, getLabel, getLabelSingular, getIcono } = useEstadoEstilo();
   const [mostrarQrShare, setMostrarQrShare] = useState(false);
   const [mostrarQrScanner, setMostrarQrScanner] = useState(false);
   const [confirmImportar, setConfirmImportar] = useState<{ datos: Awaited<ReturnType<typeof importarCarrera>> } | null>(null);
@@ -83,6 +91,27 @@ export function CarreraScreen() {
   const scrollRef = React.useRef<any>(null);
   const scrollPositions = React.useRef<Record<string, number>>({});
   const [contentHeight, setContentHeight] = useState(0);
+
+  // ── Pestaña Mapa: la última vista se recuerda; la materia elegida se comparte entre Completo, Cadena y Camino ──
+  const vistaMapa: VistaMapa = config.vistaMapa ?? 'semestre';
+  const enSemestre = vista === 'mapa' && vistaMapa === 'semestre';
+  const claveScroll = vista === 'mapa' ? `mapa_${vistaMapa}` : vista;
+  const mapaY = React.useRef(0);
+  const [materiaMapa, setMateriaMapa] = useState<{ id: string; perfil: string } | null>(null);
+  const elegidaMapa = materiaMapa?.perfil === perfilActivoId ? materias.find(m => m.id === materiaMapa.id) ?? null : null;
+  const elegirEnMapa = (id: string | null) => setMateriaMapa(id ? { id, perfil: perfilActivoId } : null);
+  const cambiarVistaMapa = (v: VistaMapa) => { if (v !== vistaMapa) actualizarConfig({ vistaMapa: v }); };
+  const abrirMapa = (m: Materia, v: VistaMapa) => {
+    elegirEnMapa(m.id);
+    scrollPositions.current[`mapa_${v}`] = 0;
+    cambiarVistaMapa(v);
+    setVista('mapa');
+  };
+  // En Cadena y Camino, elegir otra materia cambia toda la lista: se vuelve arriba
+  const irEnMapa = (id: string) => {
+    elegirEnMapa(id);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const isWeb = Platform.OS === 'web';
@@ -142,6 +171,7 @@ export function CarreraScreen() {
         todasLasMaterias={materias}
         config={config}
         onEditar={() => irAEditar(m)}
+        onVerCadena={() => abrirMapa(m, 'cadena')}
         mostrarToggleCursando={config.tarjetaMostrarToggleCursando ?? true}
         onToggleCursando={(v) => handleToggleCursandoCard(m, v)}
         resaltar={opciones?.resaltar}
@@ -174,7 +204,7 @@ export function CarreraScreen() {
 
   // ← → / A D para navegar entre semestres cuando el panel semestre está activo (escritorio)
   useEffect(() => {
-    if (Platform.OS !== 'web' || !isFocused || vista !== 'semestre') return;
+    if (Platform.OS !== 'web' || !isFocused || !enSemestre) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
@@ -193,7 +223,7 @@ export function CarreraScreen() {
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isFocused, vista]);
+  }, [isFocused, enSemestre]);
 
   // Tipos de formación configurados (más los que usen las materias, por si quedaron sueltos)
   const tiposFormacion = [...new Set([
@@ -208,8 +238,8 @@ export function CarreraScreen() {
     chipsSemRef.current.scrollTo({ x: Math.max(0, l.x + l.w / 2 - chipsSemAncho / 2), animated });
   }, [chipsSemAncho]);
   useEffect(() => {
-    if (vista === 'semestre') centrarChipSem(semestreActual);
-  }, [semestreActual, vista, centrarChipSem]);
+    if (enSemestre) centrarChipSem(semestreActual);
+  }, [semestreActual, enSemestre, centrarChipSem]);
 
   // ── Pestaña Búsqueda: subpestañas + chips a la vista, texto y materia marcada ──
   const hayTextoBusqueda = textoBusqueda.length > 0;
@@ -508,11 +538,11 @@ export function CarreraScreen() {
   );
 
   React.useEffect(() => {
-    const savedY = scrollPositions.current[vista] ?? 0;
+    const savedY = scrollPositions.current[claveScroll] ?? 0;
     setTimeout(() => {
       scrollRef.current?.scrollTo({ y: savedY, animated: false });
     }, 0);
-  }, [vista]);
+  }, [claveScroll]);
 
   const contenido = (
     <View style={{ flex: 1, backgroundColor: fondoPantalla ? 'transparent' : tema.fondo }}>
@@ -598,6 +628,54 @@ export function CarreraScreen() {
         ))}
       </View>
 
+      {/* Mapa: selector de vista y, en Completo, la materia elegida siempre a la vista */}
+      {vista === 'mapa' && (
+        <View style={{ backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
+          <View style={{ flexDirection: 'row' }}>
+            {(Object.keys(VISTA_MAPA_LABELS) as VistaMapa[]).map(v => (
+              <TouchableOpacity
+                key={v}
+                onPress={() => cambiarVistaMapa(v)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: vistaMapa === v }}
+                style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: vistaMapa === v ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
+              >
+                <Text numberOfLines={1} style={{ color: vistaMapa === v ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
+                  {VISTA_MAPA_LABELS[v]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {vistaMapa === 'completo' && materias.length > 0 && (() => {
+            const c = elegidaMapa ? cadenaDe(materias, elegidaMapa.id) : null;
+            return (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 8 }}>
+                {elegidaMapa && c ? (
+                  <>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ color: tema.texto, fontSize: 14, fontWeight: '700' }}>{elegidaMapa.numero} · {elegidaMapa.nombre}</Text>
+                      <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>
+                        {getLabelSingular(calcularEstadoFinal(elegidaMapa, config))} · necesita {c.previas.length + c.previasIndirectas.length} antes · abre {c.habilita.length + c.habilitaIndirectas.length} después
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => abrirMapa(elegidaMapa, 'cadena')}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                      style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: tema.acentoFondo ?? tema.acento }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Ver cadena</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <Text style={{ color: tema.textoSecundario, fontSize: 13, flex: 1 }}>Tocá una materia para ver qué necesita antes y qué abre después.</Text>
+                )}
+              </View>
+            );
+          })()}
+        </View>
+      )}
+
       {/* Búsqueda: subpestañas + chips de filtros a la vista */}
       {vista === 'busqueda' && (() => {
         const estadosChips = ORDEN_ESTADOS_FILTRO.filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
@@ -646,7 +724,7 @@ export function CarreraScreen() {
           {
             useNativeDriver: true,
             listener: (e: any) => {
-              scrollPositions.current[vista] = e.nativeEvent.contentOffset.y;
+              scrollPositions.current[claveScroll] = e.nativeEvent.contentOffset.y;
             },
           },
         )}
@@ -713,6 +791,7 @@ export function CarreraScreen() {
                   config={config}
                   colorAcento={coloresSem[i] ?? coloresSem[i % coloresSem.length]}
                   onEditar={irAEditar}
+                  onVerCadena={m => abrirMapa(m, 'cadena')}
                   expandidoExterno={isExpandido(sem)}
                   onToggle={() => toggleSemestre(sem)}
                   webGrid={isWeb}
@@ -741,8 +820,31 @@ export function CarreraScreen() {
           </>
         )}
 
-        {/* VISTA SEMESTRE */}
-        {vista === 'semestre' && (
+        {/* VISTA MAPA */}
+        {vista === 'mapa' && vistaMapa === 'completo' && (
+          <View onLayout={e => { mapaY.current = e.nativeEvent.layout.y; }}>
+            {materias.length === 0 ? (
+              <Text style={{ color: tema.textoSecundario, fontSize: 14, textAlign: 'center', paddingVertical: 32 }}>Todavía no cargaste materias.</Text>
+            ) : (
+              <MapaCompleto
+                key={perfilActivoId}
+                materias={materias}
+                config={config}
+                elegidaId={elegidaMapa?.id ?? null}
+                onElegir={elegirEnMapa}
+                onPosicion={y => scrollRef.current?.scrollTo({ y: Math.max(0, mapaY.current + y - 120), animated: true })}
+                fondo={tema.superficie}
+              />
+            )}
+          </View>
+        )}
+        {vista === 'mapa' && vistaMapa === 'cadena' && (
+          <CadenaPrevias key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+        )}
+        {vista === 'mapa' && vistaMapa === 'camino' && (
+          <CaminoMateria key={perfilActivoId} materias={materias} config={config} elegidaId={elegidaMapa?.id ?? null} onElegir={irEnMapa} />
+        )}
+        {enSemestre && (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <TouchableOpacity accessibilityRole="button"
@@ -854,9 +956,20 @@ export function CarreraScreen() {
             </View>
 
             {pinnedActual ? (
-              <Text style={{ color: tema.acentoTexto ?? tema.acento, marginBottom: 4, fontSize: 12 }}>
-                📌 Marcada: {pinnedActual.nombre}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12, flex: 1 }}>
+                  📌 Marcada: {pinnedActual.nombre}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => abrirMapa(pinnedActual, 'completo')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver ${pinnedActual.nombre} en el mapa`}
+                  hitSlop={6}
+                  style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}
+                >
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Ver en el mapa</Text>
+                </TouchableOpacity>
+              </View>
             ) : !hayTextoBusqueda && resultadoBusqueda.total > 0 ? (
               <Text style={{ color: tema.textoSecundario, marginBottom: 6, fontSize: 11 }}>
                 {isWeb ? 'Hacé clic derecho en una materia' : 'Mantené apretada una materia'} para marcarla y ver sus previas.

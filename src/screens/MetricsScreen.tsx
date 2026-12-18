@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, useWindowDimensions,
-  Platform, Animated, Modal, Switch, Pressable,
+  Platform, Animated, Switch, Pressable,
 } from 'react-native';
+import { CompartirImagenModal } from '../components/CompartirImagenModal';
+import { ImagenAvance, LADO_AVANCE } from '../components/ImagenAvance';
+import { datosAvance } from '../utils/avanceCarrera';
+import { Modal } from '../components/ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
@@ -35,7 +39,6 @@ const METRICAS_GENERAL = [
 ];
 const METRICAS_GRAFICOS = [
   { id: 'promedio_semestre',   label: 'Promedio por semestre' },
-  { id: 'mapa_carrera',        label: 'Mapa de carrera' },
   { id: 'notas_obtenidas',     label: 'Notas obtenidas' },
   { id: 'tipos_formacion',     label: 'Tipos de formación' },
 ];
@@ -77,7 +80,8 @@ export function MetricsScreen() {
   const [semestreTorta, setSemestreTorta] = useState<number | null>(null);
   const [panelActivo, setPanelActivo] = useState<Panel>('general');
   const [modalPersonalizar, setModalPersonalizar] = useState(false);
-  const [materiaMapaSeleccionada, setMateriaMapaSeleccionada] = useState<Materia | null>(null);
+  const [modalImagen, setModalImagen] = useState(false);
+  const [imagenConPromedio, setImagenConPromedio] = useState(false);
   const [notaBarraSeleccionada, setNotaBarraSeleccionada] = useState<{ label: string; materias: Materia[] } | null>(null);
   const [tipoFormacionSeleccionado, setTipoFormacionSeleccionado] = useState<{ tipo: string; materias: Materia[] } | null>(null);
   // Punto 103: estado elegido en "Materias por estado"
@@ -118,8 +122,9 @@ export function MetricsScreen() {
   const moverMetrica = (id: string, direccion: 'arriba' | 'abajo') => {
     // Construir orden completo actual (general + graficos en orden)
     const listaCompleta = [...metricasGeneralOrdenadas, ...metricasGraficosOrdenadas];
+    // Sin las que ya no existen (p. ej. el mapa de la carrera), para no intercambiar con una invisible
     const ordenActual = metricasOrden && metricasOrden.length > 0
-      ? metricasOrden
+      ? metricasOrden.filter(x => listaCompleta.some(m => m.id === x))
       : listaCompleta.map(m => m.id);
 
     const idx = ordenActual.indexOf(id);
@@ -291,7 +296,6 @@ export function MetricsScreen() {
   const graficoTieneDatos = (id: string): boolean => {
     switch (id) {
       case 'promedio_semestre': return datosLinea.length > 0;
-      case 'mapa_carrera': return materias.length > 0;
       case 'notas_obtenidas': return hayNotas;
       case 'tipos_formacion': return materias.some(mt => !!mt.tipoFormacion);
       default: return true;
@@ -688,8 +692,36 @@ export function MetricsScreen() {
     );
   };
 
+  const avance = datosAvance({
+    creditos, creditosTotal, exoneradas: conteo.exonerado, materias: materias.length,
+    promedio: promedioEnEscala, notaMaxima: config.notaMaxima, labelExonerado: getLabel('exonerado'),
+  });
+
   const innerContent = (
     <View style={{ flex: 1, backgroundColor: fondoPantalla ? 'transparent' : tema.fondo }}>
+      <CompartirImagenModal
+        visible={modalImagen}
+        titulo="Compartir mi avance"
+        nombreArchivo="mi-avance"
+        ancho={LADO_AVANCE}
+        alto={LADO_AVANCE}
+        descripcion={`Mi avance: ${avance.pct}% ${avance.base}`}
+        dibujo={<ImagenAvance datos={avance} conPromedio={imagenConPromedio} tema={tema} />}
+        onCerrar={() => setModalImagen(false)}
+      >
+        {avance.promedio && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+            <Text style={{ color: tema.texto, fontSize: 14 }}>Incluir promedio</Text>
+            <Switch
+              value={imagenConPromedio}
+              onValueChange={setImagenConPromedio}
+              accessibilityLabel="Incluir promedio"
+              trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
+              thumbColor="#fff"
+            />
+          </View>
+        )}
+      </CompartirImagenModal>
 
       {/* ── Pestañas + botón personalizar ── */}
       <View style={{
@@ -709,6 +741,15 @@ export function MetricsScreen() {
             </TouchableOpacity>
           ))}
         </View>
+        {materias.length > 0 && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Compartir mi avance como imagen"
+            onPress={() => { setImagenConPromedio(false); setModalImagen(true); }}
+            style={{ paddingLeft: 14, paddingVertical: 10 }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 0 }}
+          >
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Compartir</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Personalizar métricas"
           onPress={() => setModalPersonalizar(true)}
           style={{ paddingHorizontal: 14, paddingVertical: 10 }}
@@ -1102,44 +1143,6 @@ export function MetricsScreen() {
                   </View>
                 );
 
-                if (m.id === 'mapa_carrera') return (
-                  <View key="mapa_carrera" style={col}>
-                    {seccion('MAPA DE LA CARRERA')}
-                    <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14 }}>
-                      {semestres.length === 0 ? sinDatos() : (
-                        <>
-                          {semestres.map(sem => (
-                            <View key={sem} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
-                              <Text style={{ color: tema.textoSecundario, fontSize: 10, width: 22 }}>{sem}°</Text>
-                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, flex: 1 }}>
-                                {materias.filter(mat => mat.semestre === sem).map(mat => (
-                                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={mat.nombre}
-                                    key={mat.id}
-                                    onPress={() => setMateriaMapaSeleccionada(mat)}
-                                    style={{
-                                      width: 18, height: 18, borderRadius: 3,
-                                      backgroundColor: getColor(calcularEstadoFinal(mat, config)),
-                                    }}
-                                  />
-                                ))}
-                              </View>
-                            </View>
-                          ))}
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10,
-                            paddingTop: 10, borderTopWidth: 1, borderTopColor: tema.borde }}>
-                            {ORDEN_ESTADOS.filter(e => conteo[e] > 0).map(e => (
-                              <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: getColor(e) }} />
-                                <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>{getLabel(e)}</Text>
-                              </View>
-                            ))}
-                          </View>
-                        </>
-                      )}
-                    </View>
-                  </View>
-                );
-
                 if (m.id === 'notas_obtenidas') return (
                   <View key="notas_obtenidas" style={col}>
                     {seccion('NOTAS OBTENIDAS')}
@@ -1345,49 +1348,6 @@ export function MetricsScreen() {
       )}
       {innerContent}
       {renderModalPersonalizar()}
-      <Modal
-        visible={materiaMapaSeleccionada !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMateriaMapaSeleccionada(null)}
-      >
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Pressable accessibilityRole="button"
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }}
-            onPress={() => setMateriaMapaSeleccionada(null)}
-            accessibilityLabel="Cerrar"
-          />
-          {materiaMapaSeleccionada !== null && (() => {
-            const mat = materiaMapaSeleccionada;
-            const estadoMat = calcularEstadoFinal(mat, config);
-            return (
-              <View style={{ backgroundColor: tema.tarjeta, borderRadius: 14, padding: 24, width: '100%', maxWidth: 320, alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                  <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: getColor(estadoMat) }} />
-                  <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>
-                    {getLabel(estadoMat)}
-                  </Text>
-                </View>
-                {mat.numero !== undefined && (
-                  <Text style={{ color: tema.texto, fontSize: 28, fontWeight: '800', marginBottom: 4 }}>
-                    {mat.numero}
-                  </Text>
-                )}
-                <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>
-                  {mat.nombre}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setMateriaMapaSeleccionada(null)}
-                  style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8 }}
-                >
-                  <Text style={{ color: '#fff', fontWeight: '600' }}>Cerrar</Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })()}
-        </View>
-      </Modal>
-
       {/* ── Ventanas con lista de materias (nota, tipo de formación y estado) ── */}
       <ListaMateriasModal
         visible={notaBarraSeleccionada !== null}

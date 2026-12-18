@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
   Platform,
   type DimensionValue,
 } from 'react-native';
+import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Platform,
-  ActivityIndicator, Modal,
+  ActivityIndicator,
 } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import { useRoute } from '@react-navigation/native';
+import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import * as Clipboard from 'expo-clipboard';
@@ -103,6 +105,9 @@ function PanelImportar() {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
+  /** Si salió todo bien alcanza un aviso breve; si algo se ignoró, conviene leerlo con calma. */
+  const avisarFin = (titulo: string, texto: string, hayIgnorados: boolean) =>
+    (hayIgnorados ? showAlert : showAviso)(titulo, texto);
   const { reemplazarMaterias, materias, config, actualizarConfig } = useStore();
   const [mostrarScanner, setMostrarScanner] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -178,11 +183,11 @@ function PanelImportar() {
     ) {
       const updates = coloresDesdeJson(datos, config);
       if (Object.keys(updates).length === 0) {
-        showAlert('Sin cambios', 'El archivo no contiene colores válidos.');
+        showAviso('Sin cambios', 'El archivo no contiene colores válidos.');
         return;
       }
       actualizarConfig(updates);
-      showAlert('Colores importados', 'Los colores se aplicaron correctamente.');
+      showAviso('Colores importados', 'Los colores se aplicaron correctamente.');
       return;
     }
 
@@ -213,7 +218,8 @@ function PanelImportar() {
         setPendingImport({ json: (datos as any).materias, tiposArchivo: [], configUpdate, configIgnorados });
       } else if (nCampos > 0) {
         actualizarConfig(configUpdate);
-        showAlert('Configuración aplicada', `✅ ${nCampos} campo(s) aplicado(s).${avisoIgnorados}`);
+        if (avisoIgnorados) showAlert('Configuración aplicada', `${nCampos} campo(s) aplicado(s).${avisoIgnorados}`);
+        else showAviso('Configuración aplicada', `${nCampos} campo(s) aplicado(s).`);
       } else {
         showAlert('Sin cambios', `El archivo no contiene materias ni configuración válida.${avisoIgnorados}`);
       }
@@ -262,12 +268,12 @@ function PanelImportar() {
           return;
         }
         const resumen = [
-          `✅ ${resultado.aplicados.length} campo(s) aplicado(s)`,
+          `${resultado.aplicados.length} campo(s) aplicado(s).`,
           resultado.ignorados.length > 0
             ? `⚠️ ${resultado.ignorados.length} ignorado(s) por inválidos:\n${resultado.ignorados.map((x: any) => `• ${x.campo}: ${x.motivo}`).join('\n')}`
             : null,
         ].filter(Boolean).join('\n\n');
-        showAlert('Configuración importada', resumen);
+        avisarFin('Configuración importada', resumen, resultado.ignorados.length > 0);
       } catch (e) {
         showError('IMP-04', e);
       }
@@ -337,7 +343,7 @@ function PanelImportar() {
     const ign = p.configIgnorados ?? [];
     return [
       `Se procesaron ${total} materias.`,
-      n > 0 ? `⚙️ ${n} campo(s) de configuración aplicados.` : null,
+      n > 0 ? `${n} campo(s) de configuración aplicados.` : null,
       ign.length > 0 ? `⚠️ ${ign.length} campo(s) de configuración ignorados:\n${ign.map(x => `• ${x}`).join('\n')}` : null,
     ].filter(Boolean).join('\n\n');
   };
@@ -367,7 +373,7 @@ function PanelImportar() {
       aplicarConfigPendiente(pendingImport);
       reemplazarMaterias(merged);
       setPendingImport(null);
-      showAlert('Importación completa', textoFinImport(pendingImport, merged.length));
+      avisarFin('Importación completa', textoFinImport(pendingImport, merged.length), (pendingImport.configIgnorados ?? []).length > 0);
     } catch (e) {
       showError('IMP-06', e);
     } finally {
@@ -387,7 +393,7 @@ function PanelImportar() {
       aplicarConfigPendiente(pendingImport);
       reemplazarMaterias(lista);
       setPendingImport(null);
-      showAlert('Importación completa', textoFinImport(pendingImport, lista.length));
+      avisarFin('Importación completa', textoFinImport(pendingImport, lista.length), (pendingImport.configIgnorados ?? []).length > 0);
     } else if (target !== null) {
       const perfil = pendingPerfilImport;
       if (!perfil) return;
@@ -630,7 +636,6 @@ function PanelImportar() {
 
 function PanelExportar() {
   const tema = useTema();
-  const { showAlert } = useAlert();
   const { materias, perfiles, perfilActivoId, config } = useStore();
   const [inclNotas, setInclNotas] = useState(false);
   const [inclEvaluaciones, setInclEvaluaciones] = useState(false);
@@ -814,7 +819,7 @@ function PanelMetodos({
   perfilesSelec, materiasActivas, activo,
 }: PanelMetodosProps) {
   const tema = useTema();
-  const { showAlert, showError } = useAlert();
+  const { showError } = useAlert();
   const [cargando, setCargando] = useState(false);
   const [mostrarQrModal, setMostrarQrModal] = useState(false);
   const [materiasQr, setMateriasQr] = useState<Materia[]>([]);
@@ -872,7 +877,7 @@ function PanelMetodos({
 
   const handleDescargarJson = async () => {
     if (sinPerfiles) {
-      showAlert('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
+      showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
       return;
     }
     const dups = detectarDuplicados(materiasActivas);
@@ -897,7 +902,7 @@ function PanelMetodos({
       setProgreso({ paso: 2, total: 2, texto: 'copiando' });
       await pintar();
       await Clipboard.setStringAsync(contenido);
-      showAlert('Copiado', 'El JSON fue copiado al portapapeles.');
+      showAviso('Copiado', 'El JSON fue copiado al portapapeles.');
     } catch (e) {
       showError('EXP-02', e);
     } finally {
@@ -908,7 +913,7 @@ function PanelMetodos({
 
   const handleCopiarJson = async () => {
     if (sinPerfiles) {
-      showAlert('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
+      showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
       return;
     }
     const dups = detectarDuplicados(materiasActivas);
@@ -932,7 +937,7 @@ function PanelMetodos({
 
   const handleQrPantalla = async () => {
     if (sinPerfiles) {
-      showAlert('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
+      showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
       return;
     }
     try {
@@ -947,7 +952,7 @@ function PanelMetodos({
 
   const handleDescargarQrs = async (formato: 'png' | 'pdf' | 'zip') => {
     if (sinPerfiles) {
-      showAlert('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
+      showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
       return;
     }
     setCargando(true);

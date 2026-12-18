@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch
 import { Evaluacion, EvaluacionSimple, GrupoEvaluacion, SubEvaluacion, TipoNota } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
-import { useAlert } from '../contexts/AlertContext';
+import { showAviso } from '../utils/avisos';
 import {
   calcularPorcentajeEvaluacion,
   contribucionParcialEvaluacion,
@@ -13,7 +13,6 @@ import {
 } from '../utils/calculos';
 import { OpcionalEditor } from './OpcionalEditor';
 import { parsearMes } from '../utils/fecha';
-import { confirmacionBorrarEvaluacion } from '../utils/ayudas';
 import { ultimoMaximo, ajustarNota } from '../utils/numerosNotas';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { SelectorFecha } from './SelectorFecha';
@@ -208,6 +207,7 @@ interface Props {
   evaluacion: Evaluacion;
   onChange: (ev: Evaluacion) => void;
   onEliminar: () => void;
+  onEliminarPrueba: (id: string) => void;
   isColapsada: (id: string) => boolean;
   onToggleColapso: (id: string) => void;
   /** Punto 64: máximo para una prueba nueva si el grupo todavía no tiene ninguna en modo Número. */
@@ -218,17 +218,10 @@ interface Props {
   diasConClase?: string[];
 }
 
-export function EvaluacionItem({ evaluacion, onChange, onEliminar, isColapsada, onToggleColapso, maximoSugerido, horariosSugeridos, ocupadosDe, diasConClase }: Props) {
+export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPrueba, isColapsada, onToggleColapso, maximoSugerido, horariosSugeridos, ocupadosDe, diasConClase }: Props) {
   const tema = useTema();
-  const { showAlert, showConfirm } = useAlert();
   const contribucion = calcularPorcentajeEvaluacion(evaluacion);
 
-  // Punto 67: si tiene nota cargada, se confirma antes de borrar
-  const pedirEliminar = () => {
-    const c = confirmacionBorrarEvaluacion(evaluacion, evaluacion.tipo === 'grupo' ? 'este grupo' : 'esta evaluación');
-    if (!c) { onEliminar(); return; }
-    showConfirm(c.titulo, c.mensaje, onEliminar, { labelConfirmar: 'Borrar', destructivo: true });
-  };
   // id (evaluación, grupo o sub-evaluación) cuyo nombre está en edición — null = ninguno
   const [editandoId, setEditandoId] = useState<string | null>(null);
 
@@ -284,18 +277,10 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, isColapsada, 
     }
   };
 
-  const eliminarSub = (idx: number) => {
-    const grupo = evaluacion as GrupoEvaluacion;
-    const borrar = () => onChange({ ...grupo, subEvaluaciones: grupo.subEvaluaciones.filter((_, i) => i !== idx) });
-    const c = confirmacionBorrarEvaluacion(grupo.subEvaluaciones[idx], `Prueba ${idx + 1}`);
-    if (!c) { borrar(); return; }
-    showConfirm(c.titulo, c.mensaje, borrar, { labelConfirmar: 'Borrar', destructivo: true });
-  };
-
   const agregarSub = () => {
     const grupo = evaluacion as GrupoEvaluacion;
     if (grupo.subEvaluaciones.length >= 50) {
-      showAlert('Límite alcanzado', 'Máximo 50 pruebas por grupo.');
+      showAviso('Límite alcanzado', 'Máximo 50 pruebas por grupo.');
       return;
     }
     // Punto 64: la prueba nueva trae el máximo de la anterior del grupo (o el último usado)
@@ -349,7 +334,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, isColapsada, 
             {contribucion !== null ? `${formatearDecimal(contribucion, 2)} / ${evaluacion.pesoEnMateria}` : `${evaluacion.pesoEnMateria}%`}
           </Text>
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{colapsada ? '▼' : '▲'}</Text>
-          <TouchableOpacity onPress={pedirEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${evaluacion.nombre || 'evaluación'}`}>
+          <TouchableOpacity onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${evaluacion.nombre || 'evaluación'}`}>
             <Text style={{ color: '#F44336' }}>🗑️</Text>
           </TouchableOpacity>
         </TouchableOpacity>
@@ -502,7 +487,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, isColapsada, 
           {parcialGrupo !== null ? `${formatearDecimal(parcialGrupo, 2)} / ${fmtNum(grupo.pesoEnMateria)}` : `${fmtNum(grupo.pesoEnMateria)}%`}
         </Text>
         <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{grupoColapsado ? '▼' : '▲'}</Text>
-        <TouchableOpacity onPress={pedirEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${grupo.nombre || 'grupo'}`}>
+        <TouchableOpacity onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${grupo.nombre || 'grupo'}`}>
           <Text style={{ color: '#F44336' }}>🗑️</Text>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -576,7 +561,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, isColapsada, 
                 {aporteSub !== null ? `${formatearDecimal(aporteSub, 2)} / ${fmtNum(pesoSub)}` : ''}
               </Text>
               <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>{subColapsada ? '▼' : '▲'}</Text>
-              <TouchableOpacity onPress={() => eliminarSub(i)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${sub.nombre || `Prueba ${i + 1}`}`}>
+              <TouchableOpacity onPress={() => onEliminarPrueba(sub.id)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${sub.nombre || `Prueba ${i + 1}`}`}>
                 <Text style={{ color: '#F44336', fontSize: 13 }}>✕</Text>
               </TouchableOpacity>
             </TouchableOpacity>

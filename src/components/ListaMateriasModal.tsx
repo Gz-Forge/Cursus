@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Pressable } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { Materia } from '../types';
 

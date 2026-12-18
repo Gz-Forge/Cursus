@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
-import { Modal, View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { Modal } from '../components/ModalApp';
 import * as Clipboard from 'expo-clipboard';
 import { useTema } from '../theme/ThemeContext';
 import { CodigoError, ERRORES, detalleError, mensajeTecnico } from '../utils/errores';

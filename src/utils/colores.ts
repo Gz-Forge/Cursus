@@ -50,3 +50,10 @@ export function normalizarHex(texto: string): string {
   const t = texto.trim().toUpperCase();
   return t.startsWith('#') ? t : `#${t}`;
 }
+
+/** true si sobre ese color se lee mejor el texto negro. */
+export function esClaro(hex: string): boolean {
+  if (!RE_HEX.test(hex)) return false;
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.5;
+}

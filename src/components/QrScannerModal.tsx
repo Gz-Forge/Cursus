@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, Modal, TouchableOpacity, Platform, Linking, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, Linking, useWindowDimensions } from 'react-native';
+import { Modal } from './ModalApp';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { useTema } from '../theme/ThemeContext';
+import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import LZString from 'lz-string';
@@ -96,7 +98,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
     try {
       const nombre = await aplicarEnPerfil(destino, carrera, { nombre: 'Carrera importada', renombrar: false });
       onCerrar();
-      showAlert('Carrera importada', `${carrera.materias.length} materias cargadas en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
+      showAviso('Carrera importada', `${carrera.materias.length} materias cargadas en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
     } catch (e) {
       showError('IMP-05', e);
     } finally {
@@ -144,7 +146,8 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           const decoded = LZString.decompressFromBase64(parsed.data);
           const configData = JSON.parse(decoded ?? '{}');
           const resultado = aplicarConfigJson(configData, actualizarConfig);
-          showAlert('Configuración aplicada', `✅ ${resultado.aplicados.length} campo(s) aplicado(s)`, 'OK', onCerrar);
+          onCerrar();
+          showAviso('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).`);
         } catch (e) {
           if (__DEV__) console.warn('[QrScannerModal] Error al decodificar configuración:', e);
           showError('QR-03', e);
@@ -173,7 +176,8 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
             const existentes = new Set((match.bloques ?? []).map(clave));
             const nuevos = bloques.filter(b => !existentes.has(clave(b)));
             guardarMateria({ ...match, bloques: [...(match.bloques ?? []), ...nuevos] });
-            showAlert('Horario importado', `Se agregaron ${nuevos.length} bloque(s) a "${match.nombre}".`, 'OK', onCerrar);
+            onCerrar();
+            showAviso('Horario importado', `Se agregaron ${nuevos.length} bloque(s) a "${match.nombre}".`);
           } else {
             showAlert('Materia no encontrada', `No existe una materia llamada "${horarioData.nombre}" en esta app.`, 'OK', () => { procesando.current = false; });
           }

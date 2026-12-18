@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, Pressable, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, Platform, useWindowDimensions } from 'react-native';
+import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 
 interface Props<K extends string> {

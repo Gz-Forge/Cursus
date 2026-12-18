@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal } from './ModalApp';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { MAX_PERFILES } from '../utils/perfiles';
