@@ -178,6 +178,10 @@ describe('posición de la ventana', () => {
   it('con un elemento enorme deja libre la parte de arriba', () => {
     expect(topVentana(pantalla, 200, { x: 0, y: 150, ancho: 300, alto: 1500 })).toBe(528);
   });
+  it('sobre una hoja que sube desde abajo prefiere arriba, si entra', () => {
+    expect(topVentana(pantalla, 200, { x: 0, y: 450, ancho: 300, alto: 60 }, true)).toBe(42);
+    expect(topVentana(pantalla, 200, { x: 0, y: 100, ancho: 300, alto: 60 }, true)).toBe(528);
+  });
   it('avisa hacia dónde deslizar', () => {
     const e = (y: number) => ({ x: 0, y, ancho: 10, alto: 40 });
     expect(dondeEsta(pantalla, e(900), false)).toBe('abajo');

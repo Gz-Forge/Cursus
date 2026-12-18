@@ -63,7 +63,7 @@ export async function traerALaVista(ruta: string, id: string): Promise<void> {
   const ref = desplazables.get(ruta)?.current as any;
   const lista = ref?.scrollTo ? ref : ref?.getNode?.();
   const [contenido, destino] = await Promise.all([medirNodo(lista?.getInnerViewRef?.()), medirNodo(nodo)]);
-  if (contenido && destino) lista.scrollTo({ y: Math.max(0, destino.y - contenido.y - 150), animated: true });
+  if (contenido && destino) lista.scrollTo({ y: Math.max(0, destino.y - contenido.y - (destino.alto > 220 ? 60 : 150)), animated: true });
 }
 
 type Oyente = (evento: string) => void;

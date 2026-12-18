@@ -23,7 +23,7 @@ jest.mock('../navigation/navegacion', () => ({ navegacion: { isReady: () => true
 import { guardador, useStore } from '../store/useStore';
 import { copiaAutomaticaSiToca, copiaManual } from '../utils/copiasServicio';
 import {
-  avanzar, cerrarTutorial, cumplirPaso, empezarLeccion, perfilTutorial, prepararTutorial, recibirAviso, revisarPerfil, revisarRegla,
+  agregarCapaTutorial, avanzar, cerrarTutorial, cumplirPaso, empezarLeccion, perfilTutorial, prepararTutorial, quitarCapaTutorial, recibirAviso, revisarPerfil, revisarRegla,
   salirDelTutorial, useTutorial,
 } from '../tutorial/estadoTutorial';
 import { GUARDADO_VACIO } from '../tutorial/motor';
@@ -158,4 +158,19 @@ test('al reabrir la app dentro del tutorial ofrece seguir; si se cerró bien, no
   useTutorial.setState({ ventana: null });
   await prepararTutorial();
   expect(tut().ventana).toBeNull();
+});
+
+test('con una ventana abierta, el cambio de pantalla espera a que se cierre', async () => {
+  const pantalla = agregarCapaTutorial();
+  const ventana = agregarCapaTutorial();
+  await empezarLeccion(0);
+  await empezarLeccion(7);
+  expect(mockNavegar).not.toHaveBeenCalled();
+  jest.useFakeTimers();
+  quitarCapaTutorial(ventana);
+  jest.advanceTimersByTime(100);
+  expect(mockNavegar.mock.calls).toEqual([['Tabs', { screen: 'Ajustes' }, { pop: true }]]);
+  quitarCapaTutorial(pantalla);
+  jest.advanceTimersByTime(100);
+  expect(mockNavegar).toHaveBeenCalledTimes(1);
 });

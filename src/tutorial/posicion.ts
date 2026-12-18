@@ -10,14 +10,18 @@ export interface Espacio {
 
 const AIRE = 12;
 
-/** Dónde poner la ventana para no tapar `elemento`: donde haya más lugar, prefiriendo abajo. */
-export function topVentana(espacio: Espacio, altoVentana: number, elemento: Caja | null): number {
+/**
+ * Dónde poner la ventana para no tapar `elemento`: donde haya más lugar, prefiriendo abajo.
+ * `arribaPrimero`: sobre una hoja que sube desde abajo, para no tapar el resto de sus opciones.
+ */
+export function topVentana(espacio: Espacio, altoVentana: number, elemento: Caja | null, arribaPrimero = false): number {
   const minimo = espacio.arriba + AIRE;
   const pegadaAbajo = Math.max(minimo, espacio.alto - espacio.abajo - AIRE - altoVentana);
-  if (!elemento) return pegadaAbajo;
+  if (!elemento) return arribaPrimero ? minimo : pegadaAbajo;
   const libreAbajo = espacio.alto - espacio.abajo - (elemento.y + elemento.alto);
   const libreArriba = elemento.y - espacio.arriba;
   const necesita = altoVentana + AIRE * 2;
+  if (arribaPrimero && libreArriba >= necesita) return minimo;
   if (libreAbajo >= necesita) return pegadaAbajo;
   // Pegada al borde de arriba, o justo encima del elemento si está cerca.
   if (libreArriba >= necesita) return minimo;
@@ -42,6 +46,6 @@ export function marco(e: Caja, anchoCapa: number, espacio: Espacio): Caja {
   return {
     x, y,
     ancho: Math.min(anchoCapa - 2, e.x + e.ancho + 4) - x,
-    alto: Math.max(8, Math.min(espacio.alto - 2, e.y + e.alto + 4) - y),
+    alto: Math.max(8, Math.min(espacio.alto - espacio.abajo - 2, e.y + e.alto + 4) - y),
   };
 }

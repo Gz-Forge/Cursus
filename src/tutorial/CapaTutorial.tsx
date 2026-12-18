@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore';
 import { cargarPerfilEstado } from '../utils/perfiles';
 import { navegacion } from '../navigation/navegacion';
 import { alAvisar, Medida, medirAncla, medirNodo, traerALaVista } from './anclas';
-import { ANCLAS, anclaEnRuta, LECCIONES, PasoTutorial, TEXTOS } from './tipos';
+import { ANCLAS, anclaEnRuta, LECCIONES, PasoTutorial, PESTANAS, TEXTOS } from './tipos';
 import { pasoEn, ultimaBasica } from './motor';
 import { Caja, dondeEsta, marco, topVentana } from './posicion';
 import {
@@ -60,9 +60,11 @@ interface Vista {
   fija: boolean;
   rutaBien: boolean;
   tapado: boolean;
+  /** La pantalla tiene la barra de pestañas abajo. */
+  conBarra: boolean;
 }
 
-const SIN_VER: Vista = { caja: null, id: '', fija: false, rutaBien: true, tapado: false };
+const SIN_VER: Vista = { caja: null, id: '', fija: false, rutaBien: true, tapado: false, conBarra: false };
 
 function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
   const tema = useTema();
@@ -101,7 +103,8 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
         }
         const capa = await medirNodo(capaRef.current as any);
         if (!capa) return;
-        let nueva: Vista = { ...SIN_VER, rutaBien: false, tapado: false };
+        const conBarra = !web && !enVentana && PESTANAS.includes(ruta);
+        let nueva: Vista = { ...SIN_VER, rutaBien: false, conBarra };
         for (const id of [paso.ancla, ...(paso.guia ?? [])]) {
           if (!anclaEnRuta(id, ruta)) continue;
           nueva.rutaBien = true;
@@ -111,7 +114,7 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
           if (enVentana && !ANCLAS[id].ventana && id !== 'deshacer') { nueva.tapado = true; continue; }
           nueva = {
             caja: { x: m.x - capa.x, y: m.y - capa.y, ancho: m.ancho, alto: m.alto },
-            id, fija: !!ANCLAS[id].fija || !!ANCLAS[id].ventana, rutaBien: true, tapado: false,
+            id, fija: !!ANCLAS[id].fija || !!ANCLAS[id].ventana, rutaBien: true, tapado: false, conBarra,
           };
           break;
         }
@@ -123,14 +126,14 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
     medir();
     const t = setInterval(medir, CADA);
     return () => { vivo = false; clearInterval(t); };
-  }, [paso, enVentana]);
+  }, [paso, enVentana, web]);
 
   const alto = tam.alto || altoPantalla;
   const espacio = {
     alto: teclado > 0 ? Math.min(alto, teclado) : alto,
     arriba: insets.top,
     // Sin elemento, o marcando algo de la barra de abajo, se deja libre la barra de pestañas.
-    abajo: teclado > 0 ? 0 : insets.bottom + (web || enVentana ? 0 : 58),
+    abajo: teclado > 0 ? 0 : insets.bottom + (vista.conBarra ? 58 : 0),
   };
   const donde = vista.caja ? dondeEsta(espacio, vista.caja, vista.fija) : 'visible';
   // Se ve solo la parte de arriba, pero entero entraría.
@@ -144,7 +147,7 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
     traerALaVista(ruta, vista.id);
   }, [donde, cortado, vista.id]);
   const caja = donde === 'visible' ? vista.caja : null;
-  const top = topVentana(espacio, achicada ? 44 : altoVentana, caja);
+  const top = topVentana(espacio, achicada ? 44 : altoVentana, caja, enVentana && !web);
 
   // En pantallas anchas las ventanas de la app van centradas: el paso se corre al costado para no taparlas.
   const costado = web && enVentana && tam.ancho >= 860 ? Math.max(280, (tam.ancho - 460) / 2 - 20) : 0;
@@ -161,10 +164,23 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
       collapsable={false}
       pointerEvents="box-none"
       onLayout={e => setTam({ ancho: e.nativeEvent.layout.width, alto: e.nativeEvent.layout.height })}
-      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 9000, elevation: 19 }}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 9000 }}
     >
-      {caja && tam.ancho > 0 && <Marco caja={marco(caja, tam.ancho, espacio)} hecho={hecho} />}
-      {achicada ? (
+      {caja && tam.ancho > 0 && <Marco caja={marco(caja, tam.ancho, vista.fija ? { ...espacio, abajo: 0 } : espacio)} hecho={hecho} />}
+      {cerrarAntes && !web ? (
+        // Solo una línea: la ventana entera podría tapar justo el botón de cerrar.
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 8, alignItems: 'center', paddingHorizontal: 10 }}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: '#fff', fontSize: 14, fontWeight: '700', backgroundColor: tema.acentoFondo ?? tema.acento,
+              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, overflow: 'hidden', elevation: 8,
+            }}
+          >
+            {ayuda}
+          </Text>
+        </View>
+      ) : achicada ? (
         <TouchableOpacity
           onPress={() => achicar(false)}
           accessibilityRole="button"
@@ -177,7 +193,7 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
           <View
             onLayout={e => setAltoVentana(e.nativeEvent.layout.height)}
             style={{
-              width: '100%', maxWidth: costado || 440, maxHeight: Math.max(160, espacio.alto * 0.6),
+              width: '100%', maxWidth: costado || 440, maxHeight: Math.max(200, espacio.alto * 0.45),
               backgroundColor: tema.superficie, borderRadius: 14, borderWidth: 1.5, borderColor: tema.acentoLineas ?? tema.acento,
               shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 12,
             }}
@@ -244,9 +260,9 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
       : paso.seguir ? { label: paso.seguir, onPress: cumplirPaso } : null;
 
   return (
-    <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 8 }}>
+    <View style={{ flexShrink: 1, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={{ color: tema.textoSecundario, fontSize: 12, flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: tema.textoSecundario, fontSize: 12, flex: 1 }}>
           Lección {lugar.leccion + 1} · paso {lugar.paso + 1} de {leccion.pasos.length}
         </Text>
         {enlace('Achicar', () => achicar(true))}
@@ -258,6 +274,8 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
           <View key={p.id} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < lugar.paso || (i === lugar.paso && hecho) ? VERDE : i === lugar.paso ? acento : tema.borde }} />
         ))}
       </View>
+      {/* Con letra grande el texto se desplaza y los botones quedan siempre a la vista */}
+      <ScrollView bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 2 }}>
       <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 9 }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: hecho ? '#1F8A4C' : (tema.acentoFondo ?? tema.acento) }}>
           <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{hecho ? '✓' : lugar.paso + 1}</Text>
@@ -268,6 +286,7 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
           {ayuda !== '' && !hecho && <Text style={{ color: '#FF9800', fontSize: 13, fontWeight: '600', marginTop: 6 }}>{ayuda}</Text>}
         </View>
       </View>
+      </ScrollView>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, minHeight: 40 }}>
         {lugar.paso > 0 ? enlace('Atrás', retroceder, tema.textoSecundario) : <View />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -283,7 +302,7 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
           )}
         </View>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -340,7 +359,7 @@ function Ventanas() {
   );
   const irYCerrar = (ruta: string, params: object = {}) => {
     abrirVentana(null);
-    if (navegacion.isReady()) navegacion.navigate(ruta, params);
+    irALaPantalla(ruta, params);
   };
 
   let titulo = '';
@@ -396,7 +415,7 @@ function Ventanas() {
     <View
       accessibilityViewIsModal
       style={{
-        position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 9000, elevation: 19, backgroundColor: 'rgba(0,0,0,0.7)',
+        position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 9000, backgroundColor: 'rgba(0,0,0,0.7)',
         justifyContent: 'center', alignItems: 'center', padding: 20, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom,
       }}
     >

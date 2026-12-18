@@ -70,17 +70,25 @@ function irAPaso(lugar: Lugar): void {
   guardar({ pendiente: aPendiente(lugar) });
 }
 
-/** Lleva a la pantalla del paso. Las ventanas que el usuario dejó abiertas las cierra él. */
-export function irALaPantalla(ruta: string): void {
+let destinoPendiente: { ruta: string; params: object } | null = null;
+
+/**
+ * Lleva a una pantalla. Con una ventana de la app abierta espera a que el usuario la cierre: al cambiar de pantalla,
+ * Android la esconde pero sigue montada, y el tutorial quedaría dibujándose adentro, invisible.
+ */
+export function irALaPantalla(ruta: string, params: object = {}): void {
   if (!navegacion.isReady()) return;
+  if (get().capas.length > 1) { destinoPendiente = { ruta, params }; return; }
+  destinoPendiente = null;
   if (ruta === 'EditMateria') {
     const { materias } = useStore.getState();
     const m = materias.find(x => x.id === MATERIA_EJEMPLO) ?? materias[0];
     if (m) navegacion.navigate('EditMateria', { materiaId: m.id });
     return;
   }
-  if (PESTANAS.includes(ruta) || ruta === 'Tabs') navegacion.navigate('Tabs', { screen: ruta === 'Tabs' ? 'Carrera' : ruta });
-  else navegacion.navigate(ruta, {});
+  // `pop`: vuelve a las pestañas que ya están abiertas. Sin eso se apila otra copia y quedan dos de cada pantalla.
+  if (PESTANAS.includes(ruta) || ruta === 'Tabs') navegacion.navigate('Tabs', { screen: ruta === 'Tabs' ? 'Carrera' : ruta }, { pop: true });
+  else navegacion.navigate(ruta, params);
 }
 
 async function entrarAlPerfil(): Promise<boolean> {
@@ -223,4 +231,6 @@ export function agregarCapaTutorial(): number {
 }
 export function quitarCapaTutorial(id: number): void {
   useTutorial.setState(s => ({ capas: s.capas.filter(c => c !== id) }));
+  const d = destinoPendiente;
+  if (d && get().capas.length <= 1) setTimeout(() => irALaPantalla(d.ruta, d.params), 50);
 }
