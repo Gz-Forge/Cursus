@@ -66,6 +66,7 @@ export const NOVEDADES: NovedadesVersion[] = [
       ),
       ...mejora(
         'Desde Búsqueda podés abrir una materia directo en el mapa, y desde su tarjeta, ver su cadena de previas.',
+        'Búsqueda encuentra tus materias aunque escribas sin tildes: con "fisica" aparece "Física".',
         'Los avisos simples aparecen abajo y se van solos, sin frenarte.',
       ),
     ],
