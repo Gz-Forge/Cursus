@@ -57,6 +57,7 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
 export const NOVEDADES: NovedadesVersion[] = [
   {
     version: '2.1.8',
+    video: 'https://www.youtube.com/shorts/ayTbXdReMaU',
     items: [
       ...nuevo(
         'Mapa de previas en Carrera: mirá todas las materias juntas, la cadena de una materia o el camino que te falta para llegar a ella. La vista por semestre sigue ahí.',
@@ -65,6 +66,7 @@ export const NOVEDADES: NovedadesVersion[] = [
       ),
       ...mejora(
         'Desde Búsqueda podés abrir una materia directo en el mapa, y desde su tarjeta, ver su cadena de previas.',
+        'Búsqueda encuentra tus materias aunque escribas sin tildes: con "fisica" aparece "Física".',
         'Los avisos simples aparecen abajo y se van solos, sin frenarte.',
       ),
     ],

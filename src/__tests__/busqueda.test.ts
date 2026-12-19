@@ -1,4 +1,4 @@
-import { partirCoincidencia, placeholderBusqueda, filtrosAplicados, contarFiltrosActivos } from '../utils/busqueda';
+import { coincideMateria, partirCoincidencia, placeholderBusqueda, filtrosAplicados, contarFiltrosActivos } from '../utils/busqueda';
 import { NOVEDADES, APP_VERSION } from '../utils/novedades';
 
 describe('partirCoincidencia', () => {
@@ -24,6 +24,38 @@ describe('partirCoincidencia', () => {
 
   it('sin coincidencia devuelve un solo tramo', () => {
     expect(partirCoincidencia('Física', 'xyz')).toEqual([{ texto: 'Física', coincide: false }]);
+  });
+});
+
+describe('buscar sin distinguir tildes ni mayúsculas', () => {
+  const fisica = { nombre: 'Física II', numero: 8 };
+
+  it.each(['fis', 'FIS', 'Fís', 'física ii', ' FISICA ', 'FÍSICA', '8'])('"%s" encuentra "Física II"', q => {
+    expect(coincideMateria(fisica, q)).toBe(true);
+  });
+
+  it('también cuando la tilde la pone quien busca', () => {
+    expect(coincideMateria({ nombre: 'Algebra', numero: 2 }, 'álgebra')).toBe(true);
+    expect(coincideMateria({ nombre: 'DISEÑO', numero: 3 }, 'diseno')).toBe(true);
+  });
+
+  it('no encuentra lo que no está', () => {
+    expect(coincideMateria(fisica, 'quim')).toBe(false);
+  });
+
+  it('resalta las letras originales, con su tilde', () => {
+    expect(partirCoincidencia('8 · Física II', 'FIS')).toEqual([
+      { texto: '8 · ', coincide: false }, { texto: 'Fís', coincide: true }, { texto: 'ica II', coincide: false },
+    ]);
+    expect(partirCoincidencia('Introducción', 'cion').filter(p => p.coincide)).toEqual([{ texto: 'ción', coincide: true }]);
+  });
+
+  it('funciona si la tilde viene guardada como un signo aparte', () => {
+    const nombre = 'Física'.normalize('NFD');
+    expect(coincideMateria({ nombre, numero: 1 }, 'física')).toBe(true);
+    const partes = partirCoincidencia(nombre, 'fi');
+    expect(partes[0]).toEqual({ texto: 'Fí'.normalize('NFD'), coincide: true });
+    expect(partes.map(p => p.texto).join('')).toBe(nombre);
   });
 });
 

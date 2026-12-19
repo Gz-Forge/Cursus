@@ -33,7 +33,7 @@ import {
   FRASE_UN_ANIO_RESTANTE, FRASE_DOS_SEMESTRES_RESTANTES,
   FRASE_UN_SEMESTRE_RESTANTE, FRASE_CARRERA_COMPLETA,
 } from '../utils/frases';
-import { Mostrar, placeholderBusqueda } from '../utils/busqueda';
+import { Mostrar, coincideMateria, placeholderBusqueda } from '../utils/busqueda';
 import { FiltrosBusqueda } from '../components/FiltrosBusqueda';
 import { alternarEnLista, contarPorEstado, contarPorTipoFormacion, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
 import { creditosSugeridos } from '../utils/numerosNotas';
@@ -281,8 +281,7 @@ export function CarreraScreen() {
       pasaFiltrosVista(m, calcularEstadoFinal(m, config), filtros, numerosDisp, !!config.usarEstadoAprobado)
     );
     if (hayTextoBusqueda) {
-      const q = textoBusqueda.trim().toLowerCase();
-      lista = lista.filter(m => m.nombre.toLowerCase().includes(q) || String(m.numero).includes(q));
+      lista = lista.filter(m => coincideMateria(m, textoBusqueda));
       return {
         secciones: [{ lista }],
         total: lista.length,
@@ -719,6 +718,8 @@ export function CarreraScreen() {
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 12, paddingBottom: 100 }}
+        // Con el teclado abierto, tocar un resultado lo elige de una; sin esto el primer toque solo cierra el teclado.
+        keyboardShouldPersistTaps="handled"
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollAnim } } }],
           {

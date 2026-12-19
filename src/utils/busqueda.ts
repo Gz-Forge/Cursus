@@ -10,23 +10,42 @@ export interface Parte {
   coincide: boolean;
 }
 
+/** Sin tildes y en minúsculas, para comparar lo que se escribe con lo guardado. */
+const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** La materia tiene lo buscado en el nombre (sin distinguir tildes ni mayúsculas) o en el número. */
+export function coincideMateria(m: { nombre: string; numero: number }, consulta: string): boolean {
+  const q = simple(consulta).trim();
+  return simple(m.nombre).includes(q) || String(m.numero).includes(q);
+}
+
 /**
  * Parte `texto` en tramos que coinciden o no con `consulta`
- * (sin distinguir mayúsculas). Se usa para resaltar lo buscado.
+ * (sin distinguir tildes ni mayúsculas). Se usa para resaltar lo buscado.
  * Consulta vacía → un solo tramo sin resaltar.
  */
 export function partirCoincidencia(texto: string, consulta: string): Parte[] {
-  const q = consulta.trim().toLowerCase();
+  const q = simple(consulta).trim();
   if (!q) return [{ texto, coincide: false }];
-  const bajo = texto.toLowerCase();
+  // Al simplificar puede cambiar el largo: se anota de qué letra del original sale cada una.
+  let bajo = '';
+  const origen: number[] = [];
+  for (let k = 0; k < texto.length; k++) {
+    const c = simple(texto[k]);
+    for (let j = 0; j < c.length; j++) origen.push(k);
+    bajo += c;
+  }
+  origen.push(texto.length);
   const partes: Parte[] = [];
   let desde = 0;
-  let i = bajo.indexOf(q, desde);
+  let i = bajo.indexOf(q);
   while (i !== -1) {
-    if (i > desde) partes.push({ texto: texto.slice(desde, i), coincide: false });
-    partes.push({ texto: texto.slice(i, i + q.length), coincide: true });
-    desde = i + q.length;
-    i = bajo.indexOf(q, desde);
+    const ini = origen[i];
+    const fin = Math.max(origen[i + q.length], origen[i + q.length - 1] + 1);
+    if (ini > desde) partes.push({ texto: texto.slice(desde, ini), coincide: false });
+    partes.push({ texto: texto.slice(Math.max(ini, desde), fin), coincide: true });
+    desde = fin;
+    i = bajo.indexOf(q, i + q.length);
   }
   if (desde < texto.length) partes.push({ texto: texto.slice(desde), coincide: false });
   return partes;
