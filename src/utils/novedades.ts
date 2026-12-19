@@ -57,6 +57,7 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
 export const NOVEDADES: NovedadesVersion[] = [
   {
     version: '2.1.8',
+    video: 'https://www.youtube.com/shorts/ayTbXdReMaU',
     items: [
       ...nuevo(
         'Mapa de previas en Carrera: mirá todas las materias juntas, la cadena de una materia o el camino que te falta para llegar a ella. La vista por semestre sigue ahí.',
