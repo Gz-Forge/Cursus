@@ -719,6 +719,8 @@ export function CarreraScreen() {
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 12, paddingBottom: 100 }}
+        // Con el teclado abierto, tocar un resultado lo elige de una; sin esto el primer toque solo cierra el teclado.
+        keyboardShouldPersistTaps="handled"
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollAnim } } }],
           {
