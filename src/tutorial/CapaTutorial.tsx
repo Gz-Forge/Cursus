@@ -7,10 +7,10 @@ import { cargarPerfilEstado } from '../utils/perfiles';
 import { navegacion } from '../navigation/navegacion';
 import { alAvisar, Medida, medirAncla, medirNodo, traerALaVista } from './anclas';
 import { ANCLAS, anclaEnRuta, LECCIONES, PasoTutorial, PESTANAS, TEXTOS } from './tipos';
-import { pasoEn, ultimaBasica } from './motor';
+import { pasoEn, resumenTemas, temasPorDefecto, ultimaBasica } from './motor';
 import { Caja, dondeEsta, marco, topVentana } from './posicion';
 import {
-  abrirVentana, achicar, agregarCapaTutorial, avanzar, cerrarTutorial, cumplirPaso, empezarLeccion, irALaPantalla,
+  abrirVentana, achicar, agregarCapaTutorial, avanzar, cerrarTutorial, cumplirPaso, empezarLeccion, empezarTemas, irALaPantalla,
   omitirTutorial, prepararTutorial, quitarCapaTutorial, recibirAviso, retroceder, revisarPerfil, revisarRegla,
   salirDelTutorial, useTutorial,
 } from './estadoTutorial';
@@ -317,6 +317,8 @@ function Ventanas() {
   const guardado = useTutorial(s => s.guardado);
   const [borrar, setBorrar] = useState(false);
   const [usarAjustes, setUsarAjustes] = useState(true);
+  /** Temas marcados en la lista. */
+  const [temas, setTemas] = useState(() => temasPorDefecto(guardado.hechas));
   // Si la carrera propia ya tiene materias, seguramente también tiene sus ajustes: no se pisan sin querer.
   useEffect(() => {
     if (ventana !== 'final' || !guardado.origen) return;
@@ -324,14 +326,15 @@ function Ventanas() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrirse
   }, []);
 
-  const boton = (label: string, onPress: () => void, principal = false, detalle = '') => (
+  const boton = (label: string, onPress: () => void, principal = false, detalle = '', habilitado = true) => (
     <TouchableOpacity
       key={label}
       onPress={onPress}
-      disabled={ocupado}
+      disabled={ocupado || !habilitado}
       accessibilityRole="button"
+      accessibilityState={{ disabled: ocupado || !habilitado }}
       style={{
-        minHeight: 48, justifyContent: 'center', borderRadius: 11, paddingVertical: 10, paddingHorizontal: 14, marginTop: 8, opacity: ocupado ? 0.6 : 1,
+        minHeight: 48, justifyContent: 'center', borderRadius: 11, paddingVertical: 10, paddingHorizontal: 14, marginTop: 8, opacity: ocupado || !habilitado ? 0.6 : 1,
         backgroundColor: principal ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
         borderWidth: 1, borderColor: principal ? 'transparent' : tema.borde,
       }}
@@ -340,8 +343,9 @@ function Ventanas() {
       {detalle !== '' && <Text style={{ color: tema.textoSecundario, fontSize: 13, marginTop: 2 }}>{detalle}</Text>}
     </TouchableOpacity>
   );
-  const opcion = (label: string, marcada: boolean, onPress: () => void, rol: 'radio' | 'checkbox') => (
+  const opcion = (label: string, marcada: boolean, onPress: () => void, rol: 'radio' | 'checkbox', detalle = '') => (
     <TouchableOpacity
+      key={label}
       onPress={onPress}
       accessibilityRole={rol}
       accessibilityState={{ checked: marcada }}
@@ -355,6 +359,7 @@ function Ventanas() {
         {marcada && <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 16 }}>✓</Text>}
       </View>
       <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{label}</Text>
+      {detalle !== '' && <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{detalle}</Text>}
     </TouchableOpacity>
   );
   const irYCerrar = (ruta: string, params: object = {}) => {
@@ -365,10 +370,30 @@ function Ventanas() {
   let titulo = '';
   let texto = '';
   let cuerpo: React.ReactNode = null;
+  /** Botones que quedan a la vista aunque el contenido se desplace. */
+  let pie: React.ReactNode = null;
   if (ventana === 'inicio') {
     const t = TEXTOS.inicio;
     titulo = t.titulo; texto = t.texto;
-    cuerpo = <>{boton(t.si, () => empezarLeccion(0), true)}{boton(t.no, omitirTutorial)}</>;
+    cuerpo = <>{boton(t.si, () => abrirVentana('elegir'), true)}{boton(t.no, omitirTutorial)}</>;
+  } else if (ventana === 'elegir') {
+    const t = TEXTOS.elegir;
+    const todos = LECCIONES.map(l => l.id);
+    const todo = temas.length === todos.length;
+    titulo = t.titulo; texto = t.texto;
+    cuerpo = <>
+      {opcion(t.todo, todo, () => setTemas(todo ? [] : todos), 'checkbox', `${LECCIONES.reduce((n, l) => n + l.pasos.length, 0)} pasos`)}
+      <View style={{ height: 1, backgroundColor: tema.borde, marginTop: 8, marginBottom: 2 }} />
+      {LECCIONES.map(l => opcion(
+        l.titulo, temas.includes(l.id),
+        () => setTemas(x => (x.includes(l.id) ? x.filter(id => id !== l.id) : [...x, l.id])),
+        'checkbox', `${l.pasos.length} pasos${guardado.hechas.includes(l.id) ? ' · hecha' : ''}`,
+      ))}
+    </>;
+    pie = <>
+      {boton(temas.length > 0 ? `${t.si} · ${resumenTemas(temas)}` : t.vacio, () => empezarTemas(temas), true, '', temas.length > 0)}
+      {boton(t.no, () => abrirVentana(guardado.origen ? 'final' : 'inicio'))}
+    </>;
   } else if (ventana === 'retomar') {
     const t = TEXTOS.retomar;
     const l = LECCIONES.find(x => x.id === guardado.pendiente?.leccion);
@@ -391,16 +416,19 @@ function Ventanas() {
     cuerpo = boton('Entendido', () => abrirVentana(null), true);
   } else if (ventana === 'finLeccion' && lugar) {
     const t = TEXTOS.finLeccion;
-    const sig = LECCIONES[lugar.leccion + 1];
-    const basico = lugar.leccion === ultimaBasica();
+    // Al terminar una lección, la pendiente ya es la que sigue.
+    const sigue = Math.max(0, LECCIONES.findIndex(l => l.id === guardado.pendiente?.leccion));
+    const sig = LECCIONES[sigue];
+    const quedan = guardado.elegidas.length;
+    const basico = quedan === 0 && lugar.leccion === ultimaBasica();
     titulo = basico ? 'Terminaste lo básico' : t.titulo;
     texto = basico
       ? 'Quedan lecciones opcionales. También las vas a encontrar en Ajustes > App > Tutorial.'
-      : `Terminaste "${LECCIONES[lugar.leccion].titulo}".`;
-    cuerpo = <>{boton(`${t.si}: ${sig.titulo}`, () => empezarLeccion(lugar.leccion + 1), true)}{boton(t.no, () => abrirVentana('final'))}</>;
+      : `Terminaste "${LECCIONES[lugar.leccion].titulo}".${quedan > 0 ? ` Te ${quedan === 1 ? 'queda 1 tema' : `quedan ${quedan} temas`}.` : ''}`;
+    cuerpo = <>{boton(`${t.si}: ${sig.titulo}`, () => empezarLeccion(sigue), true)}{boton(t.no, () => abrirVentana('final'))}</>;
   } else if (ventana === 'final') {
     const t = TEXTOS.final;
-    titulo = t.titulo; texto = t.texto;
+    titulo = temasPorDefecto(guardado.hechas).length === 0 ? t.titulo : t.parcial; texto = t.texto;
     cuerpo = <>
       {opcion(t.dejar, !borrar, () => setBorrar(false), 'radio')}
       {opcion(t.borrar, borrar, () => setBorrar(true), 'radio')}
@@ -408,6 +436,8 @@ function Ventanas() {
       {opcion(t.ajustes, usarAjustes, () => setUsarAjustes(v => !v), 'checkbox')}
       <View style={{ height: 6 }} />
       {boton(t.si, () => cerrarTutorial({ borrar, usarAjustes }), true)}
+      {LECCIONES.some(l => !guardado.hechas.includes(l.id))
+        && boton(t.mas, () => { setTemas(temasPorDefecto(guardado.hechas)); abrirVentana('elegir'); })}
     </>;
   }
 
@@ -420,11 +450,12 @@ function Ventanas() {
       }}
     >
       <View style={{ width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: tema.superficie, borderRadius: 16 }}>
-        <ScrollView bounces={false} contentContainerStyle={{ padding: 20 }}>
+        <ScrollView bounces={false} style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 20 }}>
           <Text accessibilityRole="header" style={{ color: tema.texto, fontSize: 18, fontWeight: '700' }}>{titulo}</Text>
           {texto !== '' && <Text style={{ color: tema.textoSecundario, fontSize: 14, lineHeight: 20, marginTop: 6, marginBottom: 6 }}>{texto}</Text>}
           {cuerpo}
         </ScrollView>
+        {pie && <View style={{ paddingHorizontal: 20, paddingBottom: 20, paddingTop: 4, borderTopWidth: 1, borderTopColor: tema.borde }}>{pie}</View>}
       </View>
     </View>
   );

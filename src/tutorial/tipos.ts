@@ -52,7 +52,7 @@ export const ANCLAS: Record<string, { ruta: string; ventana?: boolean; fija?: bo
   'edit-general': { ruta: 'EditMateria' }, 'edit-asistencia': { ruta: 'EditMateria' }, 'mas-evaluacion': { ruta: 'EditMateria' }, 'evaluacion-nueva': { ruta: 'EditMateria' },
   'mas-grupo': { ruta: 'EditMateria' }, barra: { ruta: 'EditMateria' }, cuanto: { ruta: 'EditMateria' }, simular: { ruta: 'EditMateria' },
   completar: { ruta: 'EditMateria', ventana: true }, 'borrar-evaluacion': { ruta: 'EditMateria' }, deshacer: { ruta: 'EditMateria', fija: true },
-  'mas-previa': { ruta: 'EditMateria' }, 'mas-falta': { ruta: 'EditMateria' },
+  previas: { ruta: 'EditMateria' }, 'mas-previa': { ruta: 'EditMateria' }, 'mas-falta': { ruta: 'EditMateria' },
   'buscar-previa': { ruta: 'EditMateria' }, 'form-falta': { ruta: 'EditMateria' },
   // Horarios
   grilla: { ruta: 'Horarios', fija: true }, bloque: { ruta: 'Horarios' }, 'ver-semana': { ruta: 'Horarios', fija: true }, 'ver-mes': { ruta: 'Horarios', fija: true },

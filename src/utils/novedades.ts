@@ -59,7 +59,7 @@ export const NOVEDADES: NovedadesVersion[] = [
     version: '2.2.0',
     items: [
       ...nuevo(
-        'Tutorial guiado para aprender a usar la app paso a paso, con un perfil de ejemplo que no toca tus datos.',
+        'Tutorial guiado para aprender a usar la app paso a paso: elegís los temas que te interesan y practicás en un perfil de ejemplo que no toca tus datos.',
         'Previas "una u otra": si tu plan acepta Física 2 o Física 3, cargá las dos y alcanza con una.',
         'También podés pedir dos materias juntas, o bien otra sola: el botón entre las dos primeras cambia entre "y" y "o".',
         'Previas que se cursan a la vez: tocá una previa al editar la materia y marcala. Alcanza con estar cursándola.',

@@ -31,10 +31,13 @@ const PLAN: [number, string, number, number, string, number[], number?][] = [
   [17, 'Probabilidad', 3, 5, BASICA, [9]],
   [18, 'Métodos Numéricos', 4, 6, BASICA, [13]],
   [19, 'Sistemas Operativos', 4, 6, PROFESIONAL, [14]],
-  [20, 'Redes de Computadoras', 4, 6, PROFESIONAL, [16]],
+  [20, 'Redes de Computadoras', 4, 6, PROFESIONAL, []],
   [21, 'Inteligencia Artificial', 5, 6, PROFESIONAL, [14, 17]],
   [22, 'Proyecto Final', 5, 12, PROFESIONAL, [19, 20]],
 ];
+
+/** "Una u otra": Redes pide Estructuras de Datos o Bases de Datos (en el mapa, línea punteada). */
+const OPCIONES: Record<number, number[][]> = { 20: [[14, 16]] };
 
 // [materia, día (0 = lunes), inicio, fin, tipo, salón]
 const CLASES: [number, number, number, number, 'teorica' | 'practica', string][] = [
@@ -71,6 +74,7 @@ export function carreraEjemplo(hoy: string): Materia[] {
     id: `tut-${numero}`, numero, nombre, semestre,
     creditosQueDA: creditos, creditosNecesarios: 0,
     previasNecesarias: previas,
+    ...(OPCIONES[numero] ? { previasOpciones: OPCIONES[numero] } : {}),
     esPreviaDe: PLAN.filter(p => p[5].includes(numero)).map(p => p[0]),
     cursando: CURSANDO.includes(numero),
     usarNotaManual: nota !== undefined, notaManual: nota ?? null, tipoNotaManual: 'numero',

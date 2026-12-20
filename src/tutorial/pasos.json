@@ -195,6 +195,18 @@
         },
         {
           "id": "4.2",
+          "t": "Tocá la previa que agregaste.",
+          "d": "Activá \"Se puede cursar a la vez\" si alcanza con estar cursándola. Si tu plan acepta una materia u otra, usá \"＋ Una u otra\".",
+          "fin": "leer",
+          "ruta": "EditMateria",
+          "ancla": "previas",
+          "guia": [
+            "mas-previa",
+            "edit-general"
+          ]
+        },
+        {
+          "id": "4.3",
           "t": "Volvé a Carrera, abrí Mapa y elegí Completo.",
           "d": "Cada cuadro es una materia y el color es su estado.",
           "fin": "aparece:mapa",
@@ -206,9 +218,9 @@
           ]
         },
         {
-          "id": "4.3",
+          "id": "4.4",
           "t": "Tocá una materia del mapa.",
-          "d": "Violeta: lo que necesita antes. Verde: lo que abre después.",
+          "d": "Violeta: lo que necesita antes. Verde: lo que abre después. La línea punteada marca las previas donde alcanza con una.",
           "fin": "evento:elegidaMapa",
           "ruta": "Carrera",
           "ancla": "mapa",
@@ -219,7 +231,7 @@
           ]
         },
         {
-          "id": "4.4",
+          "id": "4.5",
           "t": "Tocá \"Ver cadena\".",
           "d": "Arriba vas a ver lo que pide y abajo lo que habilita.",
           "fin": "aparece:cadena",
@@ -232,7 +244,7 @@
           ]
         },
         {
-          "id": "4.5",
+          "id": "4.6",
           "t": "Abrí Camino.",
           "d": "Muestra en orden lo que te falta para llegar a esa materia.",
           "fin": "aparece:camino",
@@ -244,7 +256,7 @@
           ]
         },
         {
-          "id": "4.6",
+          "id": "4.7",
           "t": "En Búsqueda, mantené apretada una materia para marcarla.",
           "com": "En Búsqueda, hacé clic derecho en una materia para marcarla.",
           "d": "Arriba, \"Cursar\" muestra las que ya podés hacer y \"Examen\", las que tenés pendientes.",
@@ -257,7 +269,7 @@
           ]
         },
         {
-          "id": "4.7",
+          "id": "4.8",
           "t": "Tocá \"Ver en el mapa\".",
           "fin": "aparece:mapa",
           "ruta": "Carrera",
@@ -566,6 +578,14 @@
       "si": "Empezar tutorial",
       "no": "Continuar sin tutorial"
     },
+    "elegir": {
+      "titulo": "¿Qué querés aprender?",
+      "texto": "Marcá los temas que te interesen. Después podés hacer los demás.",
+      "todo": "Todo",
+      "si": "Empezar",
+      "vacio": "Elegí al menos un tema",
+      "no": "Volver"
+    },
     "caminos": {
       "titulo": "¿Cómo querés cargar tu carrera?",
       "opciones": [
@@ -597,6 +617,8 @@
     },
     "final": {
       "titulo": "Ya sabés usar Cursus",
+      "parcial": "Listo por ahora",
+      "mas": "Elegir otros temas",
       "texto": "¿Qué hacemos con el perfil de tutorial?",
       "dejar": "Dejarlo",
       "borrar": "Borrarlo",

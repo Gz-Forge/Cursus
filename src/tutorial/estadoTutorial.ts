@@ -10,14 +10,14 @@ import { carreraEjemplo, MATERIA_EJEMPLO } from './carreraEjemplo';
 import { Foto, REGLAS } from './reglas';
 import { PESTANAS } from './tipos';
 import {
-  ajustesElegidos, aLugar, anterior, aPendiente, Guardado, GUARDADO_VACIO, leerGuardado, Lugar, pasoEn, siguiente,
+  ajustesElegidos, aLugar, anterior, aPendiente, Guardado, GUARDADO_VACIO, leerGuardado, Lugar, pasoEn, siguiente, trasLeccion,
 } from './motor';
 
 const CLAVE = '@cursus_tutorial';
 const NOMBRE_PERFIL = 'Tutorial';
 const PAUSA_VERDE = 900;
 
-export type Ventana = 'inicio' | 'retomar' | 'caminos' | 'salir' | 'finLeccion' | 'final' | 'sinLugar';
+export type Ventana = 'inicio' | 'elegir' | 'retomar' | 'caminos' | 'salir' | 'finLeccion' | 'final' | 'sinLugar';
 
 interface EstadoTutorial {
   guardado: Guardado;
@@ -132,6 +132,14 @@ export async function empezarLeccion(indice?: number): Promise<void> {
   }
 }
 
+/** Hace, en orden, los temas marcados en la lista. */
+export async function empezarTemas(ids: string[]): Promise<void> {
+  const primera = LECCIONES.findIndex(l => ids.includes(l.id));
+  if (primera < 0 || get().ocupado) return;
+  guardar({ elegidas: LECCIONES.filter(l => ids.includes(l.id)).map(l => l.id) });
+  await empezarLeccion(primera);
+}
+
 /** El usuario hizo lo que pedía el paso: se marca en verde y, tras un momento, se sigue. */
 export function cumplirPaso(): void {
   const { lugar, hecho, ventana } = get();
@@ -148,9 +156,10 @@ export function avanzar(): void {
   const sig = siguiente(lugar);
   if (sig) { irAPaso(sig); return; }
   const id = LECCIONES[lugar.leccion].id;
+  const { sigue, elegidas } = trasLeccion(lugar.leccion, guardado.elegidas);
   // Lo próximo es la lección que sigue, también si se cierra la app en esta ventana.
-  guardar({ hechas: [...new Set([...guardado.hechas, id])], pendiente: aPendiente({ leccion: lugar.leccion + 1, paso: 0 }) });
-  set({ hecho: false, ventana: lugar.leccion === LECCIONES.length - 1 ? 'final' : 'finLeccion' });
+  guardar({ hechas: [...new Set([...guardado.hechas, id])], elegidas, pendiente: sigue === null ? null : aPendiente({ leccion: sigue, paso: 0 }) });
+  set({ hecho: false, ventana: sigue === null ? 'final' : 'finLeccion' });
 }
 
 export function retroceder(): void {
@@ -192,9 +201,9 @@ async function volverAlOrigen(): Promise<void> {
 }
 
 /** Salir a mitad: se vuelve al perfil propio y queda anotado dónde seguir. */
-export const salirDelTutorial = () => cerrarTutorial({ borrar: false, usarAjustes: false });
+export const salirDelTutorial = () => cerrarTutorial({ borrar: false, usarAjustes: false, seguirDespues: true });
 
-export async function cerrarTutorial(o: { borrar: boolean; usarAjustes: boolean }): Promise<void> {
+export async function cerrarTutorial(o: { borrar: boolean; usarAjustes: boolean; seguirDespues?: boolean }): Promise<void> {
   if (get().ocupado) return;
   if (reloj) clearTimeout(reloj);
   set({ ocupado: true });
@@ -207,7 +216,7 @@ export async function cerrarTutorial(o: { borrar: boolean; usarAjustes: boolean 
       await useStore.getState().eliminarPerfil(deTutorial.id);
       guardar({ pendiente: null });
     }
-    guardar({ origen: null });
+    guardar({ origen: null, ...(o.seguirDespues ? {} : { elegidas: [] }) });
     irALaPantalla('Carrera');
     set({ lugar: null, hecho: false, ventana: useStore.getState().materias.length === 0 ? 'caminos' : null });
   } catch {

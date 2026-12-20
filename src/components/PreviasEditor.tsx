@@ -264,12 +264,14 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
         PREVIAS NECESARIAS{requisitos > 0 ? ` · ${cumplidas} de ${requisitos} cumplida${requisitos === 1 ? '' : 's'}` : ''}
       </Text>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {comunes.map(i => chip(i, () => cambiar(previas.filter(p => p !== i.num), opciones)))}
-        {destino !== 'comunes' && boton('＋ Agregar', 'comunes')}
-        {destino !== 'nuevo' && boton('＋ Una u otra', 'nuevo', 'Agregar un grupo donde alcanza con una materia')}
+      <View ref={ancla('previas')} collapsable={false}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {comunes.map(i => chip(i, () => cambiar(previas.filter(p => p !== i.num), opciones)))}
+          {destino !== 'comunes' && boton('＋ Agregar', 'comunes')}
+          {destino !== 'nuevo' && boton('＋ Una u otra', 'nuevo', 'Agregar un grupo donde alcanza con una materia')}
+        </View>
+        {interruptor(previas)}
       </View>
-      {interruptor(previas)}
       {destino === 'comunes' && buscador}
 
       {grupos.map((g, gi) => (

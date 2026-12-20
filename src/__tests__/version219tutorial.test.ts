@@ -5,7 +5,7 @@ import { ANCLAS, anclaEnRuta, LECCIONES, PESTANAS } from '../tutorial/tipos';
 import { REGLAS, Foto } from '../tutorial/reglas';
 import { dondeEsta, marco, topVentana } from '../tutorial/posicion';
 import { carreraEjemplo, lunesDe, MATERIA_EJEMPLO } from '../tutorial/carreraEjemplo';
-import { ajustesElegidos, aLugar, anterior, aPendiente, GUARDADO_VACIO, leerGuardado, pasoEn, siguiente, ultimaBasica } from '../tutorial/motor';
+import { ajustesElegidos, aLugar, anterior, aPendiente, GUARDADO_VACIO, leerGuardado, pasoEn, resumenTemas, siguiente, temasPorDefecto, trasLeccion, ultimaBasica } from '../tutorial/motor';
 import { alAvisar, avisarTutorial } from '../tutorial/anclas';
 import { calcularEstadoFinal } from '../utils/calculos';
 import { sumarDias } from '../utils/calendario';
@@ -22,10 +22,10 @@ function fuentes(dir: string): string {
 const codigo = fuentes(path.join(__dirname, '..'));
 
 describe('contenido del tutorial', () => {
-  it('8 lecciones, 43 pasos con id único y textos cortos', () => {
+  it('8 lecciones, 44 pasos con id único y textos cortos', () => {
     expect(LECCIONES).toHaveLength(8);
-    expect(pasos).toHaveLength(43);
-    expect(new Set(pasos.map(p => p.id)).size).toBe(43);
+    expect(pasos).toHaveLength(44);
+    expect(new Set(pasos.map(p => p.id)).size).toBe(44);
     for (const p of pasos) expect(p.t.length + (p.d?.length ?? 0)).toBeLessThanOrEqual(230);
   });
 
@@ -76,8 +76,37 @@ describe('motor', () => {
 
   it('lo guardado dañado no rompe', () => {
     for (const raw of [null, '', '{', '[]', '"x"', 'null', '{"hechas":3,"pendiente":{"leccion":1}}']) expect(leerGuardado(raw)).toEqual(GUARDADO_VACIO);
-    const g = { ofrecido: true, hechas: ['notas'], pendiente: { leccion: 'mapa', paso: '4.1' }, origen: 'p1' };
+    const g = { ofrecido: true, hechas: ['notas'], pendiente: { leccion: 'mapa', paso: '4.1' }, elegidas: ['mapa'], origen: 'p1' };
     expect(leerGuardado(JSON.stringify(g))).toEqual(g);
+    // Lo guardado por una versión sin lista de temas.
+    const { elegidas, ...viejo } = g;
+    expect(leerGuardado(JSON.stringify(viejo))).toEqual({ ...g, elegidas: [] });
+  });
+
+  it('la lista arranca con los básicos que faltan y suma los pasos', () => {
+    const ids = LECCIONES.map(l => l.id);
+    expect(temasPorDefecto([])).toEqual(ids.slice(0, 6));
+    expect(temasPorDefecto([ids[0], ids[7]])).toEqual(ids.slice(1, 6));
+    expect(temasPorDefecto(ids)).toEqual([]);
+    expect([resumenTemas(temasPorDefecto([])), resumenTemas(ids), resumenTemas(['mapa'])]).toEqual(['6 temas, 33 pasos', '8 temas, 44 pasos', '1 tema, 8 pasos']);
+  });
+
+  it('con temas elegidos sigue solo con esos, en orden, y termina en el último', () => {
+    const ids = LECCIONES.map(l => l.id);
+    const elegidas = [ids[6], ids[1], ids[3]];
+    const a = trasLeccion(1, elegidas);
+    expect(a).toEqual({ sigue: 3, elegidas: [ids[3], ids[6]] });
+    const b = trasLeccion(3, a.elegidas);
+    expect(b).toEqual({ sigue: 6, elegidas: [ids[6]] });
+    expect(trasLeccion(6, b.elegidas)).toEqual({ sigue: null, elegidas: [] });
+    // Una suelta en el medio no saca a las elegidas; las que ya no existen se ignoran.
+    expect(trasLeccion(0, a.elegidas)).toEqual({ sigue: 3, elegidas: [ids[3], ids[6]] });
+    expect(trasLeccion(1, [ids[1], 'quitada'])).toEqual({ sigue: null, elegidas: [] });
+  });
+
+  it('una lección suelta sigue con la de abajo', () => {
+    expect(trasLeccion(2, [])).toEqual({ sigue: 3, elegidas: [] });
+    expect(trasLeccion(LECCIONES.length - 1, [])).toEqual({ sigue: null, elegidas: [] });
   });
 
   it('a la carrera propia pasan solo los ajustes que se cambiaron', () => {
@@ -118,6 +147,9 @@ describe('carrera de ejemplo', () => {
         expect(ms.find(x => x.numero === p)!.esPreviaDe).toContain(m.numero);
       }
     }
+    const opciones = ms.flatMap(m => m.previasOpciones ?? []);
+    expect(opciones.length).toBeGreaterThan(0);
+    for (const g of opciones) expect([g.length > 1, g.every(n => numeros.has(n))]).toEqual([true, true]);
     const ids = ms.flatMap(m => [m.id, ...(m.bloques ?? []).map(b => b.id), ...m.evaluaciones.map(e => e.id)]);
     expect(new Set(ids).size).toBe(ids.length);
     const estados = new Set(ms.map(m => calcularEstadoFinal(m, config)));
