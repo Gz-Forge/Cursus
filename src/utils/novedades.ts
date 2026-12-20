@@ -56,6 +56,23 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.2.0',
+    items: [
+      ...nuevo(
+        'Tutorial guiado para aprender a usar la app paso a paso, con un perfil de ejemplo que no toca tus datos.',
+        'Previas "una u otra": si tu plan acepta Física 2 o Física 3, cargá las dos y alcanza con una.',
+        'También podés pedir dos materias juntas, o bien otra sola: el botón entre las dos primeras cambia entre "y" y "o".',
+      ),
+      ...mejora(
+        'Al salir de Crear materia con los datos completos, la app pregunta si querés guardarla.',
+        'El mapa marca con línea punteada las previas donde alcanza con una, y el camino elige la que te pide menos materias.',
+      ),
+      ...arreglo(
+        'En la computadora, el menú lateral vuelve a cada sección en lugar de abrir copias.',
+      ),
+    ],
+  },
+  {
     version: '2.1.8',
     video: 'https://www.youtube.com/shorts/ayTbXdReMaU',
     items: [

@@ -23,7 +23,7 @@ type Destino = 'comunes' | 'nuevo' | number;
 
 /**
  * Punto 6: previas como chips con el estado de cada una y un buscador para agregar.
- * 2.1.9: además, grupos de opciones donde alcanza con una.
+ * 2.2.0: además, grupos de opciones donde alcanza con una.
  */
 export function PreviasEditor({ previas, opciones = [], onCambiar, materias, config, excluirId }: Props) {
   const tema = useTema();

@@ -90,7 +90,7 @@ export interface Materia {
   creditosQueDA: number;
   creditosNecesarios: number;    // créditos acumulados para poder cursarla
   previasNecesarias: number[];   // números de otras materias
-  /** 2.1.9: grupos "al menos una de estas" (números de materias). Se exigen además de previasNecesarias. */
+  /** 2.2.0: grupos "al menos una de estas" (números de materias). Se exigen además de previasNecesarias. */
   previasOpciones?: number[][];
   esPreviaDe: number[];          // números de materias que desbloquea (solo previas comunes, no opciones)
   cursando: boolean;             // fuerza estado 'cursando' sin importar la nota
@@ -322,7 +322,7 @@ export interface AppState {
 export interface Perfil {
   id: string;
   nombre: string;
-  /** 2.1.9: perfil de ejemplo del tutorial. Queda afuera de las copias y de las exportaciones. */
+  /** 2.2.0: perfil de ejemplo del tutorial. Queda afuera de las copias y de las exportaciones. */
   tutorial?: boolean;
 }
 
