@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Switch } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../utils/calculos';
-import { admiteOtraOpcion, buscarPrevias, escribirGrupos, grupoCumplido, GrupoPrevias, leerGrupos, MAX_OPCIONES_GRUPO, previaCumplida } from '../utils/previas';
+import { admiteOtraOpcion, buscarPrevias, cumpleALaVez, escribirGrupos, grupoCumplido, GrupoPrevias, leerGrupos, MAX_OPCIONES_GRUPO, previaCumplida } from '../utils/previas';
 
 interface Props {
   previas: number[];
   /** Grupos "al menos una de estas". */
   opciones?: number[][];
-  onCambiar: (previas: number[], opciones: number[][]) => void;
+  /** De las anteriores, las que se pueden cursar a la vez. */
+  simultaneas?: number[];
+  onCambiar: (previas: number[], opciones: number[][], simultaneas: number[]) => void;
   materias: Materia[];
   config: Config;
   /** id de la materia que se edita (no puede ser previa de sí misma) */
@@ -23,9 +25,10 @@ type Destino = 'comunes' | 'nuevo' | number;
 
 /**
  * Punto 6: previas como chips con el estado de cada una y un buscador para agregar.
- * 2.2.0: además, grupos de opciones donde alcanza con una.
+ * 2.2.0: además, grupos de opciones donde alcanza con una, y al tocar una previa se
+ * puede marcar que se cursa a la vez.
  */
-export function PreviasEditor({ previas, opciones = [], onCambiar, materias, config, excluirId }: Props) {
+export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCambiar, materias, config, excluirId }: Props) {
   const tema = useTema();
   const { getColor, getIcono, getLabel } = useEstadoEstilo();
   const [destino, setDestino] = useState<Destino | null>(null);
@@ -35,10 +38,16 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
   /** "y" entre las dos primeras, mientras falta elegir la tercera. */
   const [conY, setConY] = useState(false);
 
+  /** Previa tocada: muestra su interruptor "a la vez". */
+  const [tocada, setTocada] = useState<number | null>(null);
+  const cambiar = (p: number[], o: number[][], s = simultaneas) => onCambiar(p, o, s);
+  const elegidas = [...previas, ...opciones.flat()];
+
   const infoDe = (num: number) => {
     const m = materias.find(x => x.numero === num);
     const estado = m ? calcularEstadoFinal(m, config) : null;
-    return { num, m, estado, cumplida: estado ? previaCumplida(estado, config.aprobadoHabilitaPrevias) : false };
+    return { num, m, estado, cumplida: estado !== null && (previaCumplida(estado, config.aprobadoHabilitaPrevias)
+      || (simultaneas.includes(num) && cumpleALaVez(estado))) };
   };
   const comunes = previas.map(infoDe);
   const grupos = leerGrupos(opciones);
@@ -46,7 +55,7 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
   const cumplido = (g: GrupoPrevias<number>) => grupoCumplido(g, n => infoDe(n).cumplida);
   const requisitos = comunes.length + grupos.length;
   const cumplidas = comunes.filter(i => i.cumplida).length + grupos.filter(cumplido).length;
-  const hayAprobadaQueNoCuenta = !config.aprobadoHabilitaPrevias && [...comunes, ...opciones.flat().map(infoDe)].some(i => i.estado === 'aprobado');
+  const hayAprobadaQueNoCuenta = !config.aprobadoHabilitaPrevias && [...comunes, ...opciones.flat().map(infoDe)].some(i => i.estado === 'aprobado' && !i.cumplida);
 
   const resultados = useMemo(() => {
     const yaEstan = destino === 'comunes' ? [...previas, ...opciones.flat()]
@@ -58,7 +67,7 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
   const abrir = (d: Destino) => { setDestino(d); setTexto(''); setBorrador([]); setConY(false); };
   const cerrar = () => { setDestino(null); setTexto(''); setBorrador([]); setConY(false); };
 
-  const guardarGrupos = (l: GrupoPrevias<number>[]) => onCambiar(previas, escribirGrupos(l));
+  const guardarGrupos = (l: GrupoPrevias<number>[]) => cambiar(previas, escribirGrupos(l));
   const armar = (nums: number[], y: boolean): GrupoPrevias<number> =>
     (y ? { juntas: nums.slice(0, 2), sueltas: nums.slice(2) } : { juntas: [], sueltas: nums });
 
@@ -67,7 +76,7 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
       const nums = [...borrador, num];
       if (nums.length < (conY ? 3 : 2)) { setBorrador(nums); setTexto(''); return; }
       guardarGrupos([...grupos, armar(nums, conY)]);
-    } else if (destino === 'comunes') onCambiar([...previas, num], opciones);
+    } else if (destino === 'comunes') cambiar([...previas, num], opciones);
     else guardarGrupos(grupos.map((g, i) => (i === destino ? armar([...miembros(g), num], conY) : g)));
     cerrar();
   };
@@ -87,7 +96,7 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
     const resto = grupos.filter((_, i) => i !== gi);
     // "A y B, o C" sin C: ya no hay nada para elegir, quedan A y B como previas comunes.
     if (g.juntas.length > 0 && g.sueltas.includes(num)) {
-      onCambiar([...previas, ...g.juntas.filter(n => !previas.includes(n))], escribirGrupos(resto));
+      cambiar([...previas, ...g.juntas.filter(n => !previas.includes(n))], escribirGrupos(resto));
       return;
     }
     guardarGrupos(grupos.map((x, i) => (i === gi ? armar(miembros(g).filter(n => n !== num), false) : x)));
@@ -95,20 +104,32 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
 
   const chip = ({ num, m, estado }: ReturnType<typeof infoDe>, onQuitar: () => void) => {
     const color = estado ? getColor(estado) : tema.textoSecundario;
+    const aLaVez = simultaneas.includes(num);
+    const abierta = tocada === num;
     return (
       <View
         key={num}
-        accessibilityLabel={`Previa ${num} ${m?.nombre ?? ''}, ${estado ? getLabel(estado) : 'no encontrada'}`}
         style={{
           flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%',
           paddingVertical: 6, paddingLeft: 10, paddingRight: 6, borderRadius: 16,
-          backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: color,
+          backgroundColor: tema.tarjeta, borderWidth: abierta ? 2 : 1, borderColor: color,
         }}
       >
-        <Text style={{ fontSize: 12 }}>{estado ? getIcono(estado) : '❔'}</Text>
-        <Text style={{ color: tema.texto, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
-          {num} · {m?.nombre ?? '?'}
-        </Text>
+        <TouchableOpacity
+          onPress={() => setTocada(abierta ? null : num)}
+          disabled={!elegidas.includes(num)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: abierta }}
+          accessibilityLabel={`Previa ${num} ${m?.nombre ?? ''}, ${estado ? getLabel(estado) : 'no encontrada'}${aLaVez ? ', se puede cursar a la vez' : ''}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
+        >
+          <Text style={{ fontSize: 12 }}>{estado ? getIcono(estado) : '❔'}</Text>
+          <Text style={{ color: tema.texto, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
+            {num} · {m?.nombre ?? '?'}
+          </Text>
+          {aLaVez && <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>a la vez</Text>}
+        </TouchableOpacity>
         <TouchableOpacity
           onPress={onQuitar}
           accessibilityRole="button"
@@ -118,6 +139,27 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
         >
           <Text style={{ color: '#F44336', fontSize: 13 }}>✕</Text>
         </TouchableOpacity>
+      </View>
+    );
+  };
+
+  const interruptor = (nums: number[]) => {
+    if (tocada === null || !nums.includes(tocada)) return null;
+    const activo = simultaneas.includes(tocada);
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: tema.tarjeta }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: tema.texto, fontSize: 14 }}>Se puede cursar a la vez</Text>
+          <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>
+            {activo ? 'Alcanza con estar cursando' : 'Hay que tener salvada antes'} {infoDe(tocada).m?.nombre ?? 'esta materia'}.
+          </Text>
+        </View>
+        <Switch
+          value={activo}
+          onValueChange={v => cambiar(previas, opciones, v ? [...simultaneas, tocada] : simultaneas.filter(n => n !== tocada))}
+          trackColor={{ true: tema.acento }}
+          accessibilityLabel="Se puede cursar a la vez"
+        />
       </View>
     );
   };
@@ -223,10 +265,11 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
       </Text>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {comunes.map(i => chip(i, () => onCambiar(previas.filter(p => p !== i.num), opciones)))}
+        {comunes.map(i => chip(i, () => cambiar(previas.filter(p => p !== i.num), opciones)))}
         {destino !== 'comunes' && boton('＋ Agregar', 'comunes')}
         {destino !== 'nuevo' && boton('＋ Una u otra', 'nuevo', 'Agregar un grupo donde alcanza con una materia')}
       </View>
+      {interruptor(previas)}
       {destino === 'comunes' && buscador}
 
       {grupos.map((g, gi) => (
@@ -236,6 +279,7 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
             {fichas(miembros(g), g.juntas.length > 0 || (destino === gi && conY), () => alternar(gi), n => quitarDeGrupo(gi, n))}
             {destino !== gi && admiteOtraOpcion(g) && boton('＋', gi, 'Agregar otra opción a este grupo')}
           </View>
+          {interruptor(miembros(g).filter(n => !previas.includes(n)))}
           {g.sueltas.length >= MAX_OPCIONES_GRUPO && ayuda(`Llegaste al máximo de ${MAX_OPCIONES_GRUPO} opciones.`)}
           {destino === gi && buscador}
           {destino === gi && conY && ayuda('Elegí la otra opción. Sin ella, las dos serían previas comunes.')}
@@ -260,6 +304,8 @@ export function PreviasEditor({ previas, opciones = [], onCambiar, materias, con
                 : 'Elegí otra opción para crear el grupo. Tocá "o" si el plan pide dos juntas.')}
         </View>
       )}
+
+      {elegidas.length > 0 && tocada === null && destino === null && ayuda('Tocá una previa para marcar que se puede cursar a la vez.')}
 
       {hayAprobadaQueNoCuenta && (
         <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 6 }}>

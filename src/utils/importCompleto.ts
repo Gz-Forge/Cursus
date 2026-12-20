@@ -1,6 +1,7 @@
 import { Config, Materia } from '../types';
 import { jsonAMaterias, normalizarTipo, normalizarEvaluacionesImportadas, sanitizarHistorialOportunidades, sanitizarCamposMateriaV21 } from './importExport';
 import type { MateriaJson } from './importExport';
+import { limpiarMinimos } from './minimosTipo';
 import { sanitizarConfigImportada, asegurarTemaCoherente } from './configImport';
 
 /** Un perfil leído de un archivo de exportación completa, listo para elegir dónde importarlo. */
@@ -71,6 +72,11 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
       ...m,
       previasNecesarias: Array.isArray(m.previasNecesarias) ? m.previasNecesarias : [],
       ...(m.previasOpciones !== undefined ? { previasOpciones: limpiarOpciones(m.previasOpciones) } : {}),
+      ...(m.previasSimultaneas !== undefined ? {
+        previasSimultaneas: Array.isArray(m.previasSimultaneas)
+          ? m.previasSimultaneas.filter((n: unknown) => typeof n === 'number' && isFinite(n)) : undefined,
+      } : {}),
+      ...(m.creditosPorTipo !== undefined ? { creditosPorTipo: limpiarMinimos(m.creditosPorTipo) } : {}),
       esPreviaDe: Array.isArray(m.esPreviaDe) ? m.esPreviaDe : [],
       evaluaciones: Array.isArray(m.evaluaciones) ? normalizarEvaluacionesImportadas(m.evaluaciones) : [],
       bloques: limpiarBloques(m.bloques),
@@ -160,12 +166,16 @@ export function combinarConfig(base: Config, perfil: Pick<PerfilImportable, 'con
 
   const tipos = [...(config.tiposFormacion ?? [])];
   const vistos = new Set(tipos.map(normalizarTipo));
-  for (const m of perfil.materias) {
-    if (typeof m.tipoFormacion !== 'string' || !m.tipoFormacion.trim()) continue;
-    const norm = normalizarTipo(m.tipoFormacion);
+  const usados = [
+    ...perfil.materias.map(m => m.tipoFormacion),
+    ...perfil.materias.flatMap(m => (m.creditosPorTipo ?? []).flatMap(x => x.tipos)),
+  ];
+  for (const tipo of usados) {
+    if (typeof tipo !== 'string' || !tipo.trim()) continue;
+    const norm = normalizarTipo(tipo);
     if (vistos.has(norm) || tipos.length >= 50) continue;
     vistos.add(norm);
-    tipos.push(m.tipoFormacion);
+    tipos.push(tipo);
   }
   if (tipos.length !== (config.tiposFormacion ?? []).length) config = { ...config, tiposFormacion: tipos };
 

@@ -2,6 +2,10 @@
  * Punto 6: buscador de previas y estado de cada previa.
  */
 import { Materia, EstadoMateria } from '../types';
+import { unirConO } from './texto';
+import { creditosPorTipo, evaluarMinimos, MinimoEvaluado } from './minimosTipo';
+
+export { unirConO };
 
 /** Minúsculas y sin acentos, para comparar lo que escribe el usuario. */
 export function sinAcentos(s: string): string {
@@ -38,7 +42,12 @@ export function previaCumplida(estado: EstadoMateria, aprobadoHabilitaPrevias: b
   return estado === 'exonerado' || (aprobadoHabilitaPrevias && estado === 'aprobado');
 }
 
-type ConPrevias = Pick<Materia, 'previasNecesarias' | 'previasOpciones'>;
+/** Para una previa que se puede cursar a la vez alcanza con estar cursándola (o tener ya el curso). */
+export function cumpleALaVez(estado: EstadoMateria): boolean {
+  return estado === 'cursando' || estado === 'aprobado' || estado === 'exonerado';
+}
+
+type ConPrevias = Pick<Materia, 'previasNecesarias' | 'previasOpciones' | 'previasSimultaneas'>;
 
 /**
  * Un grupo de previas como se lee en pantalla.
@@ -80,9 +89,10 @@ export function escribirGrupos<T>(grupos: GrupoPrevias<T>[]): T[][] {
 /**
  * Ordena las previas de una materia: sin repetidos, y un grupo que quedó con una sola
  * opción pasa a ser previa común. Sin grupos, `previasOpciones` queda en undefined.
+ * De `simultaneas` quedan solo las que siguen siendo previas.
  */
-export function ordenarPrevias(necesarias: number[], opciones: number[][] = []): {
-  previasNecesarias: number[]; previasOpciones: number[][] | undefined;
+export function ordenarPrevias(necesarias: number[], opciones: number[][] = [], simultaneas: number[] = []): {
+  previasNecesarias: number[]; previasOpciones: number[][] | undefined; previasSimultaneas: number[] | undefined;
 } {
   const comunes = [...necesarias];
   const grupos: number[][] = [];
@@ -92,14 +102,21 @@ export function ordenarPrevias(necesarias: number[], opciones: number[][] = []):
     if (unicas.length > 1) { if (!grupos.some(x => iguales(x, unicas))) grupos.push(unicas); }
     else if (unicas.length === 1 && !comunes.includes(unicas[0])) comunes.push(unicas[0]);
   }
-  return { previasNecesarias: comunes, previasOpciones: grupos.length > 0 ? grupos : undefined };
+  const aLaVez = [...new Set(simultaneas)].filter(n => comunes.includes(n) || grupos.some(g => g.includes(n)));
+  return {
+    previasNecesarias: comunes,
+    previasOpciones: grupos.length > 0 ? grupos : undefined,
+    previasSimultaneas: aLaVez.length > 0 ? aLaVez : undefined,
+  };
 }
 
 /**
  * Pasa previas y grupos (por número o por nombre) a números nuevos; undefined = ya no está.
  * En "A y B, o C": sin A queda "B o C"; sin C quedan A y B como previas comunes.
  */
-export function traducirPrevias<T>(necesarias: T[], opciones: T[][] | undefined, nuevo: (x: T) => number | undefined) {
+export function traducirPrevias<T>(
+  necesarias: T[], opciones: T[][] | undefined, nuevo: (x: T) => number | undefined, simultaneas: T[] = [],
+) {
   const pasar = (l: T[]) => l.map(nuevo).filter((n): n is number => n !== undefined);
   const comunes = pasar(necesarias);
   const grupos: GrupoPrevias<number>[] = [];
@@ -110,12 +127,12 @@ export function traducirPrevias<T>(necesarias: T[], opciones: T[][] | undefined,
     else if (juntas.length === 2) grupos.push({ juntas, sueltas });
     else grupos.push({ juntas: [], sueltas: [...juntas, ...sueltas] });
   }
-  return ordenarPrevias([...new Set(comunes)], escribirGrupos(grupos));
+  return ordenarPrevias([...new Set(comunes)], escribirGrupos(grupos), pasar(simultaneas));
 }
 
 /** Cambia o quita números (undefined = quitar) en las previas comunes y en los grupos. */
 export function cambiarPrevias(m: ConPrevias, nuevo: (numero: number) => number | undefined) {
-  return traducirPrevias(m.previasNecesarias, m.previasOpciones, nuevo);
+  return traducirPrevias(m.previasNecesarias, m.previasOpciones, nuevo, m.previasSimultaneas);
 }
 
 /** Todas las materias que menciona: previas comunes y opciones, sin repetidos. */
@@ -123,14 +140,21 @@ export function todasLasPrevias(m: ConPrevias): number[] {
   return [...new Set([...m.previasNecesarias, ...(m.previasOpciones ?? []).flat()])];
 }
 
-/** La regla para habilitar: todas las comunes y al menos una de cada grupo. */
-export function previasCumplidas(m: ConPrevias, cumplida: (numero: number) => boolean): boolean {
-  return m.previasNecesarias.every(cumplida) && (m.previasOpciones ?? []).every(g => g.some(cumplida));
+export function esALaVez(m: Pick<Materia, 'previasSimultaneas'>, numero: number): boolean {
+  return m.previasSimultaneas?.includes(numero) ?? false;
 }
 
-/** "A", "A o B", "A, B o C". */
-export function unirConO(partes: string[]): string {
-  return partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} o ${partes[partes.length - 1]}`;
+/**
+ * La regla para habilitar: todas las comunes y al menos una de cada grupo.
+ * `cursada` (ver `cumpleALaVez`) se usa solo para las que se pueden cursar a la vez.
+ */
+export function previasCumplidas(
+  m: ConPrevias,
+  cumplida: (numero: number) => boolean,
+  cursada: (numero: number) => boolean = () => false,
+): boolean {
+  const ok = (n: number) => cumplida(n) || (esALaVez(m, n) && cursada(n));
+  return m.previasNecesarias.every(ok) && (m.previasOpciones ?? []).every(g => g.some(ok));
 }
 
 /** Un grupo en texto: "A o B", o "A y B, o C". */
@@ -143,13 +167,20 @@ export function grupoCumplido<T>(g: GrupoPrevias<T>, cumplida: (x: T) => boolean
   return (g.juntas.length > 0 && g.juntas.every(cumplida)) || g.sueltas.some(cumplida);
 }
 
+/** Una previa sin cumplir. `aLaVez`: alcanza con empezar a cursarla. */
+export interface PreviaFaltante { numero: number; materia?: Materia; aLaVez?: true }
+
 export interface RequisitosFaltantes {
   /** Previas sin cumplir: número y, si existe, la materia. */
-  previas: { numero: number; materia?: Materia }[];
+  previas: PreviaFaltante[];
   /** Grupos sin cumplir, sin lo que ya está hecho. Solo está si falta alguno. */
-  opciones?: GrupoPrevias<{ numero: number; materia?: Materia }>[];
+  opciones?: GrupoPrevias<PreviaFaltante>[];
   /** Créditos que faltan (0 si alcanzan). */
   creditosFaltan: number;
+  /** Mínimos por tipo de formación sin alcanzar. Solo está si falta alguno. */
+  minimos?: MinimoEvaluado[];
+  /** Materias salvadas sin tipo, que no suman en esos mínimos. */
+  sinTipo?: number;
 }
 
 /**
@@ -157,14 +188,20 @@ export interface RequisitosFaltantes {
  * `estadoDe` y `creditos` vienen de calculos.ts (se pasan para no acoplar este módulo).
  */
 export function requisitosFaltantes(
-  materia: ConPrevias & Pick<Materia, 'creditosNecesarios'>,
+  materia: ConPrevias & Pick<Materia, 'creditosNecesarios' | 'creditosPorTipo'>,
   materias: Materia[],
   estadoDe: (m: Materia) => EstadoMateria,
   creditos: number,
   aprobadoHabilitaPrevias: boolean,
 ): RequisitosFaltantes {
-  const buscar = (numero: number) => ({ numero, materia: materias.find(m => m.numero === numero) });
-  const pendiente = (p: { materia?: Materia }) => !p.materia || !previaCumplida(estadoDe(p.materia), aprobadoHabilitaPrevias);
+  const buscar = (numero: number): PreviaFaltante => ({
+    numero, materia: materias.find(m => m.numero === numero), ...(esALaVez(materia, numero) ? { aLaVez: true } : {}),
+  });
+  const pendiente = (p: PreviaFaltante) => {
+    if (!p.materia) return true;
+    const estado = estadoDe(p.materia);
+    return !previaCumplida(estado, aprobadoHabilitaPrevias) && !(p.aLaVez && cumpleALaVez(estado));
+  };
   const previas = materia.previasNecesarias.map(buscar).filter(pendiente);
   const opciones = leerGrupos(materia.previasOpciones)
     .map(g => ({ juntas: g.juntas.map(buscar), sueltas: g.sueltas.map(buscar) }))
@@ -174,13 +211,16 @@ export function requisitosFaltantes(
       const juntas = g.juntas.filter(pendiente);
       return juntas.length === 2 ? { juntas, sueltas: g.sueltas } : { juntas: [], sueltas: [...juntas, ...g.sueltas] };
     });
+  const obtenidos = creditosPorTipo(materia.creditosPorTipo ? materias : [], estadoDe);
+  const minimos = evaluarMinimos(materia.creditosPorTipo, obtenidos).filter(m => m.faltan > 0);
   return {
     previas,
     ...(opciones.length > 0 ? { opciones } : {}),
     creditosFaltan: Math.max(0, materia.creditosNecesarios - creditos),
+    ...(minimos.length > 0 ? { minimos, sinTipo: obtenidos.sinTipo } : {}),
   };
 }
 
 export function faltanRequisitos(r: RequisitosFaltantes): boolean {
-  return r.previas.length > 0 || (r.opciones?.length ?? 0) > 0 || r.creditosFaltan > 0;
+  return r.previas.length > 0 || (r.opciones?.length ?? 0) > 0 || r.creditosFaltan > 0 || (r.minimos?.length ?? 0) > 0;
 }

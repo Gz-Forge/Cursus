@@ -11,6 +11,7 @@ import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useTema } from '../theme/ThemeContext';
 import { normalizarTipo } from '../utils/importExport';
+import { cambiarTipoEnMateria } from '../utils/minimosTipo';
 import { contarMateriasPorTipo, tiposFaltantesDeMaterias } from '../utils/formulario';
 import { TablaUmbrales } from '../components/TablaUmbrales';
 import { CampoNumerico } from '../components/CampoNumerico';
@@ -237,6 +238,13 @@ export function ConfigScreen() {
     setAcordeonBloques(p => ({ ...p, [key]: !p[key] }));
 
   const usoPorTipo = contarMateriasPorTipo(materias);
+
+  /** Renombra o quita (undefined) un tipo en las materias que lo tienen y en los mínimos que lo piden. */
+  const cambiarTipo = (viejo: string, nuevo: string | undefined) => {
+    const { materias: actuales, reemplazarMaterias } = useStore.getState();
+    const cambiadas = actuales.map(m => cambiarTipoEnMateria(m, viejo, nuevo));
+    if (cambiadas.some((m, i) => m !== actuales[i])) reemplazarMaterias(cambiadas);
+  };
 
   // Mantener presionado "+ Agregar" (3 s; clic derecho en web): suma los tipos que usan las materias y faltan en la lista.
   const botonAgregarTipoRef = useRef<View>(null);
@@ -910,9 +918,7 @@ export function ConfigScreen() {
                   return;
                 }
                 actualizarConfig({ tiposFormacion: config.tiposFormacion.map((t, j) => j === i ? nuevo : t) });
-                materias.filter(m => m.tipoFormacion === tipo).forEach(m =>
-                  guardarMateria({ ...m, tipoFormacion: nuevo })
-                );
+                cambiarTipo(tipo, nuevo);
                 setEditandoTipo(null);
               };
 
@@ -945,19 +951,19 @@ export function ConfigScreen() {
                   )}
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel={estaEditando ? 'Cancelar edición' : `Borrar tipo ${tipo}`} onPress={() => {
                     if (estaEditando) { setEditandoTipo(null); return; }
-                    const usadas = materias.filter(m => m.tipoFormacion === tipo).length;
+                    const usadas = materias.filter(m => m.tipoFormacion && normalizarTipo(m.tipoFormacion) === normalizarTipo(tipo)).length;
+                    const enMinimos = materias.filter(m => m.creditosPorTipo?.some(x => x.tipos.some(t => normalizarTipo(t) === normalizarTipo(tipo)))).length;
                     const eliminar = () => {
                       actualizarConfig({ tiposFormacion: config.tiposFormacion.filter((_, j) => j !== i) });
-                      if (usadas > 0) {
-                        materias.filter(m => m.tipoFormacion === tipo).forEach(m =>
-                          guardarMateria({ ...m, tipoFormacion: undefined })
-                        );
-                      }
+                      cambiarTipo(tipo, undefined);
                     };
-                    if (usadas > 0) {
+                    if (usadas > 0 || enMinimos > 0) {
                       showConfirm(
                         `¿Borrar «${tipo}»?`,
-                        `${usadas} materia${usadas !== 1 ? 's quedan' : ' queda'} sin tipo de formación.`,
+                        [
+                          usadas > 0 ? `${usadas} materia${usadas !== 1 ? 's quedan' : ' queda'} sin tipo de formación.` : '',
+                          enMinimos > 0 ? `${enMinimos} materia${enMinimos !== 1 ? 's lo piden' : ' lo pide'} en sus créditos mínimos: se quita de ahí.` : '',
+                        ].filter(Boolean).join('\n\n'),
                         eliminar,
                         { labelConfirmar: 'Borrar', destructivo: true },
                       );

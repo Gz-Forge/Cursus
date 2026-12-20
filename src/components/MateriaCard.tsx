@@ -8,7 +8,9 @@ import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { obtenerNotaFinal, calcularEstadoFinal, creditosAcumulados } from '../utils/calculos';
 import { partirCoincidencia } from '../utils/busqueda';
 import { hexOpacity } from '../utils/useFondoPantalla';
-import { grupoCumplido, leerGrupos, textoGrupo } from '../utils/previas';
+import { creditosPorTipo, evaluarMinimos, textoFaltan, textoTipos } from '../utils/minimosTipo';
+import { fmtNum } from '../utils/ayudas';
+import { cumpleALaVez, esALaVez, grupoCumplido, leerGrupos, previaCumplida, textoGrupo } from '../utils/previas';
 
 
 function badgeCreditos(materia: Materia, config: Config): string {
@@ -84,11 +86,10 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
 
   const previaDe = (num: number): RequisitoTarjeta => {
     const m = todasLasMaterias.find(x => x.numero === num);
-    const ok = m ? (
-      calcularEstadoFinal(m, config) === 'exonerado' ||
-      (config.aprobadoHabilitaPrevias && calcularEstadoFinal(m, config) === 'aprobado')
-    ) : false;
-    const nombre = m?.nombre ?? `Materia ${num}`;
+    const aLaVez = esALaVez(materia, num);
+    const est = m && calcularEstadoFinal(m, config);
+    const ok = !!est && (previaCumplida(est, config.aprobadoHabilitaPrevias) || (aLaVez && cumpleALaVez(est)));
+    const nombre = (m?.nombre ?? `Materia ${num}`) + (aLaVez ? ' (a la vez)' : '');
     return { num: String(num), nombre, numeroNombre: `${num} · ${nombre}`, ok };
   };
   const previasObj = [
@@ -109,11 +110,12 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
   const creditosFaltantes = materia.creditosNecesarios > 0
     ? Math.max(0, materia.creditosNecesarios - creditosAcum)
     : 0;
-  const mostrarAvisoCreditos =
-    creditosFaltantes > 0 &&
-    estado !== 'cursando' &&
-    estado !== 'aprobado' &&
-    estado !== 'exonerado';
+  const sinEmpezar = estado !== 'cursando' && estado !== 'aprobado' && estado !== 'exonerado';
+  const mostrarAvisoCreditos = creditosFaltantes > 0 && sinEmpezar;
+  const minimos = materia.creditosPorTipo
+    ? evaluarMinimos(materia.creditosPorTipo, creditosPorTipo(todasLasMaterias, m => calcularEstadoFinal(m, config)))
+    : [];
+  const minimosPendientes = sinEmpezar ? minimos.filter(m => m.faltan > 0) : [];
 
   const s = StyleSheet.create({
     tarjeta: {
@@ -201,6 +203,10 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
           <Text style={s.advertencia}>⚠️ Faltan {creditosFaltantes} créditos para cursarla</Text>
         )}
 
+        {(config.tarjetaAvisoCreditos ?? true) && minimosPendientes.map((m, i) => (
+          <Text key={i} style={s.advertencia}>⚠️ {textoFaltan(m, 2)}</Text>
+        ))}
+
       {expandida && (
         <TouchableOpacity activeOpacity={1} onPress={() => {}}>
         <View style={s.detalle}>
@@ -235,6 +241,17 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
               </View>
             );
           })()}
+
+          {(config.tarjetaCreditosExtendida ?? 'ambos') !== 'da' && minimos.length > 0 && (
+            <>
+              <Text style={[s.label, { marginTop: 6 }]}>Créditos por tipo de formación:</Text>
+              {minimos.map((m, i) => (
+                <Text key={i} style={s.valor}>
+                  {m.faltan === 0 ? '✅' : '❌'} {fmtNum(m.creditos)} de {textoTipos(m.tipos)} (tenés {fmtNum(m.tenes)})
+                </Text>
+              ))}
+            </>
+          )}
 
           {(config.tarjetaPrevias ?? 'todas') !== 'ninguna' && previasAMostrar.length > 0 && (
             <>

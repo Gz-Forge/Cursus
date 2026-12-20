@@ -90,9 +90,10 @@ export function restaurarMateria(actuales: Materia[], antes: Materia[], borrada:
     numero,
     ...cambiarPrevias(borrada, n => numeroDe.get(idDe.get(n) ?? '')),
   };
-  const mismas = (a: Pick<Materia, 'previasNecesarias' | 'previasOpciones'>, b: typeof a) => {
+  const mismas = (a: Pick<Materia, 'previasNecesarias' | 'previasOpciones' | 'previasSimultaneas'>, b: typeof a) => {
     const clave = (x: typeof a) => [x.previasNecesarias, ...(x.previasOpciones ?? [])]
-      .map((l, i) => `${i === 0 ? 'c' : 'g'}${[...l].sort((p, q) => p - q).join(',')}`).sort().join('|');
+      .map((l, i) => `${i === 0 ? 'c' : 'g'}${[...l].sort((p, q) => p - q).join(',')}`).sort().join('|')
+      + `|v${[...(x.previasSimultaneas ?? [])].sort((p, q) => p - q).join(',')}`;
     return clave(a) === clave(b);
   };
   const teniaGrupo = new Map(antes.filter(m => m.id !== borrada.id).map(m => [m.id, m]));
@@ -120,7 +121,10 @@ export function restaurarMateria(actuales: Materia[], antes: Materia[], borrada:
       }
     }
     return comunes === m.previasNecesarias && grupos === (m.previasOpciones ?? grupos) ? m
-      : { ...m, ...ordenarPrevias(comunes, grupos) };
+      : { ...m, ...ordenarPrevias(comunes, grupos, [
+        ...(m.previasSimultaneas ?? []),
+        ...(previa?.previasSimultaneas?.includes(borrada.numero) ? [numero] : []),
+      ]) };
   });
   return renumerarMaterias([...lista, vuelta], vuelta);
 }

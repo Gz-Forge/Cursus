@@ -1,9 +1,9 @@
 import { Materia } from '../types';
-import { GrupoPrevias, leerGrupos, todasLasPrevias } from './previas';
+import { esALaVez, GrupoPrevias, leerGrupos, todasLasPrevias } from './previas';
 
 /** Cálculos del Mapa de previas. Funciones puras: toleran previas circulares y números que no existen. */
 
-type Nodo = Pick<Materia, 'id' | 'numero' | 'previasNecesarias' | 'previasOpciones'>;
+type Nodo = Pick<Materia, 'id' | 'numero' | 'previasNecesarias' | 'previasOpciones' | 'previasSimultaneas'>;
 
 export interface Cadena<T> {
   previas: T[];
@@ -72,17 +72,24 @@ export interface Camino<T> {
   circular: boolean;
   /** Para las que se eligieron de un grupo: con qué otras opciones (una materia, o dos juntas) se cumple. Solo está si hay. */
   alternativas?: Map<string, T[][]>;
+  /** Las que faltan pero se pueden cursar junto con la materia: no están en `etapas` ni en `faltan`. Solo está si hay. */
+  aLaVez?: T[];
 }
 
 /**
  * Qué falta cumplir, y en qué orden, para poder cursar una materia. Mira solo las previas.
  * De cada grupo sin cumplir cuenta una sola opción: la que suma menos materias pendientes.
+ * `cursada` (ver `cumpleALaVez`) vale solo para las previas que se pueden cursar a la vez.
  */
-export function caminoA<T extends Nodo>(materias: T[], id: string, cumplida: (m: T) => boolean): Camino<T> | null {
+export function caminoA<T extends Nodo>(
+  materias: T[], id: string, cumplida: (m: T) => boolean, cursada: (m: T) => boolean = () => false,
+): Camino<T> | null {
   const meta = materias.find(m => m.id === id);
   if (!meta) return null;
   const buscar = buscador(materias);
-  const comunes = (m: T) => buscar(m, m.previasNecesarias);
+  /** ¿`p` ya le alcanza a `m`? */
+  const alcanza = (m: T, p: T) => cumplida(p) || (esALaVez(m, p.numero) && cursada(p));
+  const comunes = (m: T) => buscar(m, m.previasNecesarias).filter(p => cumplida(p) || !alcanza(m, p));
   const alternativas = new Map<string, T[][]>();
   const elegidas = new Map<T, T[]>();
   const sinCumplidas = (vecinos: (m: T) => T[]) => (m: T) => (m !== meta && cumplida(m) ? [] : vecinos(m));
@@ -109,11 +116,11 @@ export function caminoA<T extends Nodo>(materias: T[], id: string, cumplida: (m:
         ...(juntas.length === 2 ? [juntas] : []),
         ...porNumero(buscar(m, g.sueltas)).map(o => [o]),
       ];
-      if (opciones.length === 0 || opciones.some(o => o.every(cumplida))) continue;
+      if (opciones.length === 0 || opciones.some(o => o.every(p => alcanza(m, p)))) continue;
       const pick = opciones.map(o => ({ o, c: costo(o) })).reduce((a, b) => (b.c < a.c ? b : a)).o;
       const otras = opciones.filter(o => o !== pick);
       for (const p of pick) {
-        if (cumplida(p)) continue;
+        if (alcanza(m, p)) continue;
         if (!picks.includes(p)) picks.push(p);
         // Si otra materia la pide sí o sí, no hay nada para elegir.
         if (!obligadas.has(p) && otras.length > 0) alternativas.set(p.id, [...(alternativas.get(p.id) ?? []), ...otras]);
@@ -127,20 +134,34 @@ export function caminoA<T extends Nodo>(materias: T[], id: string, cumplida: (m:
   const previas = (m: T) => [...new Set([...comunes(m), ...opcionesCumplidas(m), ...elegir(m)])];
   // Las previas de una materia ya cumplida no hacen falta.
   let pendientes = [...alcanzar(meta, m => (m !== meta && cumplida(m) ? [] : previas(m)))].filter(m => !cumplida(m));
+  // Las que solo hacen falta "a la vez" que la meta (o que otra de estas) no van antes.
+  let juntas = new Set(pendientes);
+  for (let antes = -1; antes !== juntas.size;) {
+    antes = juntas.size;
+    juntas = new Set([...juntas].filter(p => [meta, ...pendientes].every(m =>
+      m === p || !previas(m).includes(p) || (esALaVez(m, p.numero) && (m === meta || juntas.has(m))))));
+  }
+  pendientes = pendientes.filter(m => !juntas.has(m));
   const faltan = pendientes.length;
   const yaCumplidas = [...alcanzar(meta, previas)].filter(cumplida).length;
   const etapas: T[][] = [];
   let circular = false;
   while (pendientes.length > 0) {
     const faltantes = new Set(pendientes);
-    let etapa = pendientes.filter(m => previas(m).every(p => !faltantes.has(p)));
+    let etapa = pendientes.filter(m => previas(m).every(p => !faltantes.has(p) || esALaVez(m, p.numero)));
+    // Una previa "a la vez" puede ir en la misma etapa, pero no en una posterior.
+    for (let antes = -1; antes !== etapa.length;) {
+      antes = etapa.length;
+      const enEtapa = new Set(etapa);
+      etapa = etapa.filter(m => previas(m).every(p => !faltantes.has(p) || enEtapa.has(p)));
+    }
     if (etapa.length === 0) { etapa = pendientes; circular = true; }
     etapas.push(porNumero(etapa));
     const hechas = new Set(etapa);
     pendientes = pendientes.filter(m => !hechas.has(m));
   }
-  const enCamino = new Map([...alternativas].filter(([idM]) => etapas.some(e => e.some(m => m.id === idM))));
-  return { etapas, faltan, yaCumplidas, circular, ...(enCamino.size > 0 ? { alternativas: enCamino } : {}) };
+  const enCamino = new Map([...alternativas].filter(([idM]) => [...juntas, ...etapas.flat()].some(m => m.id === idM)));
+  return { etapas, faltan, yaCumplidas, circular, ...(enCamino.size > 0 ? { alternativas: enCamino } : {}), ...(juntas.size > 0 ? { aLaVez: porNumero(juntas) } : {}) };
 }
 
 // ── Dibujo de la vista Completo ───────────────────────────────────────────────

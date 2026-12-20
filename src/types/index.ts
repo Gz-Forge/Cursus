@@ -82,6 +82,12 @@ export interface BloqueHorario {
   descripcion?: string; // descripción libre (opcional, máx. 150 caracteres)
 }
 
+/** 2.2.0: créditos mínimos sumando las materias salvadas de estos tipos de formación. */
+export interface MinimoTipo {
+  creditos: number;
+  tipos: string[];
+}
+
 export interface Materia {
   id: string;
   numero: number;
@@ -89,9 +95,13 @@ export interface Materia {
   semestre: number;
   creditosQueDA: number;
   creditosNecesarios: number;    // créditos acumulados para poder cursarla
+  /** 2.2.0: mínimos por tipo de formación. Se exigen además de creditosNecesarios. */
+  creditosPorTipo?: MinimoTipo[];
   previasNecesarias: number[];   // números de otras materias
   /** 2.2.0: grupos "al menos una de estas" (números de materias). Se exigen además de previasNecesarias. */
   previasOpciones?: number[][];
+  /** 2.2.0: de las previas y opciones, las que se pueden cursar a la vez: alcanza con estar cursándolas. */
+  previasSimultaneas?: number[];
   esPreviaDe: number[];          // números de materias que desbloquea (solo previas comunes, no opciones)
   cursando: boolean;             // fuerza estado 'cursando' sin importar la nota
   usarNotaManual: boolean;

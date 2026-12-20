@@ -4,6 +4,7 @@ import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { Materia } from '../types';
 import { RequisitosFaltantes } from '../utils/previas';
+import { avisoSinTipo, textoFaltan } from '../utils/minimosTipo';
 
 interface Props {
   /** null = cerrado */
@@ -22,14 +23,17 @@ interface Props {
 export function AvisoRequisitosModal({ faltantes, labelCursando, onCancelar, onMarcarIgual, onVer }: Props) {
   const tema = useTema();
   const visible = faltantes !== null;
-  const fila = ({ numero, materia }: RequisitosFaltantes['previas'][number]) => (
+  const fila = ({ numero, materia, aLaVez }: RequisitosFaltantes['previas'][number]) => (
     <View
       key={numero}
       style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 4 }}
     >
-      <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }} numberOfLines={2}>
-        {numero} · {materia?.nombre ?? 'Materia no encontrada'}
-      </Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: tema.texto, fontSize: 14 }} numberOfLines={2}>
+          {numero} · {materia?.nombre ?? 'Materia no encontrada'}
+        </Text>
+        {aLaVez && <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>Alcanza con cursarla a la vez</Text>}
+      </View>
       {onVer && materia && (
         <TouchableOpacity onPress={() => onVer(materia)} accessibilityRole="button" accessibilityLabel={`Ver ${materia.nombre}`} style={{ paddingLeft: 10, paddingVertical: 2 }}>
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Ver ›</Text>
@@ -50,6 +54,12 @@ export function AvisoRequisitosModal({ faltantes, labelCursando, onCancelar, onM
               <Text style={{ color: tema.texto, fontSize: 14, marginBottom: 8 }}>
                 • Faltan {faltantes.creditosFaltan} {faltantes.creditosFaltan === 1 ? 'crédito' : 'créditos'}
               </Text>
+            )}
+            {faltantes?.minimos?.map((m, i) => (
+              <Text key={i} style={{ color: tema.texto, fontSize: 14, marginBottom: 8 }}>• {textoFaltan(m)}</Text>
+            ))}
+            {!!faltantes?.sinTipo && (
+              <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 8 }}>{avisoSinTipo(faltantes.sinTipo)}</Text>
             )}
             {faltantes && faltantes.previas.length > 0 && (
               <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>

@@ -18,7 +18,8 @@ import { requisitosFaltantes, faltanRequisitos, previasCumplidas, RequisitosFalt
 import { AgregarMateriaModal } from '../components/AgregarMateriaModal';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
-import { creditosAcumulados, materiasDisponibles, numerosCumplidos, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
+import { creditosPorTipo, minimosCumplidos } from '../utils/minimosTipo';
+import { creditosAcumulados, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
 import { jsonAMaterias, combinarTipos } from '../utils/importExport';
 import { importarCarrera } from '../utils/importExportNative';
@@ -146,11 +147,14 @@ export function CarreraScreen() {
   // Gating real (créditos/previas para poder cursar)
   const creditosParaHabilitar = creditosAcumulados(materias, config);
   const aprobadasParaHabilitar = numerosCumplidos(materias, config);
+  const cursadasParaHabilitar = numerosCursados(materias, config);
+  const creditosPorTipoParaHabilitar = creditosPorTipo(materias, m => calcularEstadoFinal(m, config));
   // Lista + total de "Materias disponibles"
   const listaDisponiblesMostradas = materias
     .filter(m => {
-      const previasOk = previasCumplidas(m, p => aprobadasParaHabilitar.has(p));
-      const creditosOk = creditosParaHabilitar >= m.creditosNecesarios;
+      const previasOk = previasCumplidas(m, p => aprobadasParaHabilitar.has(p), p => cursadasParaHabilitar.has(p));
+      const creditosOk = creditosParaHabilitar >= m.creditosNecesarios
+        && minimosCumplidos(m.creditosPorTipo, creditosPorTipoParaHabilitar);
       if (!previasOk || !creditosOk) return false;
       return estadoCuentaComoDisponible(calcularEstadoFinal(m, config), opcionesDisponibles);
     })

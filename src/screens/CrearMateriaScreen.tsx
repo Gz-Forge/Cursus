@@ -44,6 +44,7 @@ import { faltasMaxEfectivas } from '../utils/asistencia';
 import { registrarUso, quitarUltimoUso } from '../utils/oportunidades';
 import { horariosSugeridos, horariosOcupados } from '../utils/horarioSelector';
 import { SelectorDesplegable } from '../components/SelectorDesplegable';
+import { MinimosTipoEditor } from '../components/MinimosTipoEditor';
 import { PreviasEditor } from '../components/PreviasEditor';
 import { MedidorAsistencia } from '../components/MedidorAsistencia';
 import { AvisoRequisitosModal } from '../components/AvisoRequisitosModal';
@@ -739,6 +740,13 @@ export function CrearMateriaScreen() {
           />
         </View>
         </View>
+        <MinimosTipoEditor
+          minimos={form.creditosPorTipo}
+          onCambiar={creditosPorTipo => setForm(f => ({ ...f, creditosPorTipo }))}
+          materias={materias}
+          config={config}
+          excluirId={form.id}
+        />
 
         <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>TIPO DE FORMACIÓN</Text>
         <SelectorTipoFormacion
@@ -752,7 +760,8 @@ export function CrearMateriaScreen() {
         <PreviasEditor
           previas={form.previasNecesarias}
           opciones={form.previasOpciones}
-          onCambiar={(previas, opciones) => setForm(f => ({ ...f, ...ordenarPrevias(previas, opciones) }))}
+          simultaneas={form.previasSimultaneas}
+          onCambiar={(previas, opciones, simultaneas) => setForm(f => ({ ...f, ...ordenarPrevias(previas, opciones, simultaneas) }))}
           materias={materias}
           config={config}
           excluirId={form.id}

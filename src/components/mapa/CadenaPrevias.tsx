@@ -3,6 +3,9 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Config, Materia } from '../../types';
 import { useTema } from '../../theme/ThemeContext';
 import { cadenaDe } from '../../utils/mapaPrevias';
+import { esALaVez } from '../../utils/previas';
+import { fmtNum } from '../../utils/ayudas';
+import { textoTipos } from '../../utils/minimosTipo';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
 
 interface Props {
@@ -57,7 +60,10 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
   const opciones = cadena.opciones ?? [];
   const pide = cadena.previas.length > 0 || opciones.length > 0;
   const union = <View style={{ width: 2, height: 14, backgroundColor: tema.acentoLineas ?? tema.acento, alignSelf: 'center' }} />;
-  const filas = (l: Materia[]) => l.map(m => <FilaMateria key={m.id} materia={m} config={config} onPress={() => ir(m.id)} />);
+  const filas = (l: Materia[], aLaVez: (m: Materia) => boolean = () => false) => l.map(m => (
+    <FilaMateria key={m.id} materia={m} config={config} onPress={() => ir(m.id)} nota={aLaVez(m) ? 'Se puede cursar a la vez' : undefined} />
+  ));
+  const pideALaVez = (m: Materia) => esALaVez(materia, m.numero);
   const desplegar = (abierto: boolean, alternar: () => void, texto: string, cantidad: number) => (
     <TouchableOpacity
       onPress={alternar}
@@ -89,20 +95,20 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
         </>
       )}
       {(cadena.previas.length > 0 || !pide) && titulo(pide ? 'Necesita tener antes' : 'No pide previas')}
-      {filas(cadena.previas)}
+      {filas(cadena.previas, pideALaVez)}
       {opciones.map((g, i) => (
         <View key={i}>
           {titulo(`${cadena.previas.length > 0 || i > 0 ? 'Y' : 'Necesita'} ${g.juntas.length > 0 ? 'una de estas dos opciones' : 'al menos una de estas'}`)}
           <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: tema.borde, borderRadius: 10, padding: 6, paddingBottom: 0 }}>
             {g.juntas.length > 0 && (
               <>
-                {filas(g.juntas.slice(0, 1))}
+                {filas(g.juntas.slice(0, 1), pideALaVez)}
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center', marginBottom: 6 }}>y</Text>
-                {filas(g.juntas.slice(1))}
+                {filas(g.juntas.slice(1), pideALaVez)}
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center', marginBottom: 6 }}>— o solo —</Text>
               </>
             )}
-            {filas(g.sueltas)}
+            {filas(g.sueltas, pideALaVez)}
           </View>
         </View>
       ))}
@@ -110,11 +116,14 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
       <MateriaCentral
         materia={materia}
         config={config}
-        detalle={materia.creditosNecesarios > 0 ? `Pide ${materia.creditosNecesarios} créditos` : undefined}
+        detalle={[
+          materia.creditosNecesarios > 0 ? `Pide ${fmtNum(materia.creditosNecesarios)} créditos` : '',
+          ...(materia.creditosPorTipo ?? []).map(m => `Pide ${fmtNum(m.creditos)} créditos de ${textoTipos(m.tipos)}`),
+        ].filter(Boolean).join('\n')}
       />
       {cadena.habilita.length > 0 && union}
       {titulo(cadena.habilita.length > 0 ? 'Habilita directamente' : 'No es previa de ninguna')}
-      {filas(cadena.habilita)}
+      {filas(cadena.habilita, m => esALaVez(m, materia.numero))}
       {cadena.habilitaIndirectas.length > 0 && (
         <>
           {desplegar(verDespues, () => setVerDespues(v => !v), 'Ver lo que se abre más adelante', cadena.habilitaIndirectas.length)}

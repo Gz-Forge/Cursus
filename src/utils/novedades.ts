@@ -62,6 +62,8 @@ export const NOVEDADES: NovedadesVersion[] = [
         'Tutorial guiado para aprender a usar la app paso a paso, con un perfil de ejemplo que no toca tus datos.',
         'Previas "una u otra": si tu plan acepta Física 2 o Física 3, cargá las dos y alcanza con una.',
         'También podés pedir dos materias juntas, o bien otra sola: el botón entre las dos primeras cambia entre "y" y "o".',
+        'Previas que se cursan a la vez: tocá una previa al editar la materia y marcala. Alcanza con estar cursándola.',
+        'Créditos mínimos por tipo de formación: si una materia pide, por ejemplo, 40 créditos de Básicas, la app te dice cuántos te faltan.',
       ),
       ...mejora(
         'Al salir de Crear materia con los datos completos, la app pregunta si querés guardarla.',

@@ -60,7 +60,7 @@ export function ejemploAprobadoHabilita(
   let previa = 'Cálculo I';
   let materia = 'Cálculo II';
   for (const m of materias) {
-    const p = m.previasNecesarias.length === 1 && !m.previasOpciones?.length
+    const p = m.previasNecesarias.length === 1 && !m.previasOpciones?.length && !m.previasSimultaneas?.length
       ? materias.find(x => x.numero === m.previasNecesarias[0])
       : undefined;
     if (p) { previa = p.nombre; materia = m.nombre; break; }

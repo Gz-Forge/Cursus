@@ -1,6 +1,9 @@
-import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, TopeOpcional, UsoOportunidad } from '../types';
+import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, MinimoTipo, TopeOpcional, UsoOportunidad } from '../types';
 import { generarPromptHorario } from './horarioImportExport';
-import { traducirPrevias } from './previas';
+import { esALaVez, ordenarPrevias, todasLasPrevias, traducirPrevias } from './previas';
+import { limpiarMinimos, normalizarTipo } from './minimosTipo';
+
+export { normalizarTipo };
 
 export type ModuloIA = 'carrera' | 'horarios' | 'evaluaciones' | 'config' | 'colores';
 
@@ -29,7 +32,7 @@ Formato que reconoce la app:
   },
   ...
 ]
-Si una materia trae "previas_una_de" (grupos donde alcanza con una, ej: [["Física 2", "Física 3"]]), conservalo.
+Si una materia trae "previas_una_de" (grupos donde alcanza con una, ej: [["Física 2", "Física 3"]]), "previas_a_la_vez" (previas que se pueden cursar al mismo tiempo, ej: ["Física 2"]) o "creditos_por_tipo" (créditos mínimos por tipo de formación, ej: [{ "creditos": 40, "tipos": ["Básica"] }]), conservalos.
 
 ⚠️ IMPORTANTE: Entregá el resultado final como un archivo .json para descargar — NO pegues el contenido en el chat.
 
@@ -45,8 +48,10 @@ Formato: array de objetos. Campos obligatorios:
 Campos opcionales (omitir si no aplican):
 - creditos_da (número): créditos que otorga al aprobarla
 - creditos_necesarios (número): créditos acumulados necesarios para cursarla
+- creditos_por_tipo (array): solo si el plan pide créditos de ciertas áreas. Cada mínimo suma los créditos de las materias de esos tipo_formacion, ej: [{ "creditos": 40, "tipos": ["Básica", "Específica"] }]
 - previas (array de strings): nombres exactos de las materias previas necesarias para poder cursar ESTA materia
 - previas_una_de (array de grupos de nombres): solo si el plan da a elegir ("A o B"). Alcanza con una de cada grupo, ej: [["Física 2", "Física 3"]]. Esas materias no van en previas. "A y B juntas, o C" se escribe [["A", "C"], ["B", "C"]]
+- previas_a_la_vez (array de strings): previas que se pueden cursar al mismo tiempo que ESTA materia (correquisitos). Van acá en lugar de en previas
 - numero (número): solo si querés mantener un orden fijo
 - tipo_formacion (string): categoría de la materia (ej: "Básica", "Específica", "Electiva")
 
@@ -68,8 +73,11 @@ export interface MateriaJson {
   semestre: number;
   creditos_da?: number;
   creditos_necesarios?: number;
+  creditos_por_tipo?: MinimoTipo[]; // mínimos por tipo de formación (creditosPorTipo)
   previas?: string[];   // nombres de las materias previas necesarias para cursar esta materia (previasNecesarias)
   previas_una_de?: string[][]; // grupos "al menos una de estas" (previasOpciones)
+  /** Las que se pueden cursar a la vez. Van acá y no en `previas`, para que una versión anterior no las exija salvadas. */
+  previas_a_la_vez?: string[];
   numero?: number;      // si ausente se auto-asigna por orden de semestre
   tipo_formacion?: string;
   bloques?: Array<{
@@ -82,14 +90,6 @@ export interface MateriaJson {
   }>;
   evaluaciones?: Evaluacion[];
   historialOportunidades?: UsoOportunidad[]; // 2.0.0: solo en exportación completa
-}
-
-export function normalizarTipo(t: string): string {
-  return t.trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '');
 }
 
 const MAX_TIPOS_FORMACION = 50;
@@ -139,7 +139,7 @@ export function sanitizarTipos(raw: unknown): string[] {
 export function combinarTipos(
   existentes: string[],
   tiposArchivo: string[],
-  materiasJson: Pick<MateriaJson, 'tipo_formacion'>[],
+  materiasJson: Pick<MateriaJson, 'tipo_formacion' | 'creditos_por_tipo'>[],
 ): string[] {
   const out = [...existentes];
   const vistos = new Set(out.map(normalizarTipo));
@@ -154,6 +154,7 @@ export function combinarTipos(
   };
   tiposArchivo.forEach(agregar);
   materiasJson.forEach(m => agregar(m.tipo_formacion));
+  materiasJson.forEach(m => limpiarMinimos(m.creditos_por_tipo)?.forEach(x => x.tipos.forEach(agregar)));
   return out;
 }
 
@@ -254,8 +255,19 @@ export function normalizarEvaluacionesImportadas(evaluaciones: Evaluacion[]): Ev
 }
 
 /** Pasa las previas de un JSON (nombres) a números. Los nombres que no existen se descartan. */
-function resolverPrevias(d: Pick<MateriaJson, 'previas' | 'previas_una_de'> | undefined, numeroDe: (nombre: string) => number | undefined) {
-  return traducirPrevias(d?.previas ?? [], d?.previas_una_de, numeroDe);
+function resolverPrevias(
+  d: Pick<MateriaJson, 'previas' | 'previas_una_de' | 'previas_a_la_vez'> | undefined,
+  numeroDe: (nombre: string) => number | undefined,
+) {
+  return unirPrevias(d?.previas ?? [], d?.previas_una_de, d?.previas_a_la_vez ?? [], numeroDe);
+}
+
+/** Las de `aLaVez` que no están en un grupo son previas comunes, marcadas. */
+function unirPrevias<T>(previas: T[], unaDe: T[][] | undefined, aLaVez: T[], numeroDe: (x: T) => number | undefined) {
+  const base = traducirPrevias(previas, unaDe, numeroDe);
+  const marcadas = [...new Set(aLaVez.map(numeroDe))].filter((n): n is number => n !== undefined);
+  const mencionadas = todasLasPrevias(base);
+  return ordenarPrevias([...base.previasNecesarias, ...marcadas.filter(n => !mencionadas.includes(n))], base.previasOpciones, marcadas);
 }
 
 export function jsonAMaterias(datos: MateriaJson[], oportunidadesDefault: number): Materia[] {
@@ -312,6 +324,8 @@ export function jsonAMaterias(datos: MateriaJson[], oportunidadesDefault: number
         }) as Evaluacion[]
       : [];
 
+    const minimos = limpiarMinimos(d.creditos_por_tipo);
+
     return {
       id: `importada_${d.numero}_${i}`,
       numero: d.numero!,
@@ -319,6 +333,7 @@ export function jsonAMaterias(datos: MateriaJson[], oportunidadesDefault: number
       semestre: d.semestre,
       creditosQueDA: d.creditos_da ?? 0,
       creditosNecesarios: d.creditos_necesarios ?? 0,
+      ...(minimos ? { creditosPorTipo: minimos } : {}),
       ...resolverPrevias(d, nombre => nombreANumero.get(nombre.trim())),
       esPreviaDe: [],
       cursando: false,
@@ -457,8 +472,10 @@ Cada elemento del array representa una materia con esta estructura:
   "semestre": 1,
   "creditos_da": 6,
   "creditos_necesarios": 0,
+  "creditos_por_tipo": [{ "creditos": 40, "tipos": ["Básica", "Específica"] }],
   "previas": ["Nombre de materia prerequisito"],
   "previas_una_de": [["Opción A", "Opción B"]],
+  "previas_a_la_vez": ["Materia que se puede cursar al mismo tiempo"],
   "tipo_formacion": "Básica",
   "bloques": [
     { "fecha": "2026-03-15", "horaInicio": 480, "horaFin": 600, "tipo": "teorica", "salon": "Aula 3", "descripcion": "Repaso del tema 3" }
@@ -484,7 +501,7 @@ Reglas para "evaluaciones":
 - En grupos, "reparto": "equitativo" (por defecto) o "individual". Con "individual", cada prueba lleva "peso" (% de la materia) y la suma no debe superar el pesoEnMateria del grupo.
 - Ejemplo: { "id": "ev2", "tipo": "simple", "nombre": "Trabajo extra", "pesoEnMateria": 10, "opcional": true, "topeOpcional": { "tipo": "porcentaje", "valor": 70 }, "tipoNota": "numero", "nota": null, "notaMaxima": 10 }
 
-Campos opcionales por materia: creditos_da, creditos_necesarios, previas, previas_una_de (grupos donde alcanza con una), tipo_formacion, bloques, evaluaciones.
+Campos opcionales por materia: creditos_da, creditos_necesarios, creditos_por_tipo (créditos mínimos sumando las materias de esos tipo_formacion), previas, previas_una_de (grupos donde alcanza con una), previas_a_la_vez (las que se pueden cursar al mismo tiempo; no van en previas), tipo_formacion, bloques, evaluaciones.
 
 ════════════════════════════
 SECCIÓN "config" (objeto)
@@ -645,8 +662,16 @@ function validarItemsMateriaJson(datos: MateriaJson[]): void {
     if (d.creditos_necesarios !== undefined && (typeof d.creditos_necesarios !== 'number' || !isFinite(d.creditos_necesarios) || d.creditos_necesarios < 0)) {
       throw new Error(`Materia "${d.nombre}": "creditos_necesarios" debe ser un número >= 0.`);
     }
+    if (d.creditos_por_tipo !== undefined && (!Array.isArray(d.creditos_por_tipo)
+      || !d.creditos_por_tipo.every(x => x && typeof x.creditos === 'number' && isFinite(x.creditos) && x.creditos >= 0
+        && Array.isArray(x.tipos) && x.tipos.every(t => typeof t === 'string')))) {
+      throw new Error(`Materia "${d.nombre}": "creditos_por_tipo" debe ser un array de { "creditos": número, "tipos": [nombres] }.`);
+    }
     if (d.previas !== undefined && (!Array.isArray(d.previas) || !d.previas.every(p => typeof p === 'string'))) {
       throw new Error(`Materia "${d.nombre}": "previas" debe ser un array de nombres.`);
+    }
+    if (d.previas_a_la_vez !== undefined && (!Array.isArray(d.previas_a_la_vez) || !d.previas_a_la_vez.every(p => typeof p === 'string'))) {
+      throw new Error(`Materia "${d.nombre}": "previas_a_la_vez" debe ser un array de nombres.`);
     }
     if (d.previas_una_de !== undefined && (!Array.isArray(d.previas_una_de)
       || !d.previas_una_de.every(g => Array.isArray(g) && g.every(p => typeof p === 'string')))) {
@@ -718,11 +743,13 @@ export function mergeImportar(
       semestre: d.semestre,
       creditosQueDA: d.creditos_da ?? existing.creditosQueDA,
       creditosNecesarios: d.creditos_necesarios ?? existing.creditosNecesarios,
+      creditosPorTipo: d.creditos_por_tipo !== undefined ? limpiarMinimos(d.creditos_por_tipo) : existing.creditosPorTipo,
       tipoFormacion: d.tipo_formacion ?? existing.tipoFormacion,
       // Sin el campo en el JSON se conservan las actuales (igual que con los créditos).
-      ...traducirPrevias<string | number>(
-        d.previas ?? existing.previasNecesarias,
+      ...unirPrevias<string | number>(
+        d.previas ?? existing.previasNecesarias.filter(n => !esALaVez(existing, n)),
         d.previas_una_de ?? existing.previasOpciones,
+        d.previas_a_la_vez ?? existing.previasSimultaneas ?? [],
         x => (typeof x === 'number' ? x : numeroDe(x)),
       ),
     };
@@ -776,13 +803,17 @@ export function previsualizarImportacion(
   const nombresPrevias = (m: Materia, lista: Materia[]): string => {
     const porNumero = new Map<number, string>(lista.map(x => [x.numero, key(x.nombre)]));
     const nombres = (l: number[]) => l.map(n => porNumero.get(n)).filter((n): n is string => n !== undefined).sort().join('|');
-    return [nombres(m.previasNecesarias), ...(m.previasOpciones ?? []).map(nombres).sort()].join('||');
+    return [nombres(m.previasNecesarias), nombres(m.previasSimultaneas ?? []), ...(m.previasOpciones ?? []).map(nombres).sort()].join('||');
   };
+
+  const claveMinimos = (m: Materia) => (m.creditosPorTipo ?? [])
+    .map(x => [x.creditos, ...x.tipos.map(normalizarTipo).sort()].join('|')).sort().join('||');
 
   const cambio = (a: Materia, r: Materia): boolean =>
     a.semestre !== r.semestre ||
     a.creditosQueDA !== r.creditosQueDA ||
     a.creditosNecesarios !== r.creditosNecesarios ||
+    claveMinimos(a) !== claveMinimos(r) ||
     (a.tipoFormacion ?? '') !== (r.tipoFormacion ?? '') ||
     nombresPrevias(a, actuales) !== nombresPrevias(r, resultado);
 
@@ -830,14 +861,17 @@ export function materiasAJson(materias: Materia[]): MateriaJson[] {
 
   return materias.map(m => {
     const nombres = (l: number[]) => l.map(num => numeroANombre.get(num)).filter((n): n is string => n !== undefined);
-    const previas = nombres(m.previasNecesarias);
+    const previas = nombres(m.previasNecesarias.filter(n => !esALaVez(m, n)));
+    const aLaVez = nombres(m.previasSimultaneas ?? []);
     const unaDe = (m.previasOpciones ?? []).map(nombres).filter(g => g.length > 0);
 
     const entry: MateriaJson = { nombre: m.nombre, semestre: m.semestre, numero: m.numero };
     if (m.creditosQueDA !== 0) entry.creditos_da = m.creditosQueDA;
     if (m.creditosNecesarios !== 0) entry.creditos_necesarios = m.creditosNecesarios;
+    if (m.creditosPorTipo?.length) entry.creditos_por_tipo = m.creditosPorTipo.map(({ creditos, tipos }) => ({ creditos, tipos }));
     if (previas.length > 0) entry.previas = previas;
     if (unaDe.length > 0) entry.previas_una_de = unaDe;
+    if (aLaVez.length > 0) entry.previas_a_la_vez = aLaVez;
     if (m.tipoFormacion) entry.tipo_formacion = m.tipoFormacion;
     return entry;
   });
@@ -1475,8 +1509,10 @@ export function generarPromptCombinado(
       camposMateriaPartes.push(
         `  "creditos_da": 6,          // opcional`,
         `  "creditos_necesarios": 0,  // opcional`,
+        `  "creditos_por_tipo": [{ "creditos": 40, "tipos": ["Básica", "Específica"] }],  // opcional: mínimo sumando las materias de esos tipo_formacion`,
         `  "previas": ["Nombre de prerequisito"],  // opcional`,
         `  "previas_una_de": [["Opción A", "Opción B"]],  // opcional: alcanza con una de cada grupo`,
+        `  "previas_a_la_vez": ["Materia que se puede cursar al mismo tiempo"],  // opcional: no va en previas`,
         `  "tipo_formacion": "Básica",             // opcional`,
       );
     }
@@ -1532,7 +1568,7 @@ ${camposMateriaPartes.join('\n')}
 
 ${reglasPartes.join('\n')}
 
-Campos opcionales por materia: creditos_da, creditos_necesarios, previas, previas_una_de, tipo_formacion${modulos.has('horarios') ? ', bloques' : ''}${modulos.has('evaluaciones') ? ', evaluaciones' : ''}.`;
+Campos opcionales por materia: creditos_da, creditos_necesarios, creditos_por_tipo, previas, previas_una_de, previas_a_la_vez, tipo_formacion${modulos.has('horarios') ? ', bloques' : ''}${modulos.has('evaluaciones') ? ', evaluaciones' : ''}.`;
   }
 
   let seccionConfig = '';

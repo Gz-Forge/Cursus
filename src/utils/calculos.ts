@@ -1,6 +1,7 @@
 import { Config, EstadoMateria, Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion, TipoNota, TopeOpcional } from '../types';
 import { plazoAplica, plazoVencido, aniosDePlazo, fechaIsoLocal } from './plazoExamen';
-import { cambiarPrevias, previasCumplidas } from './previas';
+import { cambiarPrevias, cumpleALaVez, previasCumplidas } from './previas';
+import { creditosPorTipo, minimosCumplidos } from './minimosTipo';
 
 export type UmbralesTope = Pick<Config, 'umbralPorExamen' | 'umbralAprobacion' | 'umbralExoneracion' | 'usarEstadoAprobado'>;
 
@@ -311,14 +312,21 @@ export function numerosCumplidos(materias: Materia[], config: Config): Set<numbe
   );
 }
 
+/** Números de las materias que alcanzan para una previa que se puede cursar a la vez. */
+export function numerosCursados(materias: Materia[], config: Config): Set<number> {
+  return new Set(materias.filter(m => cumpleALaVez(calcularEstadoFinal(m, config))).map(m => m.numero));
+}
+
 export function materiasDisponibles(materias: Materia[], config: Config): number[] {
   const creditos = creditosAcumulados(materias, config);
   const aprobadas = numerosCumplidos(materias, config);
+  const cursadas = numerosCursados(materias, config);
+  const porTipo = creditosPorTipo(materias, m => calcularEstadoFinal(m, config));
 
   return materias
     .filter(m => {
-      const previasOk = previasCumplidas(m, p => aprobadas.has(p));
-      const creditosOk = creditos >= m.creditosNecesarios;
+      const previasOk = previasCumplidas(m, p => aprobadas.has(p), p => cursadas.has(p));
+      const creditosOk = creditos >= m.creditosNecesarios && minimosCumplidos(m.creditosPorTipo, porTipo);
       const estado = calcularEstadoFinal(m, config);
       const noTerminada = estado !== 'aprobado' && estado !== 'exonerado' && estado !== 'cursando';
       return previasOk && creditosOk && noTerminada;

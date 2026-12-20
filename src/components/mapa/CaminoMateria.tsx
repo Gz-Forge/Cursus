@@ -4,9 +4,10 @@ import { Config, Materia } from '../../types';
 import { useTema } from '../../theme/ThemeContext';
 import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal, creditosAcumulados } from '../../utils/calculos';
-import { previaCumplida, todasLasPrevias, unirConO } from '../../utils/previas';
+import { cumpleALaVez, previaCumplida, todasLasPrevias, unirConO } from '../../utils/previas';
 import { caminoA } from '../../utils/mapaPrevias';
 import { fmtNum } from '../../utils/ayudas';
+import { avisoSinTipo, creditosPorTipo, evaluarMinimos, textoFaltan } from '../../utils/minimosTipo';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
 
 interface Props {
@@ -24,7 +25,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
   const materia = materias.find(m => m.id === elegidaId);
   const camino = useMemo(() => {
     const cumplida = (m: Materia) => previaCumplida(calcularEstadoFinal(m, config), config.aprobadoHabilitaPrevias);
-    return elegidaId ? caminoA(materias, elegidaId, cumplida) : null;
+    return elegidaId ? caminoA(materias, elegidaId, cumplida, m => cumpleALaVez(calcularEstadoFinal(m, config))) : null;
   }, [materias, config, elegidaId]);
   const elegir = (id: string) => { setCambiando(false); onElegir(id); };
 
@@ -42,6 +43,13 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
 
   const acento = tema.acentoTexto ?? tema.acento;
   const faltanCreditos = Math.max(0, materia.creditosNecesarios - creditosAcumulados(materias, config));
+  const obtenidos = creditosPorTipo(materias.filter(m => m.id !== materia.id), m => calcularEstadoFinal(m, config));
+  const minimos = evaluarMinimos(materia.creditosPorTipo, obtenidos).filter(m => m.faltan > 0);
+  const creditos = [
+    faltanCreditos > 0 ? `Pide ${fmtNum(materia.creditosNecesarios)} créditos: te faltan ${fmtNum(faltanCreditos)}` : '',
+    ...minimos.map(m => textoFaltan(m)),
+    minimos.length > 0 ? avisoSinTipo(obtenidos.sinTipo) : '',
+  ].filter(Boolean).join('\n');
   const etapas = camino.etapas.length;
   const estado = calcularEstadoFinal(materia, config);
   const hayAprobada = camino.etapas.some(e => e.some(m => calcularEstadoFinal(m, config) === 'aprobado'));
@@ -55,9 +63,23 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
   const cumplidas = camino.yaCumplidas > 0
     ? `De su cadena ya tenés ${camino.yaCumplidas} ${camino.yaCumplidas === 1 ? 'cumplida' : 'cumplidas'}. `
     : '';
+  const aLaVez = camino.aLaVez ?? [];
+  const fila = (m: Materia) => {
+    const otras = camino.alternativas?.get(m.id);
+    return (
+      <FilaMateria
+        key={m.id}
+        materia={m}
+        config={config}
+        onPress={() => elegir(m.id)}
+        nota={otras ? `También sirve ${unirConO(otras.map(o => o.map(x => x.nombre).join(' y ')))}` : undefined}
+      />
+    );
+  };
   const resumen = etapas > 0
     ? `${cumplidas}Las etapas cuentan solo las previas: no miran en qué semestre se dicta cada materia.`
-    : todasLasPrevias(materia).length === 0 ? 'No pide previas.' : 'Ya tenés cumplidas todas sus previas.';
+    : aLaVez.length > 0 ? `${cumplidas}No te falta nada antes: solo cursar a la vez lo de abajo.`
+    : todasLasPrevias(materia).length === 0 ? 'No pide previas.' : 'Ya cumplís todas sus previas.';
 
   return (
     <View>
@@ -71,9 +93,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
       <MateriaCentral
         materia={materia}
         config={config}
-        detalle={yaEsta || faltanCreditos === 0
-          ? undefined
-          : `Pide ${fmtNum(materia.creditosNecesarios)} créditos: te faltan ${fmtNum(faltanCreditos)}`}
+        detalle={yaEsta ? undefined : creditos}
       />
       {etapas > 0 && (
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -104,21 +124,18 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
             <Text style={{ color: tema.textoSecundario, fontSize: 13, fontWeight: '600', marginTop: 4, marginBottom: 8 }}>
               {i === 0 ? 'Primero' : 'Después'}
             </Text>
-            {etapa.map(m => {
-              const otras = camino.alternativas?.get(m.id);
-              return (
-                <FilaMateria
-                  key={m.id}
-                  materia={m}
-                  config={config}
-                  onPress={() => elegir(m.id)}
-                  nota={otras ? `También sirve ${unirConO(otras.map(o => o.map(x => x.nombre).join(' y ')))}` : undefined}
-                />
-              );
-            })}
+            {etapa.map(fila)}
           </View>
         </View>
       ))}
+      {aLaVez.length > 0 && (
+        <>
+          <Text style={{ color: tema.textoSecundario, fontSize: 13, fontWeight: '600', marginTop: 4, marginBottom: 8 }}>
+            A la vez que {materia.nombre}, o antes
+          </Text>
+          {aLaVez.map(fila)}
+        </>
+      )}
     </View>
   );
 }

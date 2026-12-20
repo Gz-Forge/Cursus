@@ -52,11 +52,12 @@ export function contarMateriasPorTipo(materias: { tipoFormacion?: string }[]): R
  * Tipos que usan las materias y no están en la lista. Orden de primera aparición;
  * ignora vacíos y no repite (sin distinguir mayúsculas, tildes ni espacios).
  */
-export function tiposFaltantesDeMaterias(materias: { tipoFormacion?: string }[], tipos: string[]): string[] {
+export function tiposFaltantesDeMaterias(materias: Pick<Materia, 'tipoFormacion' | 'creditosPorTipo'>[], tipos: string[]): string[] {
   const vistos = new Set(tipos.map(normalizarTipo));
   const faltantes: string[] = [];
-  for (const m of materias) {
-    const t = typeof m.tipoFormacion === 'string' ? m.tipoFormacion.trim() : '';
+  const usados = materias.flatMap(m => [m.tipoFormacion, ...(m.creditosPorTipo ?? []).flatMap(x => x.tipos)]);
+  for (const usado of usados) {
+    const t = typeof usado === 'string' ? usado.trim() : '';
     if (!t) continue;
     const norm = normalizarTipo(t);
     if (vistos.has(norm)) continue;
@@ -108,7 +109,8 @@ export function tituloFaltantes(faltantes: string[]): string {
  */
 export function salidaDeCrear(form: Materia, faltantes: string[]): 'salir' | 'faltan' | 'preguntar' {
   const tocada = !!form.nombre.trim() || (form.bloques ?? []).length > 0 || form.evaluaciones.length > 0
-    || form.previasNecesarias.length > 0 || (form.previasOpciones ?? []).length > 0 || (form.faltas ?? []).length > 0;
+    || form.previasNecesarias.length > 0 || (form.previasOpciones ?? []).length > 0 || (form.creditosPorTipo ?? []).length > 0
+    || (form.faltas ?? []).length > 0;
   if (!tocada) return 'salir';
   return faltantes.length > 0 ? 'faltan' : 'preguntar';
 }
