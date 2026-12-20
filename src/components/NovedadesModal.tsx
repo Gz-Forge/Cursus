@@ -9,6 +9,7 @@ import {
   agruparNovedades, leerUltimaVersionVista, marcarVersionVista, novedadesAMostrar, videoNovedades,
 } from '../utils/novedades';
 import { abrirUrl } from '../utils/abrirUrl';
+import { perfilesPropios } from '../utils/perfiles';
 
 interface NovedadesState {
   visibles: NovedadesVersion[] | null;
@@ -45,7 +46,7 @@ export function NovedadesModal() {
       if (cancelado || ultima === APP_VERSION) return;
       const { materias, perfiles } = useStore.getState();
       const mostrarAlActualizar = useStore.getState().config.mostrarNovedadesAlActualizar !== false;
-      const pendientes = novedadesAMostrar(ultima, materias.length > 0 || perfiles.length > 1, mostrarAlActualizar);
+      const pendientes = novedadesAMostrar(ultima, materias.length > 0 || perfilesPropios(perfiles).length > 1, mostrarAlActualizar);
       if (pendientes.length > 0) useNovedades.getState().abrir(pendientes);
       else await marcarVersionVista();
     })();

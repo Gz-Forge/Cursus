@@ -8,7 +8,7 @@ import {
 import { guardarAjustesCopias, leerAjustesCopias } from './copiasAjustes';
 import { borrarDeCarpeta, escribirEnCarpeta } from './copiasDestino';
 import {
-  MAX_PERFILES, PerfilDanadoError, apartarPerfilDanado, borrarDatosApartados, cargarMeta, cargarPerfilEstado,
+  PerfilDanadoError, hayLugarParaPerfil, apartarPerfilDanado, borrarDatosApartados, cargarMeta, cargarPerfilEstado,
   eliminarPerfilEstado, guardarMeta, guardarPerfilEstado, perfilesDanados,
 } from './perfiles';
 import { APP_VERSION } from './novedades';
@@ -133,7 +133,7 @@ export function restaurarPerfil(p: PerfilCopia): Promise<'ok' | 'sin_lugar'> {
     await guardador.vaciar();
     const meta = await cargarMeta();
     const existe = meta.perfiles.some(x => x.id === p.id);
-    if (!existe && meta.perfiles.length >= MAX_PERFILES) return 'sin_lugar';
+    if (!existe && !hayLugarParaPerfil(meta.perfiles)) return 'sin_lugar';
     guardador.olvidar(p.id);
     await apartarPerfilDanado(p.id);
     await guardarPerfilEstado(p.id, estadoDe(p), { marcarModificado: false });

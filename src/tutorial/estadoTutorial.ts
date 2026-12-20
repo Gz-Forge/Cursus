@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { CONFIG_DEFAULT, useStore } from '../store/useStore';
 import { storage } from '../utils/storage';
-import { MAX_PERFILES } from '../utils/perfiles';
+import { perfilesPropios } from '../utils/perfiles';
 import { hoyIso } from '../utils/calendario';
 import { showAviso } from '../utils/avisos';
 import { navegacion } from '../navigation/navegacion';
@@ -17,7 +17,7 @@ const CLAVE = '@cursus_tutorial';
 const NOMBRE_PERFIL = 'Tutorial';
 const PAUSA_VERDE = 900;
 
-export type Ventana = 'inicio' | 'elegir' | 'retomar' | 'caminos' | 'salir' | 'finLeccion' | 'final' | 'sinLugar';
+export type Ventana = 'inicio' | 'elegir' | 'retomar' | 'caminos' | 'salir' | 'finLeccion' | 'final';
 
 interface EstadoTutorial {
   guardado: Guardado;
@@ -59,7 +59,7 @@ export async function prepararTutorial(): Promise<void> {
   const { materias, perfiles } = useStore.getState();
   // `origen` queda en null al cerrar bien el tutorial: quien vuelve a su perfil de ejemplo a mirar no ve la ventana.
   if (enPerfilTutorial() && guardado.origen) set({ ventana: guardado.pendiente ? 'retomar' : 'final' });
-  else if (!guardado.ofrecido && perfiles.length === 1 && materias.length === 0) set({ ventana: 'inicio' });
+  else if (!guardado.ofrecido && perfilesPropios(perfiles).length === 1 && materias.length === 0) set({ ventana: 'inicio' });
 }
 
 function irAPaso(lugar: Lugar): void {
@@ -98,7 +98,6 @@ async function entrarAlPerfil(): Promise<boolean> {
     if (!get().guardado.origen) guardar({ origen: st.perfiles.find(p => !p.tutorial)?.id ?? null });
     return true;
   }
-  if (!propio && st.perfiles.length >= MAX_PERFILES) { set({ ventana: 'sinLugar' }); return false; }
   guardar({ origen: st.perfilActivoId });
   if (propio) await st.cambiarPerfil(propio.id);
   else {

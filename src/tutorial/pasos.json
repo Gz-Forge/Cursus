@@ -619,15 +619,9 @@
       "titulo": "Ya sabés usar Cursus",
       "parcial": "Listo por ahora",
       "mas": "Elegir otros temas",
-      "texto": "¿Qué hacemos con el perfil de tutorial?",
-      "dejar": "Dejarlo",
-      "borrar": "Borrarlo",
+      "texto": "La carrera de ejemplo se borra al salir. Tus datos quedan como estaban.",
       "ajustes": "Usar en mi carrera los ajustes que elegí",
       "si": "Empezar la mía"
-    },
-    "sinLugar": {
-      "titulo": "No hay lugar para el perfil de tutorial",
-      "texto": "Ya tenés 3 perfiles. Para hacer el tutorial necesitás eliminar uno."
     },
     "retomar": {
       "titulo": "¿Seguimos con el tutorial?",

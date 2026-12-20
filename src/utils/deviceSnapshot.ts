@@ -1,7 +1,7 @@
 // src/utils/deviceSnapshot.ts
 import LZString from 'lz-string';
 import { Config, Materia } from '../types';
-import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado } from './perfiles';
+import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado, perfilesPropios } from './perfiles';
 import { useStore } from '../store/useStore';
 import { asegurarTemaCoherente } from './configImport';
 
@@ -23,10 +23,12 @@ export interface DeviceSyncPayload {
 export async function capturarSnapshot(): Promise<DeviceSyncPayload> {
   try {
     const meta = await cargarMeta();
-    const perfilActivo = meta.perfiles.find(p => p.id === meta.activoId);
+    // Desde el tutorial se manda el perfil propio, nunca la carrera de ejemplo.
+    const activo = meta.perfiles.find(p => p.id === meta.activoId);
+    const perfilActivo = activo?.tutorial ? perfilesPropios(meta.perfiles)[0] : activo;
     if (!perfilActivo) throw new Error('No se encontró el perfil activo');
 
-    const estado = await cargarPerfilEstado(meta.activoId);
+    const estado = await cargarPerfilEstado(perfilActivo.id);
     // Excluir temaPersonalizado: es apariencia local, no se sincroniza
     const configParaSync: Config = { ...estado.config, temaPersonalizado: undefined, temasGuardados: undefined, temaGuardadoActivoId: undefined };
 
@@ -34,8 +36,8 @@ export async function capturarSnapshot(): Promise<DeviceSyncPayload> {
       version: 2,
       type: 'cursus-device-sync',
       creadoEn: new Date().toISOString(),
-      meta: { activoId: meta.activoId, perfiles: [{ id: perfilActivo.id, nombre: perfilActivo.nombre }] },
-      estados: [{ perfilId: meta.activoId, materias: estado.materias, config: configParaSync }],
+      meta: { activoId: perfilActivo.id, perfiles: [{ id: perfilActivo.id, nombre: perfilActivo.nombre }] },
+      estados: [{ perfilId: perfilActivo.id, materias: estado.materias, config: configParaSync }],
     };
   } catch (e) {
     if (__DEV__) console.error('[deviceSnapshot] capturarSnapshot falló:', e);
@@ -56,10 +58,12 @@ export async function aplicarSnapshot(payload: DeviceSyncPayload): Promise<void>
       }, estadoActual.config.tema);
       await guardarPerfilEstado(e.perfilId, { materias: e.materias, config: configFinal });
     }
-    // Actualizar meta (perfiles activos)
+    // Actualizar meta (perfiles activos). El perfil oculto del tutorial se conserva.
+    const local = await cargarMeta();
+    const recibidos = new Set(payload.meta.perfiles.map(p => p.id));
     await guardarMeta({
       activoId: payload.meta.activoId,
-      perfiles: payload.meta.perfiles,
+      perfiles: [...payload.meta.perfiles, ...local.perfiles.filter(p => p.tutorial && !recibidos.has(p.id))],
     });
     // Recargar store en memoria
     await useStore.getState().cargar();

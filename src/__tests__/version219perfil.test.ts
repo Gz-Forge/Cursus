@@ -89,15 +89,20 @@ test('los ajustes elegidos pasan al perfil propio solo si se pide', async () => 
   expect(tut().ventana).toBe('caminos'); // la carrera propia sigue vacía
 });
 
-test('con 3 perfiles avisa que no hay lugar y no toca nada', async () => {
+test('con 3 perfiles propios el tutorial empieza igual, y solo se borra al terminar', async () => {
   await st().crearPerfil('Dos');
+  await new Promise(r => setTimeout(r, 3));
   await st().crearPerfil('Tres');
-  const activo = st().perfilActivoId;
+  await new Promise(r => setTimeout(r, 3));
   await empezarLeccion(0);
-  expect(tut().ventana).toBe('sinLugar');
-  expect(tut().lugar).toBeNull();
+  expect(tut().lugar).not.toBeNull();
+  expect(st().perfilActivoId).toBe(perfilTutorial()!.id);
+  await salirDelTutorial();
+  expect(perfilTutorial()).not.toBeNull(); // salir a mitad lo conserva
+  await empezarLeccion();
+  await cerrarTutorial({ borrar: true, usarAjustes: false });
+  expect(perfilTutorial()).toBeNull(); // terminar lo borra
   expect(st().perfiles).toHaveLength(3);
-  expect(st().perfilActivoId).toBe(activo);
 });
 
 test('el perfil de tutorial no entra en las copias ni las dispara', async () => {

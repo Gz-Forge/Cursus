@@ -18,7 +18,7 @@ import {
   capturarSnapshot, aplicarPerfilSync,
   comprimirPayload, descomprimirPayload,
 } from '../utils/deviceSnapshot';
-import { MAX_PERFILES } from '../utils/perfiles';
+import { hayLugarParaPerfil, perfilesPropios } from '../utils/perfiles';
 import { QrScannerModal } from './QrScannerModal';
 import { encryptPayload, decryptPayload } from '../utils/crypto';
 import { CodigoError, mensajeTecnico } from '../utils/errores';
@@ -515,7 +515,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       case 'receptor_confirmando': {
         const nombreEmisor = pendingPayload?.meta.perfiles[0]?.nombre ?? 'Perfil';
         const cantMaterias = pendingPayload?.estados[0]?.materias.length ?? 0;
-        const puedeCrearNuevo = perfiles.length < MAX_PERFILES;
+        const puedeCrearNuevo = hayLugarParaPerfil(perfiles);
         return (
           <View>
             <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 4 }}>
@@ -525,7 +525,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               "{nombreEmisor}" · {cantMaterias} materia{cantMaterias !== 1 ? 's' : ''}
             </Text>
 
-            {perfiles.map(p => (
+            {perfilesPropios(perfiles).map(p => (
               <TouchableOpacity
                 key={p.id}
                 onPress={() => aplicarPendingSync(p.id)}

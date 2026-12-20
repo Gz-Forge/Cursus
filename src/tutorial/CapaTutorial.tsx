@@ -315,7 +315,6 @@ function Ventanas() {
   const lugar = useTutorial(s => s.lugar);
   const ocupado = useTutorial(s => s.ocupado);
   const guardado = useTutorial(s => s.guardado);
-  const [borrar, setBorrar] = useState(false);
   const [usarAjustes, setUsarAjustes] = useState(true);
   /** Temas marcados en la lista. */
   const [temas, setTemas] = useState(() => temasPorDefecto(guardado.hechas));
@@ -411,9 +410,6 @@ function Ventanas() {
     const t = TEXTOS.salir;
     titulo = t.titulo; texto = t.texto;
     cuerpo = <>{boton(t.no, () => abrirVentana(null), true)}{boton(t.si, salirDelTutorial)}</>;
-  } else if (ventana === 'sinLugar') {
-    titulo = TEXTOS.sinLugar.titulo; texto = TEXTOS.sinLugar.texto;
-    cuerpo = boton('Entendido', () => abrirVentana(null), true);
   } else if (ventana === 'finLeccion' && lugar) {
     const t = TEXTOS.finLeccion;
     // Al terminar una lección, la pendiente ya es la que sigue.
@@ -430,12 +426,9 @@ function Ventanas() {
     const t = TEXTOS.final;
     titulo = temasPorDefecto(guardado.hechas).length === 0 ? t.titulo : t.parcial; texto = t.texto;
     cuerpo = <>
-      {opcion(t.dejar, !borrar, () => setBorrar(false), 'radio')}
-      {opcion(t.borrar, borrar, () => setBorrar(true), 'radio')}
-      <View style={{ height: 8 }} />
       {opcion(t.ajustes, usarAjustes, () => setUsarAjustes(v => !v), 'checkbox')}
       <View style={{ height: 6 }} />
-      {boton(t.si, () => cerrarTutorial({ borrar, usarAjustes }), true)}
+      {boton(t.si, () => cerrarTutorial({ borrar: true, usarAjustes }), true)}
       {LECCIONES.some(l => !guardado.hechas.includes(l.id))
         && boton(t.mas, () => { setTemas(temasPorDefecto(guardado.hechas)); abrirVentana('elegir'); })}
     </>;

@@ -7,8 +7,9 @@ import {
   cargarPerfilEstado,
   guardarPerfilEstado,
   eliminarPerfilEstado,
-  MAX_PERFILES,
   MAX_NOMBRE,
+  hayLugarParaPerfil,
+  perfilesPropios,
 } from '../utils/perfiles';
 import { renumerarMaterias, calcularEstadoFinal, ajustarFechaPlazo, ajustarFechasPlazo } from '../utils/calculos';
 import { cambiarPrevias } from '../utils/previas';
@@ -290,7 +291,7 @@ export const useStore = create<Store>((set, get) => ({
   crearPerfil: async (nombre, extra) => {
     if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     const meta = await cargarMeta();
-    if (meta.perfiles.length >= MAX_PERFILES) return;
+    if (!extra?.tutorial && !hayLugarParaPerfil(meta.perfiles)) return;
     const id = `p${Date.now()}`;
     const nuevoEstado: AppState = { materias: [], config: CONFIG_DEFAULT };
     // guardar estado actual antes de cambiar
@@ -323,13 +324,16 @@ export const useStore = create<Store>((set, get) => ({
 
   eliminarPerfil: async (id) => {
     const meta = await cargarMeta();
-    if (meta.perfiles.length <= 1) return; // no se puede eliminar el único
+    const borrado = meta.perfiles.find(p => p.id === id);
+    if (!borrado) return;
+    // El último perfil propio no se borra, aunque quede el del tutorial.
+    if (!borrado.tutorial && perfilesPropios(meta.perfiles).length <= 1) return;
     await guardador.vaciar();
     guardador.olvidar(id);
     await eliminarPerfilEstado(id);
     const nuevosPerfiles = meta.perfiles.filter(p => p.id !== id);
     const nuevoActivoId =
-      meta.activoId === id ? nuevosPerfiles[0].id : meta.activoId;
+      meta.activoId === id ? (perfilesPropios(nuevosPerfiles)[0] ?? nuevosPerfiles[0]).id : meta.activoId;
     const nuevaMeta: PerfilesMeta = { activoId: nuevoActivoId, perfiles: nuevosPerfiles };
     await guardarMeta(nuevaMeta);
     if (meta.activoId === id) {

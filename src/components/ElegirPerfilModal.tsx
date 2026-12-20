@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import { Modal } from './ModalApp';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
-import { MAX_PERFILES } from '../utils/perfiles';
+import { MAX_PERFILES, hayLugarParaPerfil, perfilesPropios } from '../utils/perfiles';
 
 interface Props {
   visible: boolean;
@@ -22,7 +22,7 @@ export function ElegirPerfilModal({ visible, titulo, resumen, aviso, ocupado = f
   const tema = useTema();
   const perfiles = useStore(s => s.perfiles);
   const activoId = useStore(s => s.perfilActivoId);
-  const hayLugar = perfiles.length < MAX_PERFILES;
+  const hayLugar = hayLugarParaPerfil(perfiles);
   const acento = tema.acentoFondo ?? tema.acento;
 
   return (
@@ -46,7 +46,7 @@ export function ElegirPerfilModal({ visible, titulo, resumen, aviso, ocupado = f
 
             <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14, marginTop: 18 }}>Reemplazar un perfil</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, lineHeight: 17, marginTop: 4, marginBottom: 10 }}>{aviso}</Text>
-            {perfiles.map(p => (
+            {perfilesPropios(perfiles).map(p => (
               <TouchableOpacity key={p.id} onPress={() => onElegir(p.id)} disabled={ocupado}
                 accessibilityRole="button" accessibilityLabel={`Reemplazar ${p.nombre}${p.id === activoId ? ', en uso' : ''}`}
                 style={{

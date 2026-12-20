@@ -16,7 +16,7 @@ import { fileIO } from '../utils/fileIO';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { construirPayload, resumenExportacion, bytesUtf8 } from '../utils/exportPayload';
 import { ProgresoPasos } from '../components/ProgresoPasos';
-import { cargarPerfilEstado } from '../utils/perfiles';
+import { cargarPerfilEstado, perfilesPropios } from '../utils/perfiles';
 import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
 import { ElegirPerfilModal } from '../components/ElegirPerfilModal';
 import { encodeCarrera, splitEnChunks } from '../utils/qrPayload';
@@ -637,13 +637,14 @@ function PanelImportar() {
 function PanelExportar() {
   const tema = useTema();
   const { materias, perfiles: todos, perfilActivoId, config } = useStore();
-  // El perfil del tutorial no se exporta, salvo que sea el que está abierto.
-  const perfiles = todos.filter(p => !p.tutorial || p.id === perfilActivoId);
+  // El perfil del tutorial nunca se exporta.
+  const perfiles = perfilesPropios(todos);
   const [inclNotas, setInclNotas] = useState(false);
   const [inclEvaluaciones, setInclEvaluaciones] = useState(false);
   const [inclHorarios, setInclHorarios] = useState(false);
   const [inclConfig, setInclConfig] = useState(false);
-  const [perfilesSelec, setPerfilesSelec] = useState<string[]>([perfilActivoId]);
+  const [perfilesSelec, setPerfilesSelec] = useState<string[]>(() =>
+    [perfiles.some(p => p.id === perfilActivoId) ? perfilActivoId : perfiles[0]?.id].filter((id): id is string => !!id));
   const [mostrarQrConfig, setMostrarQrConfig] = useState(false);
 
   const togglePerfil = (id: string) => {

@@ -4,6 +4,18 @@ import { AppState, Perfil, PerfilesMeta } from '../types';
 export const MAX_PERFILES = 3;
 export const MAX_NOMBRE = 20;
 
+// ── Perfil del tutorial ──────────────────────────────────────────────────────
+// Es oculto: no se lista, no cuenta para el tope y solo se usa durante el tutorial.
+
+type ConMarca = { id: string; tutorial?: boolean };
+/** Perfiles del usuario: sin el del tutorial. */
+export const perfilesPropios = <T extends ConMarca>(ps: T[]): T[] => ps.filter(p => !p.tutorial);
+/** Para el selector: los propios, más el del tutorial solo mientras se está en él. */
+export const perfilesALaVista = <T extends ConMarca>(ps: T[], activoId: string): T[] =>
+  ps.filter(p => !p.tutorial || p.id === activoId);
+/** El tope de perfiles cuenta solo los propios. */
+export const hayLugarParaPerfil = (ps: ConMarca[]): boolean => perfilesPropios(ps).length < MAX_PERFILES;
+
 const KEY_META = '@tabla_cursos_perfiles_meta';
 const KEY_LEGACY = '@tabla_cursos_state';
 const PREFIJO_PERFIL = '@tabla_cursos_perfil_';

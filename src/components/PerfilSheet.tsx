@@ -15,7 +15,7 @@ import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
-import { MAX_PERFILES, MAX_NOMBRE, cargarPerfilEstado } from '../utils/perfiles';
+import { MAX_NOMBRE, cargarPerfilEstado, hayLugarParaPerfil, perfilesALaVista, perfilesPropios } from '../utils/perfiles';
 import { textoResumenPerfil } from '../utils/resumenPerfil';
 
 interface Props {
@@ -28,6 +28,8 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const { perfiles, perfilActivoId, cambiarPerfil, crearPerfil, renombrarPerfil, eliminarPerfil, materias, config } =
     useStore();
+  // El perfil del tutorial solo se ve mientras se está en él.
+  const visibles = perfilesALaVista(perfiles, perfilActivoId);
   const tema = useTema();
   const { showConfirm, showAlert } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
@@ -50,7 +52,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     let vigente = true;
     (async () => {
       const r: Record<string, string> = {};
-      for (const p of perfiles) {
+      for (const p of visibles) {
         try {
           const guardado = await cargarPerfilEstado(p.id);
           const estado = p.id === perfilActivoId
@@ -121,7 +123,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     paddingVertical: 4,
   } as const;
 
-  const filaPerfil = (perfil: { id: string; nombre: string }) => {
+  const filaPerfil = (perfil: { id: string; nombre: string; tutorial?: boolean }) => {
     const activo = perfilActivoId === perfil.id;
     const menuAbierto = menuId === perfil.id;
     return (
@@ -166,7 +168,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                   </Text>
                 </View>
               </TouchableOpacity>
-              <TouchableOpacity
+              {!perfil.tutorial && <TouchableOpacity
                 onPress={() => setMenuId(menuAbierto ? null : perfil.id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Más opciones de ${perfil.nombre}`}
@@ -174,7 +176,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                 style={{ marginLeft: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: menuAbierto ? tema.tarjeta : 'transparent' }}
               >
                 <Text style={{ color: tema.textoSecundario, fontSize: 18, fontWeight: '700' }}>⋯</Text>
-              </TouchableOpacity>
+              </TouchableOpacity>}
             </>
           )}
         </View>
@@ -187,7 +189,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
             >
               <Text style={{ color: tema.texto, fontSize: 13 }}>✏️ Renombrar</Text>
             </TouchableOpacity>
-            {perfiles.length > 1 && (
+            {perfilesPropios(perfiles).length > 1 && (
               <TouchableOpacity
                 onPress={() => handleEliminar(perfil.id, perfil.nombre)}
                 style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: '#F44336' }}
@@ -207,9 +209,9 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
         Mis perfiles
       </Text>
 
-      {perfiles.map(filaPerfil)}
+      {visibles.map(filaPerfil)}
 
-      {perfiles.length < MAX_PERFILES && (
+      {hayLugarParaPerfil(perfiles) && (
         <View style={{ marginTop: 14 }}>
           {creando ? (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
