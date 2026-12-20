@@ -4,6 +4,7 @@ import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { Materia } from '../types';
 import { gruposDuplicados, tituloGrupo, conservarElegidas, conservarTodas } from '../utils/duplicados';
+import { leerGrupos, textoGrupo } from '../utils/previas';
 
 interface Props {
   visible: boolean;
@@ -60,7 +61,7 @@ export function DuplicadosModal({ visible, materias, onAplicar, onCancel }: Prop
                   {g.indices.map((indice, k) => {
                     const m = materias[indice];
                     const marcada = elegidas[g.id] === indice;
-                    const previas = m.previasNecesarias.length > 0 ? m.previasNecesarias.join(', ') : 'ninguna';
+                    const previas = [...m.previasNecesarias.map(String), ...leerGrupos(m.previasOpciones).map(g => `(${textoGrupo(g, String)})`)].join(', ') || 'ninguna';
                     return (
                       <TouchableOpacity
                         key={indice}

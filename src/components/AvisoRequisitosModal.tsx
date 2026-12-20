@@ -22,6 +22,21 @@ interface Props {
 export function AvisoRequisitosModal({ faltantes, labelCursando, onCancelar, onMarcarIgual, onVer }: Props) {
   const tema = useTema();
   const visible = faltantes !== null;
+  const fila = ({ numero, materia }: RequisitosFaltantes['previas'][number]) => (
+    <View
+      key={numero}
+      style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 4 }}
+    >
+      <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }} numberOfLines={2}>
+        {numero} · {materia?.nombre ?? 'Materia no encontrada'}
+      </Text>
+      {onVer && materia && (
+        <TouchableOpacity onPress={() => onVer(materia)} accessibilityRole="button" accessibilityLabel={`Ver ${materia.nombre}`} style={{ paddingLeft: 10, paddingVertical: 2 }}>
+          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Ver ›</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancelar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
@@ -41,19 +56,17 @@ export function AvisoRequisitosModal({ faltantes, labelCursando, onCancelar, onM
                 {faltantes.previas.length === 1 ? 'Previa pendiente' : 'Previas pendientes'}
               </Text>
             )}
-            {faltantes?.previas.map(({ numero, materia }) => (
-              <View
-                key={numero}
-                style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 4 }}
-              >
-                <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }} numberOfLines={2}>
-                  {numero} · {materia?.nombre ?? 'Materia no encontrada'}
+            {faltantes?.previas.map(p => fila(p))}
+            {faltantes?.opciones?.map((g, i) => (
+              <View key={i} style={{ marginTop: 6 }}>
+                <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>
+                  {g.juntas.length > 0 ? 'Estas dos juntas' : 'Al menos una de estas'}
                 </Text>
-                {onVer && materia && (
-                  <TouchableOpacity onPress={() => onVer(materia)} accessibilityRole="button" accessibilityLabel={`Ver ${materia.nombre}`} style={{ paddingLeft: 10, paddingVertical: 2 }}>
-                    <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600' }}>Ver ›</Text>
-                  </TouchableOpacity>
+                {g.juntas.map(p => fila(p))}
+                {g.juntas.length > 0 && (
+                  <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2, marginBottom: 4 }}>o solo esta</Text>
                 )}
+                {g.sueltas.map(p => fila(p))}
               </View>
             ))}
           </ScrollView>

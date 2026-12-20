@@ -54,6 +54,8 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
   const titulo = (t: string) => (
     <Text style={{ color: tema.textoSecundario, fontSize: 13, fontWeight: '600', marginTop: 8, marginBottom: 6 }}>{t}</Text>
   );
+  const opciones = cadena.opciones ?? [];
+  const pide = cadena.previas.length > 0 || opciones.length > 0;
   const union = <View style={{ width: 2, height: 14, backgroundColor: tema.acentoLineas ?? tema.acento, alignSelf: 'center' }} />;
   const filas = (l: Materia[]) => l.map(m => <FilaMateria key={m.id} materia={m} config={config} onPress={() => ir(m.id)} />);
   const desplegar = (abierto: boolean, alternar: () => void, texto: string, cantidad: number) => (
@@ -86,9 +88,25 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
           {verAntes && filas(cadena.previasIndirectas)}
         </>
       )}
-      {titulo(cadena.previas.length > 0 ? 'Necesita tener antes' : 'No pide previas')}
+      {(cadena.previas.length > 0 || !pide) && titulo(pide ? 'Necesita tener antes' : 'No pide previas')}
       {filas(cadena.previas)}
-      {cadena.previas.length > 0 && union}
+      {opciones.map((g, i) => (
+        <View key={i}>
+          {titulo(`${cadena.previas.length > 0 || i > 0 ? 'Y' : 'Necesita'} ${g.juntas.length > 0 ? 'una de estas dos opciones' : 'al menos una de estas'}`)}
+          <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: tema.borde, borderRadius: 10, padding: 6, paddingBottom: 0 }}>
+            {g.juntas.length > 0 && (
+              <>
+                {filas(g.juntas.slice(0, 1))}
+                <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center', marginBottom: 6 }}>y</Text>
+                {filas(g.juntas.slice(1))}
+                <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center', marginBottom: 6 }}>— o solo —</Text>
+              </>
+            )}
+            {filas(g.sueltas)}
+          </View>
+        </View>
+      ))}
+      {pide && union}
       <MateriaCentral
         materia={materia}
         config={config}

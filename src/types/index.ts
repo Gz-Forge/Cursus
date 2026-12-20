@@ -90,7 +90,9 @@ export interface Materia {
   creditosQueDA: number;
   creditosNecesarios: number;    // créditos acumulados para poder cursarla
   previasNecesarias: number[];   // números de otras materias
-  esPreviaDe: number[];          // números de materias que desbloquea
+  /** 2.1.9: grupos "al menos una de estas" (números de materias). Se exigen además de previasNecesarias. */
+  previasOpciones?: number[][];
+  esPreviaDe: number[];          // números de materias que desbloquea (solo previas comunes, no opciones)
   cursando: boolean;             // fuerza estado 'cursando' sin importar la nota
   usarNotaManual: boolean;
   notaManual: number | null;     // en % (0-100)

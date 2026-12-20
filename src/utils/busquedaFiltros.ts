@@ -3,6 +3,7 @@
  * criterio de "Materias disponibles". Sin dependencias de React.
  */
 import type { Mostrar } from './busqueda';
+import { todasLasPrevias } from './previas';
 
 export interface FiltrosVista {
   mostrar: Mostrar;
@@ -49,13 +50,13 @@ export type RelacionPrevias = 'previa_de' | 'sus_previas';
  * - 'previa_de': materias que la tienen como previa.
  * - 'sus_previas': las previas que ella necesita.
  */
-export function materiasRelacionadas<T extends { numero: number; previasNecesarias: number[] }>(
+export function materiasRelacionadas<T extends { numero: number; previasNecesarias: number[]; previasOpciones?: number[][] }>(
   materias: T[],
-  marcada: { numero: number; previasNecesarias: number[] },
+  marcada: { numero: number; previasNecesarias: number[]; previasOpciones?: number[][] },
   relacion: RelacionPrevias,
 ): T[] {
-  if (relacion === 'previa_de') return materias.filter(m => m.previasNecesarias.includes(marcada.numero));
-  const ids = new Set(marcada.previasNecesarias);
+  if (relacion === 'previa_de') return materias.filter(m => todasLasPrevias(m).includes(marcada.numero));
+  const ids = new Set(todasLasPrevias(marcada));
   return materias.filter(m => ids.has(m.numero));
 }
 

@@ -11,6 +11,7 @@ import {
   MAX_NOMBRE,
 } from '../utils/perfiles';
 import { renumerarMaterias, calcularEstadoFinal, ajustarFechaPlazo, ajustarFechasPlazo } from '../utils/calculos';
+import { cambiarPrevias } from '../utils/previas';
 import { migrarPeriodosExamen } from '../utils/periodosExamen';
 import { migrarTemas } from '../theme/temasGuardados';
 import { registrarUso } from '../utils/oportunidades';
@@ -214,7 +215,7 @@ export const useStore = create<Store>((set, get) => ({
     // Limpiar referencias a la materia eliminada en todas las demás
     const nuevas = sinEliminada.map(m => ({
       ...m,
-      previasNecesarias: m.previasNecesarias.filter(n => n !== numero),
+      ...cambiarPrevias(m, n => (n === numero ? undefined : n)),
       esPreviaDe: m.esPreviaDe.filter(n => n !== numero),
     }));
     set({ materias: nuevas });

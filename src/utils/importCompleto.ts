@@ -48,6 +48,15 @@ function limpiarBloques(bloques: unknown): Materia['bloques'] {
     }));
 }
 
+/** Grupos de opciones de un archivo: solo los que tienen dos números o más. */
+function limpiarOpciones(valor: unknown): number[][] | undefined {
+  if (!Array.isArray(valor)) return undefined;
+  const grupos = valor
+    .map(g => (Array.isArray(g) ? [...new Set(g.filter((n): n is number => typeof n === 'number' && isFinite(n)))] : []))
+    .filter(g => g.length > 1);
+  return grupos.length > 0 ? grupos : undefined;
+}
+
 export function reconstruirMaterias(perfil: unknown, oportunidades: number): Materia[] {
   if (!esObjeto(perfil) || !Array.isArray(perfil.materias) || perfil.materias.length === 0) return [];
   const lista = perfil.materias.filter(
@@ -61,6 +70,7 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
     return (lista as Materia[]).map(m => sanitizarCamposMateriaV21({
       ...m,
       previasNecesarias: Array.isArray(m.previasNecesarias) ? m.previasNecesarias : [],
+      ...(m.previasOpciones !== undefined ? { previasOpciones: limpiarOpciones(m.previasOpciones) } : {}),
       esPreviaDe: Array.isArray(m.esPreviaDe) ? m.esPreviaDe : [],
       evaluaciones: Array.isArray(m.evaluaciones) ? normalizarEvaluacionesImportadas(m.evaluaciones) : [],
       bloques: limpiarBloques(m.bloques),

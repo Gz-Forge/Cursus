@@ -8,6 +8,7 @@ import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { obtenerNotaFinal, calcularEstadoFinal, creditosAcumulados } from '../utils/calculos';
 import { partirCoincidencia } from '../utils/busqueda';
 import { hexOpacity } from '../utils/useFondoPantalla';
+import { grupoCumplido, leerGrupos, textoGrupo } from '../utils/previas';
 
 
 function badgeCreditos(materia: Materia, config: Config): string {
@@ -27,10 +28,10 @@ function notaDisplayTarjeta(notaPct: number | null, config: Config): string {
   return `${((notaPct / 100) * config.notaMaxima).toFixed(1)}/${config.notaMaxima}`;
 }
 
-function previasParaMostrar(
-  previas: { num: number; nombre: string; ok: boolean }[],
-  config: Config,
-): { num: number; nombre: string; ok: boolean }[] {
+/** Un requisito de la tarjeta: una previa, o un grupo "A o B" del que alcanza con una. */
+interface RequisitoTarjeta { num: string; nombre: string; numeroNombre: string; ok: boolean }
+
+function previasParaMostrar(previas: RequisitoTarjeta[], config: Config): RequisitoTarjeta[] {
   const modo = config.tarjetaPrevias ?? 'todas';
   if (modo === 'faltantes') return previas.filter(p => !p.ok);
   return previas;
@@ -81,14 +82,25 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
   const icono = getIcono(estado);
   const color = getColor(estado);
 
-  const previasObj = materia.previasNecesarias.map(num => {
+  const previaDe = (num: number): RequisitoTarjeta => {
     const m = todasLasMaterias.find(x => x.numero === num);
     const ok = m ? (
       calcularEstadoFinal(m, config) === 'exonerado' ||
       (config.aprobadoHabilitaPrevias && calcularEstadoFinal(m, config) === 'aprobado')
     ) : false;
-    return { num, nombre: m?.nombre ?? `Materia ${num}`, ok };
-  });
+    const nombre = m?.nombre ?? `Materia ${num}`;
+    return { num: String(num), nombre, numeroNombre: `${num} · ${nombre}`, ok };
+  };
+  const previasObj = [
+    ...materia.previasNecesarias.map(previaDe),
+    ...leerGrupos(materia.previasOpciones).map(g => {
+      const l = { juntas: g.juntas.map(previaDe), sueltas: g.sueltas.map(previaDe) };
+      return {
+        num: textoGrupo(l, p => p.num), nombre: textoGrupo(l, p => p.nombre),
+        numeroNombre: textoGrupo(l, p => p.numeroNombre), ok: grupoCumplido(l, p => p.ok),
+      };
+    }),
+  ];
 
   const previasPendientes = previasObj.filter(p => !p.ok);
   const previasAMostrar = previasParaMostrar(previasObj, config);
@@ -182,7 +194,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
       )}
 
         {(config.tarjetaAvisoPrevias ?? true) && previasPendientes.length > 0 && (
-          <Text style={s.advertencia}>⚠️ Faltan previas N°: {previasPendientes.map(p => p.num).join(', ')}</Text>
+          <Text style={s.advertencia}>⚠️ Faltan previas N°: {previasPendientes.map(p => p.num).join(previasPendientes.some(p => p.num.includes(',')) ? '; ' : ', ')}</Text>
         )}
 
         {(config.tarjetaAvisoCreditos ?? true) && mostrarAvisoCreditos && (
@@ -230,7 +242,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
               {previasAMostrar.map(p => (
                 <Text key={p.num} style={s.valor}>
                   {p.ok ? '✅' : '❌'} {(config.tarjetaPreviasFormato ?? 'numero_nombre') === 'numero_nombre'
-                    ? `${p.num} · ${p.nombre}`
+                    ? p.numeroNombre
                     : p.nombre}
                 </Text>
               ))}

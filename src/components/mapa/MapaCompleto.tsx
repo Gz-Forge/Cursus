@@ -36,7 +36,8 @@ export function MapaCompleto({ materias, config, elegidaId, onElegir, onPosicion
   );
   const estados = useMemo(() => new Map(materias.map(m => [m.id, calcularEstadoFinal(m, config)])), [materias, config]);
   const cadena = useMemo(() => (elegidaId ? cadenaDe(materias, elegidaId) : null), [materias, elegidaId]);
-  const antes = new Set(cadena ? [...cadena.previas, ...cadena.previasIndirectas].map(m => m.id) : []);
+  const deOpciones = (cadena?.opciones ?? []).flatMap(g => [...g.juntas, ...g.sueltas]);
+  const antes = new Set(cadena ? [...cadena.previas, ...deOpciones, ...cadena.previasIndirectas].map(m => m.id) : []);
   const despues = new Set(cadena ? [...cadena.habilita, ...cadena.habilitaIndirectas].map(m => m.id) : []);
 
   // Al abrir el mapa con una materia ya elegida (desde Búsqueda o desde otra vista), se la trae a la vista.
@@ -56,16 +57,22 @@ export function MapaCompleto({ materias, config, elegidaId, onElegir, onPosicion
 
   const elegida = elegidaId && dibujo ? dibujo.cajas.get(elegidaId) : undefined;
   const lineas = elegida && cadena && dibujo ? [
-    ...cadena.previas.map(p => ({ id: `a${p.id}`, d: curva(dibujo.cajas.get(p.id)!, elegida, columnas), color: ANTES })),
-    ...cadena.habilita.map(h => ({ id: `d${h.id}`, d: curva(elegida, dibujo.cajas.get(h.id)!, columnas), color: DESPUES })),
+    ...cadena.previas.map(p => ({ id: `a${p.id}`, d: curva(dibujo.cajas.get(p.id)!, elegida, columnas), color: ANTES, opcion: false })),
+    ...[...new Set(deOpciones)].filter(o => !cadena.previas.includes(o))
+      .map(o => ({ id: `o${o.id}`, d: curva(dibujo.cajas.get(o.id)!, elegida, columnas), color: ANTES, opcion: true })),
+    ...cadena.habilita.map(h => ({
+      id: `d${h.id}`, d: curva(elegida, dibujo.cajas.get(h.id)!, columnas), color: DESPUES,
+      opcion: cadena.habilitaComoOpcion?.includes(h) ?? false,
+    })),
   ] : [];
+  const hayOpciones = materias.some(m => (m.previasOpciones?.length ?? 0) > 0);
   const enUso = ORDEN.filter(e => [...estados.values()].includes(e));
 
   const lienzo = dibujo && (
     <View style={{ width: dibujo.ancho, height: dibujo.alto }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
         <Svg width={dibujo.ancho} height={dibujo.alto}>
-          {lineas.map(l => <Path key={l.id} d={l.d} stroke={l.color} strokeWidth={2.2} fill="none" />)}
+          {lineas.map(l => <Path key={l.id} d={l.d} stroke={l.color} strokeWidth={2.2} strokeDasharray={l.opcion ? '5 4' : undefined} fill="none" />)}
         </Svg>
       </View>
       {dibujo.semestres.map(s => (
@@ -141,6 +148,7 @@ export function MapaCompleto({ materias, config, elegidaId, onElegir, onPosicion
         {enUso.map(e => muestra(getColor(e), getLabel(e)))}
         {muestra(ANTES, 'Se necesita antes', true)}
         {muestra(DESPUES, 'Se abre después', true)}
+        {hayOpciones && <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>- - - Alcanza con una</Text>}
       </View>
       <View onLayout={e => setAncho(Math.floor(e.nativeEvent.layout.width))}>
         {columnas ? <ScrollView ref={horizontal} horizontal>{lienzo}</ScrollView> : lienzo}

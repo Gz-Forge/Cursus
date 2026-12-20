@@ -1,4 +1,5 @@
 import { Config, Evaluacion, Materia } from '../types';
+import { todasLasPrevias } from '../utils/previas';
 
 /** Reglas "estado:…": comparan el perfil al empezar el paso con el actual. Funciones puras. */
 export interface Foto { materias: Materia[]; config: Config }
@@ -28,7 +29,7 @@ export const REGLAS: Record<string, Regla> = {
   // Vale la que antes no estaba completa: puede haberse agregado justo antes de cerrar la app.
   evaluacionConNota: (a, b) => hayNuevo(evaluaciones(a).filter(completa), evaluaciones(b), completa),
   grupo: (a, b) => hayNuevo(evaluaciones(a), evaluaciones(b), e => e.tipo === 'grupo'),
-  previaNueva: (a, b) => total(b, m => m.previasNecesarias.length) > total(a, m => m.previasNecesarias.length),
+  previaNueva: (a, b) => total(b, m => todasLasPrevias(m).length) > total(a, m => todasLasPrevias(m).length),
   bloqueNuevo: (a, b) => hayNuevo(bloques(a), bloques(b)) || hayNuevo(conFecha(a), conFecha(b)),
   bloqueMovido: (a, b) => {
     const antes = new Map(bloques(a).map(x => [x.id, x]));

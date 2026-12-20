@@ -14,11 +14,11 @@ import { QrScannerModal } from '../components/QrScannerModal';
 import { PerfilSheet } from '../components/PerfilSheet';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { AvisoRequisitosModal } from '../components/AvisoRequisitosModal';
-import { requisitosFaltantes, RequisitosFaltantes } from '../utils/previas';
+import { requisitosFaltantes, faltanRequisitos, previasCumplidas, RequisitosFaltantes } from '../utils/previas';
 import { AgregarMateriaModal } from '../components/AgregarMateriaModal';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
-import { creditosAcumulados, materiasDisponibles, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
+import { creditosAcumulados, materiasDisponibles, numerosCumplidos, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
 import { jsonAMaterias, combinarTipos } from '../utils/importExport';
 import { importarCarrera } from '../utils/importExportNative';
@@ -145,18 +145,11 @@ export function CarreraScreen() {
 
   // Gating real (créditos/previas para poder cursar)
   const creditosParaHabilitar = creditosAcumulados(materias, config);
-  const aprobadasParaHabilitar = new Set(
-    materias
-      .filter(m => {
-        const e = calcularEstadoFinal(m, config);
-        return e === 'exonerado' || (config.aprobadoHabilitaPrevias && e === 'aprobado');
-      })
-      .map(m => m.numero)
-  );
+  const aprobadasParaHabilitar = numerosCumplidos(materias, config);
   // Lista + total de "Materias disponibles"
   const listaDisponiblesMostradas = materias
     .filter(m => {
-      const previasOk = m.previasNecesarias.every(p => aprobadasParaHabilitar.has(p));
+      const previasOk = previasCumplidas(m, p => aprobadasParaHabilitar.has(p));
       const creditosOk = creditosParaHabilitar >= m.creditosNecesarios;
       if (!previasOk || !creditosOk) return false;
       return estadoCuentaComoDisponible(calcularEstadoFinal(m, config), opcionesDisponibles);
@@ -363,7 +356,7 @@ export function CarreraScreen() {
       creditosAcumulados(materias, config),
       config.aprobadoHabilitaPrevias,
     );
-    if (r.previas.length === 0 && r.creditosFaltan === 0) {
+    if (!faltanRequisitos(r)) {
       marcarCursandoCard(materia);
       return;
     }
@@ -660,7 +653,7 @@ export function CarreraScreen() {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text numberOfLines={1} style={{ color: tema.texto, fontSize: 14, fontWeight: '700' }}>{elegidaMapa.numero} · {elegidaMapa.nombre}</Text>
                       <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>
-                        {getLabelSingular(calcularEstadoFinal(elegidaMapa, config))} · necesita {c.previas.length + c.previasIndirectas.length} antes · abre {c.habilita.length + c.habilitaIndirectas.length} después
+                        {getLabelSingular(calcularEstadoFinal(elegidaMapa, config))} · necesita {c.previas.length + (c.opciones?.length ?? 0) + c.previasIndirectas.length} antes · abre {c.habilita.length + c.habilitaIndirectas.length} después
                       </Text>
                     </View>
                     <TouchableOpacity

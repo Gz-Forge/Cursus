@@ -108,7 +108,7 @@ export function tituloFaltantes(faltantes: string[]): string {
  */
 export function salidaDeCrear(form: Materia, faltantes: string[]): 'salir' | 'faltan' | 'preguntar' {
   const tocada = !!form.nombre.trim() || (form.bloques ?? []).length > 0 || form.evaluaciones.length > 0
-    || form.previasNecesarias.length > 0 || (form.faltas ?? []).length > 0;
+    || form.previasNecesarias.length > 0 || (form.previasOpciones ?? []).length > 0 || (form.faltas ?? []).length > 0;
   if (!tocada) return 'salir';
   return faltantes.length > 0 ? 'faltan' : 'preguntar';
 }

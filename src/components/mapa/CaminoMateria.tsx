@@ -4,7 +4,7 @@ import { Config, Materia } from '../../types';
 import { useTema } from '../../theme/ThemeContext';
 import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal, creditosAcumulados } from '../../utils/calculos';
-import { previaCumplida } from '../../utils/previas';
+import { previaCumplida, todasLasPrevias, unirConO } from '../../utils/previas';
 import { caminoA } from '../../utils/mapaPrevias';
 import { fmtNum } from '../../utils/ayudas';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
@@ -57,7 +57,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
     : '';
   const resumen = etapas > 0
     ? `${cumplidas}Las etapas cuentan solo las previas: no miran en qué semestre se dicta cada materia.`
-    : materia.previasNecesarias.length === 0 ? 'No pide previas.' : 'Ya tenés cumplidas todas sus previas.';
+    : todasLasPrevias(materia).length === 0 ? 'No pide previas.' : 'Ya tenés cumplidas todas sus previas.';
 
   return (
     <View>
@@ -104,7 +104,18 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
             <Text style={{ color: tema.textoSecundario, fontSize: 13, fontWeight: '600', marginTop: 4, marginBottom: 8 }}>
               {i === 0 ? 'Primero' : 'Después'}
             </Text>
-            {etapa.map(m => <FilaMateria key={m.id} materia={m} config={config} onPress={() => elegir(m.id)} />)}
+            {etapa.map(m => {
+              const otras = camino.alternativas?.get(m.id);
+              return (
+                <FilaMateria
+                  key={m.id}
+                  materia={m}
+                  config={config}
+                  onPress={() => elegir(m.id)}
+                  nota={otras ? `También sirve ${unirConO(otras.map(o => o.map(x => x.nombre).join(' y ')))}` : undefined}
+                />
+              );
+            })}
           </View>
         </View>
       ))}

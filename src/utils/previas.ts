@@ -38,9 +38,116 @@ export function previaCumplida(estado: EstadoMateria, aprobadoHabilitaPrevias: b
   return estado === 'exonerado' || (aprobadoHabilitaPrevias && estado === 'aprobado');
 }
 
+type ConPrevias = Pick<Materia, 'previasNecesarias' | 'previasOpciones'>;
+
+/**
+ * Un grupo de previas como se lee en pantalla.
+ * - Sin `juntas`: alcanza con una de las `sueltas` ("A o B").
+ * - Con `juntas`: las dos juntas, o la suelta ("A y B, o C"). Se guarda como dos grupos
+ *   que significan lo mismo, (A o C) y (B o C), así el formato de los datos no cambia.
+ */
+export interface GrupoPrevias<T> { juntas: T[]; sueltas: T[] }
+
+/** Lee los grupos guardados. Dos grupos de a dos que comparten una materia son un "A y B, o C". */
+export function leerGrupos<T>(opciones: T[][] = []): GrupoPrevias<T>[] {
+  const usados = new Set<number>();
+  const out: GrupoPrevias<T>[] = [];
+  opciones.forEach((g, i) => {
+    if (usados.has(i)) return;
+    const j = g.length !== 2 ? -1 : opciones.findIndex((h, k) =>
+      k > i && !usados.has(k) && h.length === 2 && h.filter(x => g.includes(x)).length === 1);
+    if (j < 0) { out.push({ juntas: [], sueltas: [...g] }); return; }
+    usados.add(j);
+    const sola = g.find(x => opciones[j].includes(x))!;
+    out.push({ juntas: [g.find(x => x !== sola)!, opciones[j].find(x => x !== sola)!], sueltas: [sola] });
+  });
+  return out;
+}
+
+/** Tope de opciones de un grupo "A o B o C…" en el editor. */
+export const MAX_OPCIONES_GRUPO = 20;
+
+/** ¿Se le puede sumar otra opción? Los "A y B, o C" ya están completos. */
+export function admiteOtraOpcion<T>(g: GrupoPrevias<T>): boolean {
+  return g.juntas.length === 0 && g.sueltas.length < MAX_OPCIONES_GRUPO;
+}
+
+/** Inverso de `leerGrupos`. */
+export function escribirGrupos<T>(grupos: GrupoPrevias<T>[]): T[][] {
+  return grupos.flatMap(g => (g.juntas.length > 0 ? g.juntas.map(j => [j, ...g.sueltas]) : [[...g.sueltas]]));
+}
+
+/**
+ * Ordena las previas de una materia: sin repetidos, y un grupo que quedó con una sola
+ * opción pasa a ser previa común. Sin grupos, `previasOpciones` queda en undefined.
+ */
+export function ordenarPrevias(necesarias: number[], opciones: number[][] = []): {
+  previasNecesarias: number[]; previasOpciones: number[][] | undefined;
+} {
+  const comunes = [...necesarias];
+  const grupos: number[][] = [];
+  const iguales = (a: number[], b: number[]) => a.length === b.length && a.every(n => b.includes(n));
+  for (const g of opciones) {
+    const unicas = [...new Set(g)];
+    if (unicas.length > 1) { if (!grupos.some(x => iguales(x, unicas))) grupos.push(unicas); }
+    else if (unicas.length === 1 && !comunes.includes(unicas[0])) comunes.push(unicas[0]);
+  }
+  return { previasNecesarias: comunes, previasOpciones: grupos.length > 0 ? grupos : undefined };
+}
+
+/**
+ * Pasa previas y grupos (por número o por nombre) a números nuevos; undefined = ya no está.
+ * En "A y B, o C": sin A queda "B o C"; sin C quedan A y B como previas comunes.
+ */
+export function traducirPrevias<T>(necesarias: T[], opciones: T[][] | undefined, nuevo: (x: T) => number | undefined) {
+  const pasar = (l: T[]) => l.map(nuevo).filter((n): n is number => n !== undefined);
+  const comunes = pasar(necesarias);
+  const grupos: GrupoPrevias<number>[] = [];
+  for (const g of leerGrupos(opciones)) {
+    const juntas = pasar(g.juntas);
+    const sueltas = pasar(g.sueltas);
+    if (juntas.length === 2 && sueltas.length === 0) comunes.push(...juntas);
+    else if (juntas.length === 2) grupos.push({ juntas, sueltas });
+    else grupos.push({ juntas: [], sueltas: [...juntas, ...sueltas] });
+  }
+  return ordenarPrevias([...new Set(comunes)], escribirGrupos(grupos));
+}
+
+/** Cambia o quita números (undefined = quitar) en las previas comunes y en los grupos. */
+export function cambiarPrevias(m: ConPrevias, nuevo: (numero: number) => number | undefined) {
+  return traducirPrevias(m.previasNecesarias, m.previasOpciones, nuevo);
+}
+
+/** Todas las materias que menciona: previas comunes y opciones, sin repetidos. */
+export function todasLasPrevias(m: ConPrevias): number[] {
+  return [...new Set([...m.previasNecesarias, ...(m.previasOpciones ?? []).flat()])];
+}
+
+/** La regla para habilitar: todas las comunes y al menos una de cada grupo. */
+export function previasCumplidas(m: ConPrevias, cumplida: (numero: number) => boolean): boolean {
+  return m.previasNecesarias.every(cumplida) && (m.previasOpciones ?? []).every(g => g.some(cumplida));
+}
+
+/** "A", "A o B", "A, B o C". */
+export function unirConO(partes: string[]): string {
+  return partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} o ${partes[partes.length - 1]}`;
+}
+
+/** Un grupo en texto: "A o B", o "A y B, o C". */
+export function textoGrupo<T>(g: GrupoPrevias<T>, nombre: (x: T) => string): string {
+  const sueltas = unirConO(g.sueltas.map(nombre));
+  return g.juntas.length > 0 ? `${g.juntas.map(nombre).join(' y ')}, o ${sueltas}` : sueltas;
+}
+
+export function grupoCumplido<T>(g: GrupoPrevias<T>, cumplida: (x: T) => boolean): boolean {
+  return (g.juntas.length > 0 && g.juntas.every(cumplida)) || g.sueltas.some(cumplida);
+}
+
 export interface RequisitosFaltantes {
   /** Previas sin cumplir: número y, si existe, la materia. */
   previas: { numero: number; materia?: Materia }[];
+  /** Grupos sin cumplir, sin lo que ya está hecho. Solo está si falta alguno. */
+  opciones?: GrupoPrevias<{ numero: number; materia?: Materia }>[];
   /** Créditos que faltan (0 si alcanzan). */
   creditosFaltan: number;
 }
@@ -50,14 +157,30 @@ export interface RequisitosFaltantes {
  * `estadoDe` y `creditos` vienen de calculos.ts (se pasan para no acoplar este módulo).
  */
 export function requisitosFaltantes(
-  materia: Pick<Materia, 'previasNecesarias' | 'creditosNecesarios'>,
+  materia: ConPrevias & Pick<Materia, 'creditosNecesarios'>,
   materias: Materia[],
   estadoDe: (m: Materia) => EstadoMateria,
   creditos: number,
   aprobadoHabilitaPrevias: boolean,
 ): RequisitosFaltantes {
-  const previas = materia.previasNecesarias
-    .map(numero => ({ numero, materia: materias.find(m => m.numero === numero) }))
-    .filter(p => !p.materia || !previaCumplida(estadoDe(p.materia), aprobadoHabilitaPrevias));
-  return { previas, creditosFaltan: Math.max(0, materia.creditosNecesarios - creditos) };
+  const buscar = (numero: number) => ({ numero, materia: materias.find(m => m.numero === numero) });
+  const pendiente = (p: { materia?: Materia }) => !p.materia || !previaCumplida(estadoDe(p.materia), aprobadoHabilitaPrevias);
+  const previas = materia.previasNecesarias.map(buscar).filter(pendiente);
+  const opciones = leerGrupos(materia.previasOpciones)
+    .map(g => ({ juntas: g.juntas.map(buscar), sueltas: g.sueltas.map(buscar) }))
+    .filter(g => !grupoCumplido(g, p => !pendiente(p)))
+    // De "A y B, o C" con A hecha, falta "B o C".
+    .map(g => {
+      const juntas = g.juntas.filter(pendiente);
+      return juntas.length === 2 ? { juntas, sueltas: g.sueltas } : { juntas: [], sueltas: [...juntas, ...g.sueltas] };
+    });
+  return {
+    previas,
+    ...(opciones.length > 0 ? { opciones } : {}),
+    creditosFaltan: Math.max(0, materia.creditosNecesarios - creditos),
+  };
+}
+
+export function faltanRequisitos(r: RequisitosFaltantes): boolean {
+  return r.previas.length > 0 || (r.opciones?.length ?? 0) > 0 || r.creditosFaltan > 0;
 }

@@ -49,7 +49,7 @@ import { SelectorDesplegable } from '../components/SelectorDesplegable';
 import { PreviasEditor } from '../components/PreviasEditor';
 import { MedidorAsistencia } from '../components/MedidorAsistencia';
 import { AvisoRequisitosModal } from '../components/AvisoRequisitosModal';
-import { requisitosFaltantes, RequisitosFaltantes } from '../utils/previas';
+import { ordenarPrevias, requisitosFaltantes, faltanRequisitos, RequisitosFaltantes } from '../utils/previas';
 import { encabezadoSemana } from '../utils/calendario';
 import { parsearMes } from '../utils/fecha';
 import { CampoSalon } from '../components/CampoSalon';
@@ -790,7 +790,7 @@ export function EditMateriaScreen() {
       creditosAcumulados(materias, config),
       config.aprobadoHabilitaPrevias,
     );
-    if (r.previas.length === 0 && r.creditosFaltan === 0) {
+    if (!faltanRequisitos(r)) {
       marcarCursando();
       return;
     }
@@ -930,7 +930,8 @@ export function EditMateriaScreen() {
         {/* Punto 6: previas con chips de estado y buscador */}
         <PreviasEditor
           previas={form.previasNecesarias}
-          onCambiar={previas => setForm(f => ({ ...f, previasNecesarias: previas }))}
+          opciones={form.previasOpciones}
+          onCambiar={(previas, opciones) => setForm(f => ({ ...f, ...ordenarPrevias(previas, opciones) }))}
           materias={materias}
           config={config}
           excluirId={form.id}

@@ -1,3 +1,4 @@
+import { todasLasPrevias } from './previas';
 /**
  * Utilidades puras de la pestaña Búsqueda (Carrera).
  * Sin dependencias de React para poder testearlas.
@@ -57,17 +58,17 @@ export function partirCoincidencia(texto: string, consulta: string): Parte[] {
  */
 export function placeholderBusqueda(
   modo: ModoBusqueda,
-  materias: { nombre: string; numero: number; previasNecesarias: number[] }[],
+  materias: { nombre: string; numero: number; previasNecesarias: number[]; previasOpciones?: number[][] }[],
 ): string {
   if (modo === 'nombre') return 'Buscar por nombre o número...';
   if (modo === 'es_previa_de') {
     // Ejemplo: una materia que sea previa de otra
-    const usadas = new Set(materias.flatMap(m => m.previasNecesarias));
+    const usadas = new Set(materias.flatMap(m => todasLasPrevias(m)));
     const ej = materias.find(m => usadas.has(m.numero))?.nombre ?? 'Cálculo I';
     return `¿Qué materias habilita ${ej}?`;
   }
   // sus_previas: ejemplo de una materia que tenga previas
-  const ej = materias.find(m => m.previasNecesarias.length > 0)?.nombre ?? 'Ecuaciones';
+  const ej = materias.find(m => todasLasPrevias(m).length > 0)?.nombre ?? 'Ecuaciones';
   return `¿Qué necesita ${ej}?`;
 }
 

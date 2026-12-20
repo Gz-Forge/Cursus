@@ -1,5 +1,6 @@
 import { Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion } from '../types';
 import { renumerarMaterias } from './calculos';
+import { cambiarPrevias, ordenarPrevias } from './previas';
 
 /** Vuelve a poner un elemento borrado donde estaba. Si ya está en la lista, no lo duplica. */
 export function reinsertar<T extends { id: string }>(lista: T[], item: T, indice: number): T[] {
@@ -87,11 +88,39 @@ export function restaurarMateria(actuales: Materia[], antes: Materia[], borrada:
   const vuelta: Materia = {
     ...borrada,
     numero,
-    previasNecesarias: borrada.previasNecesarias
-      .map(n => numeroDe.get(idDe.get(n) ?? ''))
-      .filter((n): n is number => n !== undefined),
+    ...cambiarPrevias(borrada, n => numeroDe.get(idDe.get(n) ?? '')),
   };
-  const lista = actuales.map(m =>
-    laNecesitaban.has(m.id) ? { ...m, previasNecesarias: [...m.previasNecesarias, numero] } : m);
+  const mismas = (a: Pick<Materia, 'previasNecesarias' | 'previasOpciones'>, b: typeof a) => {
+    const clave = (x: typeof a) => [x.previasNecesarias, ...(x.previasOpciones ?? [])]
+      .map((l, i) => `${i === 0 ? 'c' : 'g'}${[...l].sort((p, q) => p - q).join(',')}`).sort().join('|');
+    return clave(a) === clave(b);
+  };
+  const teniaGrupo = new Map(antes.filter(m => m.id !== borrada.id).map(m => [m.id, m]));
+  const lista = actuales.map(m => {
+    const previa = teniaGrupo.get(m.id);
+    if (previa?.previasOpciones?.some(g => g.includes(borrada.numero))) {
+      // Si sus previas no se tocaron desde que se borró, vuelven exactamente como estaban.
+      const numeroActual = (n: number) => numeroDe.get(idDe.get(n) ?? '');
+      if (mismas(m, cambiarPrevias(previa, n => (n === borrada.numero ? undefined : numeroActual(n))))) {
+        return { ...m, ...cambiarPrevias(previa, n => (n === borrada.numero ? numero : numeroActual(n))) };
+      }
+    }
+    let comunes = laNecesitaban.has(m.id) ? [...m.previasNecesarias, numero] : m.previasNecesarias;
+    let grupos = m.previasOpciones ?? [];
+    for (const g of previa?.previasOpciones ?? []) {
+      if (!g.includes(borrada.numero)) continue;
+      const resto = g.filter(n => n !== borrada.numero);
+      const ahora = resto.map(n => numeroDe.get(idDe.get(n) ?? '')).filter((n): n is number => n !== undefined);
+      const i = grupos.findIndex(x => x.length === ahora.length && ahora.every(n => x.includes(n)));
+      if (i >= 0) grupos = grupos.map((x, k) => (k === i ? [...x, numero] : x));
+      // Al borrarla quedó una sola opción y pasó a previa común: vuelve a ser un grupo.
+      else if (ahora.length === 1 && comunes.includes(ahora[0]) && !previa!.previasNecesarias.includes(resto[0])) {
+        comunes = comunes.filter(n => n !== ahora[0]);
+        grupos = [...grupos, [ahora[0], numero]];
+      }
+    }
+    return comunes === m.previasNecesarias && grupos === (m.previasOpciones ?? grupos) ? m
+      : { ...m, ...ordenarPrevias(comunes, grupos) };
+  });
   return renumerarMaterias([...lista, vuelta], vuelta);
 }

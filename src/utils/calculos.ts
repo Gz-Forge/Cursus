@@ -1,5 +1,6 @@
 import { Config, EstadoMateria, Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion, TipoNota, TopeOpcional } from '../types';
 import { plazoAplica, plazoVencido, aniosDePlazo, fechaIsoLocal } from './plazoExamen';
+import { cambiarPrevias, previasCumplidas } from './previas';
 
 export type UmbralesTope = Pick<Config, 'umbralPorExamen' | 'umbralAprobacion' | 'umbralExoneracion' | 'usarEstadoAprobado'>;
 
@@ -297,9 +298,9 @@ export function creditosAcumulados(materias: Materia[], config: Config): number 
   }, 0);
 }
 
-export function materiasDisponibles(materias: Materia[], config: Config): number[] {
-  const creditos = creditosAcumulados(materias, config);
-  const aprobadas = new Set(
+/** Números de las materias que ya cuentan como previa cumplida. */
+export function numerosCumplidos(materias: Materia[], config: Config): Set<number> {
+  return new Set(
     materias
       .filter(m => {
         const estado = calcularEstadoFinal(m, config);
@@ -308,10 +309,15 @@ export function materiasDisponibles(materias: Materia[], config: Config): number
       })
       .map(m => m.numero)
   );
+}
+
+export function materiasDisponibles(materias: Materia[], config: Config): number[] {
+  const creditos = creditosAcumulados(materias, config);
+  const aprobadas = numerosCumplidos(materias, config);
 
   return materias
     .filter(m => {
-      const previasOk = m.previasNecesarias.every(p => aprobadas.has(p));
+      const previasOk = previasCumplidas(m, p => aprobadas.has(p));
       const creditosOk = creditos >= m.creditosNecesarios;
       const estado = calcularEstadoFinal(m, config);
       const noTerminada = estado !== 'aprobado' && estado !== 'exonerado' && estado !== 'cursando';
@@ -345,7 +351,7 @@ export function renumerarMaterias(materias: Materia[], materiaGuardada: Materia)
   const remapped = sorted.map((m, i) => ({
     ...m,
     numero: i + 1,
-    previasNecesarias: m.previasNecesarias.map(n => mapaNumeros.get(n) ?? n),
+    ...cambiarPrevias(m, n => mapaNumeros.get(n) ?? n),
     esPreviaDe: [] as number[],
   }));
 

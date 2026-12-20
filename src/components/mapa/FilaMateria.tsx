@@ -7,7 +7,7 @@ import { calcularEstadoFinal } from '../../utils/calculos';
 import { buscarPrevias } from '../../utils/previas';
 
 /** Una materia en una lista del Mapa, con su estado. Al tocarla pasa a ser la elegida. */
-export function FilaMateria({ materia, config, onPress }: { materia: Materia; config: Config; onPress: () => void }) {
+export function FilaMateria({ materia, config, onPress, nota }: { materia: Materia; config: Config; onPress: () => void; nota?: string }) {
   const tema = useTema();
   const { getColor, getLabelSingular } = useEstadoEstilo();
   const estado = calcularEstadoFinal(materia, config);
@@ -15,14 +15,17 @@ export function FilaMateria({ materia, config, onPress }: { materia: Materia; co
     <TouchableOpacity
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${materia.numero}, ${materia.nombre}, ${getLabelSingular(estado)}`}
+      accessibilityLabel={`${materia.numero}, ${materia.nombre}, ${getLabelSingular(estado)}${nota ? `, ${nota}` : ''}`}
       style={{
         flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 6,
         paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9,
         backgroundColor: tema.tarjeta, borderLeftWidth: 4, borderLeftColor: getColor(estado),
       }}
     >
-      <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{materia.numero} · {materia.nombre}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: tema.texto, fontSize: 14 }}>{materia.numero} · {materia.nombre}</Text>
+        {nota ? <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>{nota}</Text> : null}
+      </View>
       <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{getLabelSingular(estado)}</Text>
     </TouchableOpacity>
   );

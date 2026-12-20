@@ -12,6 +12,7 @@ interface MateriaCompacta {
   cd?: number;  // creditos_da
   cn?: number;  // creditos_necesarios
   p?: string[]; // previas
+  u?: string[][]; // previas_una_de
   tf?: string;  // tipo_formacion
 }
 
@@ -21,6 +22,7 @@ function aCompacta(m: MateriaJson): MateriaCompacta {
   if (m.creditos_da !== undefined) c.cd = m.creditos_da;
   if (m.creditos_necesarios !== undefined) c.cn = m.creditos_necesarios;
   if (m.previas !== undefined && m.previas.length > 0) c.p = m.previas;
+  if (m.previas_una_de !== undefined && m.previas_una_de.length > 0) c.u = m.previas_una_de;
   if (m.tipo_formacion) c.tf = m.tipo_formacion;
   return c;
 }
@@ -31,6 +33,7 @@ function aLarga(m: MateriaCompacta): MateriaJson {
   if (m.cd !== undefined) j.creditos_da = m.cd;
   if (m.cn !== undefined) j.creditos_necesarios = m.cn;
   if (m.p !== undefined) j.previas = m.p;
+  if (m.u !== undefined) j.previas_una_de = m.u;
   if (typeof m.tf === 'string' && m.tf) j.tipo_formacion = m.tf;
   return j;
 }
