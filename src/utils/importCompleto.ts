@@ -1,7 +1,10 @@
-import { Config, Materia } from '../types';
-import { jsonAMaterias, normalizarTipo, normalizarEvaluacionesImportadas, sanitizarHistorialOportunidades, sanitizarCamposMateriaV21 } from './importExport';
+import { BloqueHorario, Config, Materia } from '../types';
+import { generarIdUnico, jsonAMaterias, normalizarTipo, normalizarEvaluacionesImportadas, sanitizarHistorialOportunidades, sanitizarCamposMateriaV21 } from './importExport';
 import type { MateriaJson } from './importExport';
 import { limpiarMinimos } from './minimosTipo';
+import { aNumero, repararMaterias } from './repararMaterias';
+import { leerBloque } from './bloques';
+import { quitarUmbralesInvalidos } from './numerosNotas';
 import { sanitizarConfigImportada, asegurarTemaCoherente } from './configImport';
 
 /** Un perfil leído de un archivo de exportación completa, listo para elegir dónde importarlo. */
@@ -40,20 +43,42 @@ export function esExportacionCompleta(datos: unknown): boolean {
 
 function limpiarBloques(bloques: unknown): Materia['bloques'] {
   if (!Array.isArray(bloques)) return [];
-  return bloques
-    .filter(esObjeto)
-    .map(({ id, fecha, horaInicio, horaFin, tipo, salon, descripcion }) => ({
-      id, fecha, horaInicio, horaFin, tipo,
-      ...(salon !== undefined ? { salon } : {}),
-      ...(descripcion !== undefined ? { descripcion } : {}),
-    }));
+  return bloques.map(b => leerBloque(b, generarIdUnico())).filter((b): b is BloqueHorario => b !== null);
+}
+
+const listaDeNumeros = (v: unknown): number[] =>
+  (Array.isArray(v) ? [...new Set(v.map(aNumero))].filter((n): n is number => n !== null) : []);
+
+const entre = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** Los números de una materia importada, dentro de los límites que tiene la pantalla. */
+function limitarNumeros(m: Materia): Materia {
+  return {
+    ...m,
+    semestre: Math.max(1, Math.round(m.semestre)),
+    creditosQueDA: Math.max(0, m.creditosQueDA),
+    creditosNecesarios: Math.max(0, m.creditosNecesarios),
+    oportunidadesExamen: entre(Math.round(m.oportunidadesExamen), 0, 99),
+    notaManual: m.notaManual === null ? null : entre(m.notaManual, 0, 100),
+  };
+}
+
+/** Dos materias con el mismo número comparten previas: la primera lo conserva y las demás reciben uno libre. */
+function sinNumerosRepetidos(materias: Materia[]): Materia[] {
+  let libre = materias.reduce((max, m) => Math.max(max, m.numero), 0);
+  const usados = new Set<number>();
+  return materias.map(m => {
+    const numero = Number.isInteger(m.numero) && m.numero > 0 && !usados.has(m.numero) ? m.numero : Math.floor(++libre);
+    usados.add(numero);
+    return numero === m.numero ? m : { ...m, numero };
+  });
 }
 
 /** Grupos de opciones de un archivo: solo los que tienen dos números o más. */
 function limpiarOpciones(valor: unknown): number[][] | undefined {
   if (!Array.isArray(valor)) return undefined;
   const grupos = valor
-    .map(g => (Array.isArray(g) ? [...new Set(g.filter((n): n is number => typeof n === 'number' && isFinite(n)))] : []))
+    .map(listaDeNumeros)
     .filter(g => g.length > 1);
   return grupos.length > 0 ? grupos : undefined;
 }
@@ -68,22 +93,21 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
 
   if ('cursando' in primera && 'id' in primera && 'evaluaciones' in primera) {
     // Formato actual: Materia[] completa
-    return (lista as Materia[]).map(m => sanitizarCamposMateriaV21({
+    return sinNumerosRepetidos((repararMaterias(lista, oportunidades) ?? []).map(limitarNumeros).map(m => sanitizarCamposMateriaV21({
       ...m,
-      previasNecesarias: Array.isArray(m.previasNecesarias) ? m.previasNecesarias : [],
+      previasNecesarias: listaDeNumeros(m.previasNecesarias),
       ...(m.previasOpciones !== undefined ? { previasOpciones: limpiarOpciones(m.previasOpciones) } : {}),
       ...(m.previasSimultaneas !== undefined ? {
-        previasSimultaneas: Array.isArray(m.previasSimultaneas)
-          ? m.previasSimultaneas.filter((n: unknown) => typeof n === 'number' && isFinite(n)) : undefined,
+        previasSimultaneas: Array.isArray(m.previasSimultaneas) ? listaDeNumeros(m.previasSimultaneas) : undefined,
       } : {}),
       ...(m.creditosPorTipo !== undefined ? { creditosPorTipo: limpiarMinimos(m.creditosPorTipo) } : {}),
-      esPreviaDe: Array.isArray(m.esPreviaDe) ? m.esPreviaDe : [],
+      esPreviaDe: listaDeNumeros(m.esPreviaDe),
       evaluaciones: Array.isArray(m.evaluaciones) ? normalizarEvaluacionesImportadas(m.evaluaciones) : [],
       bloques: limpiarBloques(m.bloques),
       ...(m.historialOportunidades !== undefined
         ? { historialOportunidades: sanitizarHistorialOportunidades(m.historialOportunidades) }
         : {}),
-    }));
+    })));
   }
 
   // Formato viejo: materias en formato carrera (MateriaJson)
@@ -92,7 +116,10 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
   for (const bloque of Array.isArray(perfil.horarios) ? perfil.horarios : []) {
     const m = bloque?.materia;
     if (!m?.nombre || mapaDesdeHorarios.has(m.nombre)) continue;
-    mapaDesdeHorarios.set(m.nombre, sanitizarCamposMateriaV21({ ...m, bloques: limpiarBloques(m.bloques) }));
+    const leida = repararMaterias([m], oportunidades)?.[0];
+    if (!leida) continue;
+    const reparada = { ...limitarNumeros(leida), evaluaciones: normalizarEvaluacionesImportadas(leida.evaluaciones) };
+    mapaDesdeHorarios.set(m.nombre, sanitizarCamposMateriaV21({ ...reparada, bloques: limpiarBloques(m.bloques) }));
   }
   const todas = jsonAMaterias(lista as MateriaJson[], oportunidades);
   const notasRecord = perfil.notas as Record<string, number | null> | undefined;
@@ -100,7 +127,9 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
   return todas.map(m => {
     const desdeHorarios = mapaDesdeHorarios.get(m.nombre);
     if (desdeHorarios) return desdeHorarios;
-    const nota = notasRecord?.[m.id];
+    const cruda = notasRecord?.[m.id];
+    const leida = aNumero(cruda);
+    const nota = cruda === undefined ? undefined : leida === null ? null : entre(leida, 0, 100);
     const evals = evalsRecord?.[m.id];
     if (nota !== undefined || evals) {
       return {
@@ -162,6 +191,7 @@ export function combinarConfig(base: Config, perfil: Pick<PerfilImportable, 'con
   if (importada.periodosExamen === undefined && importada.fechasLimiteExamen !== undefined) {
     importada.periodosExamen = importada.fechasLimiteExamen.map(f => ({ inicio: f, fin: f }));
   }
+  quitarUmbralesInvalidos(importada, base);
   let config: Config = { ...base, ...importada };
 
   const tipos = [...(config.tiposFormacion ?? [])];

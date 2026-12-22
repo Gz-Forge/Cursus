@@ -107,7 +107,8 @@ interface Store extends AppState {
   /** Borra la materia y devuelve la función que la recupera (no hace nada si ya se cambió de perfil). */
   eliminarMateria: (id: string, numero: number) => () => void;
   actualizarConfig: (c: Partial<Config>) => void;
-  decrementarPeriodoExamen: () => Materia[];
+  /** `veces`: cuántos períodos terminaron (default 1). Devuelve las que se quedaron sin oportunidades. */
+  decrementarPeriodoExamen: (veces?: number) => Materia[];
 
   cambiarPerfil: (id: string) => Promise<void>;
   crearPerfil: (nombre: string, extra?: Pick<Perfil, 'tutorial'>) => Promise<void>;
@@ -245,18 +246,19 @@ export const useStore = create<Store>((set, get) => ({
     guardador.encolar(perfilActivoId, { materias: materiasNuevas, config });
   },
 
-  decrementarPeriodoExamen: () => {
+  decrementarPeriodoExamen: (veces = 1) => {
     const { perfilActivoId, materias, config } = get();
     const antes = new Map(materias.map(m => [m.id, m.oportunidadesExamen]));
     const hoy = hoyLocalIso();
     const nuevas = materias.map(m => {
       const estado = calcularEstadoFinal(m, config);
       if (estado === 'aprobado' || estado === 'reprobado') {
+        let usada = m;
+        for (let i = 0; i < Math.min(veces, m.oportunidadesExamen); i++) {
+          usada = { ...registrarUso(usada, hoy, 'periodo'), oportunidadesExamen: usada.oportunidadesExamen - 1 };
+        }
         // Si se queda sin oportunidades pasa a recursar: ajustarFechaPlazo le borra la fecha del plazo.
-        return ajustarFechaPlazo(
-          { ...registrarUso(m, hoy, 'periodo'), oportunidadesExamen: Math.max(0, m.oportunidadesExamen - 1) },
-          config,
-        );
+        return ajustarFechaPlazo(usada, config);
       }
       return m;
     });
@@ -329,16 +331,17 @@ export const useStore = create<Store>((set, get) => ({
     // El último perfil propio no se borra, aunque quede el del tutorial.
     if (!borrado.tutorial && perfilesPropios(meta.perfiles).length <= 1) return;
     await guardador.vaciar();
-    guardador.olvidar(id);
-    await eliminarPerfilEstado(id);
     const nuevosPerfiles = meta.perfiles.filter(p => p.id !== id);
     const nuevoActivoId =
       meta.activoId === id ? (perfilesPropios(nuevosPerfiles)[0] ?? nuevosPerfiles[0]).id : meta.activoId;
     const nuevaMeta: PerfilesMeta = { activoId: nuevoActivoId, perfiles: nuevosPerfiles };
+    // El que queda en uso se lee antes de borrar: si falla, no se borró nada.
+    const siguiente = meta.activoId === id ? configDeEstado(await cargarPerfilEstado(nuevoActivoId)) : null;
+    guardador.olvidar(id);
+    await eliminarPerfilEstado(id);
     await guardarMeta(nuevaMeta);
-    if (meta.activoId === id) {
-      const estado = await cargarPerfilEstado(nuevoActivoId);
-      const { config, migrada, materias: materiasMigradas } = configDeEstado(estado);
+    if (siguiente) {
+      const { config, migrada, materias: materiasMigradas } = siguiente;
       if (migrada) {
         await guardarPerfilEstado(nuevoActivoId, { materias: materiasMigradas, config }, { marcarModificado: false });
       }

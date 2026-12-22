@@ -13,6 +13,14 @@ const UMBRALES_DEFAULT: UmbralesTope = {
   usarEstadoAprobado: true,
 };
 
+/** Nota en % sin el error de la coma flotante: 33% + 33% + 34% daba 59,99999999999999 en vez de 60. */
+export function redondearNota(pct: number): number {
+  return Math.round(pct * 1000) / 1000;
+}
+
+/** Un grupo sin pruebas y sin peso todavía no significa nada: no puede dejar pendiente la nota. */
+const grupoSinUso = (ev: Evaluacion) => ev.tipo === 'grupo' && ev.subEvaluaciones.length === 0 && !(ev.pesoEnMateria > 0);
+
 export function calcularPorcentajeEvaluacion(ev: Evaluacion): number | null {
   if (ev.tipo === 'simple') {
     if (ev.nota === null) return null;
@@ -62,9 +70,10 @@ function aplicarOpcionales(base: number, opcionales: Evaluacion[], config: Umbra
  * Con opcionales: base de obligatorias (null si alguna no tiene nota) + opcionales con su tope.
  */
 export function calcularNotaTotal(
-  evaluaciones: Evaluacion[],
+  todas: Evaluacion[],
   config?: UmbralesTope,
 ): number | null {
+  const evaluaciones = todas.filter(ev => !grupoSinUso(ev));
   if (evaluaciones.length === 0) return null;
   const umbrales = config ?? UMBRALES_DEFAULT;
 
@@ -208,11 +217,12 @@ export function convertirNotaDeTipo(
 }
 
 export function derivarEstado(
-  notaPorcentaje: number | null,
+  nota: number | null,
   config: Config,
   esExamen?: boolean,
 ): EstadoMateria | null {
-  if (notaPorcentaje === null) return null;
+  if (nota === null) return null;
+  const notaPorcentaje = redondearNota(nota);
   if (esExamen) {
     if (notaPorcentaje >= config.umbralExamenExoneracion) return 'exonerado';
     return 'reprobado'; // calcularEstadoFinal aplica recursar si oportunidades === 0
@@ -334,8 +344,11 @@ export function materiasDisponibles(materias: Materia[], config: Config): number
     .map(m => m.numero);
 }
 
-export function renumerarMaterias(materias: Materia[], materiaGuardada: Materia): Materia[] {
-  const esNueva = !materias.some(m => m.id === materiaGuardada.id);
+export function renumerarMaterias(materias: Materia[], guardada: Materia): Materia[] {
+  const actual = materias.find(m => m.id === guardada.id);
+  const esNueva = !actual;
+  // El número lo decide la lista: un formulario abierto puede traer uno viejo, que ya es de otra materia.
+  const materiaGuardada = actual && actual.numero !== guardada.numero ? { ...guardada, numero: actual.numero } : guardada;
 
   const lista = esNueva
     ? [...materias, materiaGuardada]
@@ -374,6 +387,22 @@ export function renumerarMaterias(materias: Materia[], materiaGuardada: Materia)
   });
 
   return remapped;
+}
+
+/**
+ * Pasa a un formulario abierto el número y las previas que quedaron después de guardar: al renumerar,
+ * los que tenía pueden corresponder a otras materias. Misma referencia si no hay cambios.
+ */
+export function conNumerosDe(form: Materia, guardada: Materia): Materia {
+  const campos = (m: Materia) => ({
+    numero: m.numero,
+    previasNecesarias: m.previasNecesarias,
+    previasOpciones: m.previasOpciones,
+    previasSimultaneas: m.previasSimultaneas,
+    esPreviaDe: m.esPreviaDe,
+  });
+  const nuevos = campos(guardada);
+  return JSON.stringify(campos(form)) === JSON.stringify(nuevos) ? form : { ...form, ...nuevos };
 }
 
 // ── 1.9.0: resúmenes por semestre, créditos y cuellos de botella ─────────────

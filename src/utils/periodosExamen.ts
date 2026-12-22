@@ -26,6 +26,21 @@ export function inicioAIso(inicio: string, ciclo: boolean, anio: number | string
   return fechaPeriodoAIso(inicio, ciclo, anio);
 }
 
+/** Período anual que empieza un año y termina el siguiente (20-12 a 10-01). */
+export function cruzaAnio(p: PeriodoExamen, ciclo: boolean): boolean {
+  return ciclo && RE_DDMM.test(p.inicio) && RE_DDMM.test(p.fin) && claveFecha(p.fin) < claveFecha(p.inicio);
+}
+
+/**
+ * ISO del fin que corresponde a `hoyIso`. Con ciclo es el de este año, salvo que el período
+ * cruce fin de año y ya haya empezado: ahí termina el año que viene.
+ */
+export function finVigente(p: PeriodoExamen, ciclo: boolean, hoyIso: string): string {
+  const anio = parseInt(hoyIso.slice(0, 4), 10);
+  const enCurso = cruzaAnio(p, ciclo) && hoyIso >= inicioAIso(p.inicio, ciclo, anio);
+  return finAIso(p.fin, ciclo, enCurso ? anio + 1 : anio);
+}
+
 /** Copia ordenada por inicio (y por fin si empatan), en orden de calendario. */
 export function ordenarPeriodos(p: PeriodoExamen[]): PeriodoExamen[] {
   return [...p].sort((a, b) => {
@@ -50,18 +65,37 @@ export function migrarPeriodosExamen(config: Config): Partial<Config> | null {
 
 /**
  * ISO del `fin` de cada período ya terminado (fin <= hoy) que todavía no está en `fechasEjecutadas`.
- * Con ciclo se usa el año de `hoyIso`. Sin repetidos, en el orden de la configuración.
+ * Con ciclo se usa el año de `hoyIso` y, si se sabe hasta cuándo se revisó, también los que terminaron
+ * después de ese día aunque sean de otro año. Sin repetidos, en el orden de la configuración.
  */
 export function periodosTerminadosPendientes(config: Config, hoyIso: string): string[] {
-  const anio = hoyIso.slice(0, 4);
   const ciclo = config.examenRepetirCiclo ?? false;
   const ejecutadas = config.fechasEjecutadas ?? [];
+  const desde = config.examenRevisadoHasta;
   const out: string[] = [];
-  for (const p of config.periodosExamen ?? []) {
-    const iso = finAIso(p.fin, ciclo, anio);
+  const agregar = (iso: string) => {
     if (iso <= hoyIso && !ejecutadas.includes(iso) && !out.includes(iso)) out.push(iso);
+  };
+  for (const p of config.periodosExamen ?? []) {
+    if (ciclo && desde) {
+      for (let a = parseInt(desde.slice(0, 4), 10); a <= parseInt(hoyIso.slice(0, 4), 10); a++) {
+        const iso = finAIso(p.fin, ciclo, a);
+        if (iso > desde) agregar(iso);
+      }
+    }
+    agregar(finVigente(p, ciclo, hoyIso));
   }
   return out;
+}
+
+/**
+ * Cuántas oportunidades descontar por los períodos pendientes: una por cada uno que terminó desde la
+ * última revisión. Los que ya habían terminado al cargarlos cuentan, todos juntos, como uno.
+ */
+export function vecesADescontar(config: Config, pendientes: string[]): number {
+  if (pendientes.length === 0) return 0;
+  const desde = config.examenRevisadoHasta;
+  return Math.max(1, desde ? pendientes.filter(f => f > desde).length : 0);
 }
 
 /**
@@ -75,11 +109,12 @@ export function proximoPeriodo(config: Config, hoyIso: string): { inicio: string
   const anio = parseInt(hoyIso.slice(0, 4), 10);
   const aIso = (p: PeriodoExamen, a: number) => ({
     inicio: inicioAIso(p.inicio, ciclo, a),
-    fin: finAIso(p.fin, ciclo, a),
+    fin: finAIso(p.fin, ciclo, cruzaAnio(p, ciclo) ? a + 1 : a),
   });
-  for (const p of periodos) {
-    const r = aIso(p, anio);
-    if (r.fin >= hoyIso) return r;
+  // Uno que cruza fin de año puede haber empezado el año pasado y seguir en curso.
+  for (const a of ciclo ? [anio - 1, anio, anio + 1] : [anio]) {
+    const r = periodos.map(p => aIso(p, a)).find(x => x.fin >= hoyIso);
+    if (r) return r;
   }
-  return ciclo ? aIso(periodos[0], anio + 1) : null;
+  return null;
 }

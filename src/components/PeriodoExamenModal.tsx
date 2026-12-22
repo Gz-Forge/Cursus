@@ -7,7 +7,7 @@ import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
 import { useStore } from '../store/useStore';
 import { PeriodoExamen } from '../types';
-import { ordenarPeriodos, inicioAIso, finAIso } from '../utils/periodosExamen';
+import { ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, periodosTerminadosPendientes } from '../utils/periodosExamen';
 import {
   grillaMes, encabezadoDias, sumarMeses, tituloMes, hoyIso, mismoMes, isoAFecha, fechaLarga,
 } from '../utils/calendario';
@@ -45,7 +45,10 @@ function LineaDelAnio({ periodos, ciclo, anio }: { periodos: PeriodoExamen[]; ci
   const tema = useTema();
   const acento = tema.acentoFondo ?? tema.acento;
   const total = diaDelAnio(`${anio}-12-31`) + 1;
-  const tramos = periodos.flatMap(p => {
+  // El que cruza fin de año se dibuja en dos partes.
+  const partes = periodos.flatMap(p => (cruzaAnio(p, ciclo)
+    ? [{ inicio: p.inicio, fin: '31-12' }, { inicio: '01-01', fin: p.fin }] : [p]));
+  const tramos = partes.flatMap(p => {
     let ini = inicioAIso(p.inicio, ciclo, anio);
     let fin = finAIso(p.fin, ciclo, anio);
     if (fin < `${anio}-01-01` || ini > `${anio}-12-31`) return [];
@@ -99,7 +102,10 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
   const anioLinea = ciclo ? anioActual : parseInt(ancla.slice(0, 4), 10);
   const primerDia = config.horarioPrimerDia ?? 'lunes';
 
-  const setModo = (m: 'manual' | 'automatico') => actualizarConfig({ modoExamen: m });
+  const setModo = (m: 'manual' | 'automatico') => actualizarConfig(
+    // Al pasar a automático se cuenta desde hoy: lo anterior ya se descontó a mano.
+    m === 'automatico' && modo !== m ? { modoExamen: m, examenRevisadoHasta: hoy } : { modoExamen: m },
+  );
 
   const limpiarSeleccion = () => { setSelInicio(null); setSelFin(null); };
 
@@ -115,6 +121,15 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
     }
   };
 
+  /** Un período anual recién cargado no descuenta por el que terminó el año pasado o, si cruza fin de año, en enero. */
+  const sinDescontarPasados = (nuevos: PeriodoExamen[], cicloNuevo: boolean) => {
+    if (!cicloNuevo) return {};
+    const fines = nuevos.flatMap(p =>
+      periodosTerminadosPendientes({ ...config, examenRepetirCiclo: true, periodosExamen: [p] }, hoy)
+        .filter(f => cruzaAnio(p, true) || f < `${anioActual}-01-01`));
+    return fines.length > 0 ? { fechasEjecutadas: [...new Set([...config.fechasEjecutadas, ...fines])] } : {};
+  };
+
   const agregarPeriodo = () => {
     if (!selInicio) return;
     const iniIso = selInicio;
@@ -126,12 +141,12 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
       showAviso('Período duplicado', 'Ese período ya está en la lista.');
       return;
     }
-    actualizarConfig({ periodosExamen: ordenarPeriodos([...periodos, nuevo]) });
+    actualizarConfig({ periodosExamen: ordenarPeriodos([...periodos, nuevo]), ...sinDescontarPasados([nuevo], ciclo) });
     limpiarSeleccion();
   };
 
   const eliminarPeriodo = (p: PeriodoExamen) => {
-    const finEjecutado = finAIso(p.fin, ciclo, anioActual);
+    const finEjecutado = finVigente(p, ciclo, hoy);
     actualizarConfig({
       periodosExamen: periodos.filter(x => !(x.inicio === p.inicio && x.fin === p.fin)),
       fechasEjecutadas: config.fechasEjecutadas.filter(x => x !== finEjecutado),
@@ -163,14 +178,17 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
     };
     const vistos = new Set<string>();
     const convertidos = periodos
-      .map(p => ({ inicio: conv(p.inicio), fin: conv(p.fin) }))
+      .map(p => ({
+        inicio: conv(p.inicio),
+        fin: !v && cruzaAnio(p, true) ? finAIso(p.fin, true, anioActual + 1) : conv(p.fin),
+      }))
       .filter(p => {
         const k = `${p.inicio}_${p.fin}`;
         if (vistos.has(k)) return false;
         vistos.add(k);
         return true;
       });
-    actualizarConfig({ examenRepetirCiclo: v, periodosExamen: ordenarPeriodos(convertidos) });
+    actualizarConfig({ examenRepetirCiclo: v, periodosExamen: ordenarPeriodos(convertidos), ...sinDescontarPasados(convertidos, v) });
     limpiarSeleccion();
   };
 
@@ -321,7 +339,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
           )}
 
           {periodos.map(p => {
-            const yaEjecutado = config.fechasEjecutadas.includes(finAIso(p.fin, ciclo, anioActual));
+            const yaEjecutado = config.fechasEjecutadas.includes(finVigente(p, ciclo, hoy));
             const texto = textoPeriodo(p);
             return (
               <View key={`${p.inicio}_${p.fin}`} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: tema.borde }}>

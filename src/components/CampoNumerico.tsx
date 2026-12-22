@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import { pasoNumero } from '../utils/numerosNotas';
-import { formatearDecimal } from '../utils/decimal';
+import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 
 interface Props {
   label: string;
@@ -29,7 +29,11 @@ export function CampoNumerico({ label, texto, onTexto, min, max, paso = 1, decim
   const tema = useTema();
   const actual = parseFloat(texto.replace(',', '.'));
   const base = isNaN(actual) ? min : actual;
+  // Quien guarda un número devuelve "7" al escribir "7,": mientras valgan lo mismo se muestra lo escrito.
+  const [escrito, setEscrito] = useState<string | null>(null);
+  const visible = decimal && escrito !== null && parsearDecimal(escrito) === parsearDecimal(texto) ? escrito : texto;
   const cambiar = (delta: number) => {
+    setEscrito(null);
     const n = pasoNumero(isNaN(actual) ? (delta > 0 ? min - paso : min) : base, delta, min, max);
     // 2.1.0: con decimales, el resultado de − / + se muestra con coma
     onTexto(decimal ? formatearDecimal(n) : String(n));
@@ -62,8 +66,9 @@ export function CampoNumerico({ label, texto, onTexto, min, max, paso = 1, decim
       }}>
         {boton('−', () => cambiar(-paso), puedeRestar)}
         <TextInput
-          value={texto}
-          onChangeText={onTexto}
+          value={visible}
+          onChangeText={v => { if (decimal) setEscrito(textoEditableDecimal(v)); onTexto(v); }}
+          onBlur={() => setEscrito(null)}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           placeholder={placeholder ?? '—'}
           placeholderTextColor={tema.textoSecundario}

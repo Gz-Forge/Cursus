@@ -4,6 +4,8 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { BloqueHorario, Config, Materia, TipoBloque } from '../types';
 import { isTauri } from './platform';
+import { leerBloque, MINUTOS_DIA, problemaDeBloque } from './bloques';
+import { esIsoValida } from './calendario';
 
 // ── Helpers internos ──────────────────────────────────────────────────
 
@@ -16,10 +18,12 @@ function normTxt(s: string): string {
 }
 
 function parsearTipoTabla(s: string): TipoBloque {
-  const n = normTxt(s);
-  if (/^t(eo|eor|eoric|eorico|h)?/.test(n)) return 'teorica';
-  if (/^p(ra|rac|ract|ractica|ractico|r)?/.test(n) && !n.startsWith('parc')) return 'practica';
-  if (/^(parc|exam|ex)/.test(n)) return 'parcial';
+  // Se miran palabras completas: por la primera letra, "Taller" era teórica y "Prueba", práctica.
+  const palabras = normTxt(s).split(/[^a-z0-9]+/);
+  const hay = (re: RegExp) => palabras.some(p => re.test(p));
+  if (hay(/^(parc|parcial(es)?|ex|exam|examen(es)?|pruebas?|final(es)?)$/)) return 'parcial';
+  if (hay(/^(t|th|teo[a-z]*)$/)) return 'teorica';
+  if (hay(/^(p|pr|prac[a-z]*|lab|laboratorios?)$/)) return 'practica';
   return 'otro';
 }
 
@@ -35,22 +39,14 @@ function parsearHoraFlex(s: string): number | null {
   return null;
 }
 
+const DIA_DELANTE = /^\s*(lun(es)?|mar(tes)?|mi[eé](rcoles)?|jue(ves)?|vie(rnes)?|s[aá]b(ado)?|dom(ingo)?)[.\s,;]+(?=\d)/i;
+
 function parsearFechaFlex(s: string): string | null {
-  s = s.trim();
-  const anoActual = new Date().getFullYear();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return isNaN(Date.parse(s + 'T12:00:00')) ? null : s;
-  const m1 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (m1) {
-    const iso = `${m1[3]}-${m1[2].padStart(2,'0')}-${m1[1].padStart(2,'0')}`;
-    return isNaN(Date.parse(iso + 'T12:00:00')) ? null : iso;
-  }
-  const m2 = s.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
-  if (m2) {
-    // asume DD/MM (convención local)
-    const iso = `${anoActual}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`;
-    return isNaN(Date.parse(iso + 'T12:00:00')) ? null : iso;
-  }
-  return null;
+  s = s.trim().replace(DIA_DELANTE, '');
+  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?$/);
+  // asume DD/MM (convención local); sin año, el actual
+  const iso = m ? `${m[3] ?? new Date().getFullYear()}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s;
+  return esIsoValida(iso) ? iso : null;
 }
 
 // ── Tipos exportados ──────────────────────────────────────────────────
@@ -74,7 +70,8 @@ export interface MateriaConBloques {
 // ── Parser CSV / texto pegado ─────────────────────────────────────────
 
 export function parsearCSV(texto: string): FilaParseada[] {
-  const lineas = texto.trim().split('\n').filter(l => l.trim());
+  // "Lunes 10/03/2026": el día de la semana sobra y, separado por espacios, corría las columnas.
+  const lineas = texto.trim().split('\n').filter(l => l.trim()).map(l => l.replace(DIA_DELANTE, ''));
   if (!lineas.length) return [];
 
   const sep = lineas[0].includes('\t') ? '\t'
@@ -82,9 +79,10 @@ export function parsearCSV(texto: string): FilaParseada[] {
     : lineas[0].includes(',') ? ','
     : ' ';
 
-  const primerasCeldas = lineas[0].split(sep)[0].trim();
-  const esHeader = isNaN(parseInt(primerasCeldas[0], 10)) ||
-    ['fecha','dia','date','day','evento'].includes(normTxt(primerasCeldas));
+  // Encabezado: por el nombre de la primera columna, o una fila sin ningún número.
+  // Cualquier otra primera fila es un dato, y si no se entiende se muestra el error.
+  const primeraCelda = normTxt(lineas[0].split(sep)[0]);
+  const esHeader = ['fecha', 'dia', 'date', 'day', 'evento'].includes(primeraCelda) || !/\d/.test(lineas[0]);
   const dataLineas = esHeader ? lineas.slice(1) : lineas;
 
   return dataLineas.map(linea => {
@@ -120,30 +118,9 @@ export function parsearCSV(texto: string): FilaParseada[] {
 // ── Parser JSON por materia ───────────────────────────────────────────
 
 function mapearBloque(b: unknown, idx: string): BloqueHorario {
-  if (
-    !b ||
-    typeof b !== 'object' ||
-    !('fecha' in b) || typeof (b as Record<string, unknown>).fecha !== 'string' ||
-    !('horaInicio' in b) || typeof (b as Record<string, unknown>).horaInicio !== 'number' ||
-    !('horaFin' in b) || typeof (b as Record<string, unknown>).horaFin !== 'number'
-  ) {
-    throw new Error(`Bloque ${idx} incompleto — requiere fecha (string), horaInicio y horaFin (number)`);
-  }
-  const bloque = b as Record<string, unknown>;
-  if ((bloque.horaFin as number) <= (bloque.horaInicio as number)) {
-    throw new Error(`Bloque ${idx}: horaFin (${bloque.horaFin}) debe ser posterior a horaInicio (${bloque.horaInicio})`);
-  }
-  return {
-    id: typeof bloque.id === 'string' ? bloque.id : `${Date.now()}_${idx}`,
-    fecha: bloque.fecha as string,
-    horaInicio: bloque.horaInicio as number,
-    horaFin: bloque.horaFin as number,
-    tipo: (['teorica', 'practica', 'parcial', 'otro'] as const).includes(bloque.tipo as TipoBloque)
-      ? (bloque.tipo as TipoBloque)
-      : 'otro',
-    ...(typeof bloque.salon === 'string' && bloque.salon.trim() && { salon: bloque.salon.trim() }),
-    ...(typeof bloque.descripcion === 'string' && bloque.descripcion.trim() && { descripcion: bloque.descripcion.trim().slice(0, 150) }),
-  };
+  const problema = problemaDeBloque(b);
+  if (problema) throw new Error(`Bloque ${idx}: ${problema}`);
+  return leerBloque(b, `${Date.now()}_${idx}`)!;
 }
 
 export function parsearJSONMateria(texto: string): BloqueHorario[] {
@@ -181,12 +158,26 @@ export function parsearJSONMultiMateria(texto: string): MateriaConBloques[] {
 
 // ── Parser ICS ────────────────────────────────────────────────────────
 
-function parsearDtstart(valor: string): Date | null {
-  const m = valor.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+/**
+ * Las fechas se manejan como "hora de pared" guardada en los campos UTC de un Date.
+ * Si termina en Z es hora universal y se pasa a la del dispositivo; `corrimiento` dice cuántos días se movió.
+ */
+function parsearFechaICS(valor: string): { fecha: Date; soloDia: boolean; corrimiento: number } | null {
+  const m = valor.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{0,2}(Z)?)?/);
   if (!m) return null;
-  const [, y, mo, d, h = '0', min = '0'] = m;
-  return new Date(Date.UTC(+y, +mo - 1, +d, +h, +min));
+  const [, y, mo, d, h, min, z] = m;
+  const fecha = new Date(Date.UTC(+y, +mo - 1, +d, +(h ?? 0), +(min ?? 0)));
+  if (!z) return { fecha, soloDia: h === undefined, corrimiento: 0 };
+  const local = new Date(Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate(), fecha.getHours(), fecha.getMinutes()));
+  return { fecha: local, soloDia: false, corrimiento: diaDe(local) - diaDe(fecha) };
 }
+
+const MS_DIA = 24 * 60 * 60 * 1000;
+/** Número de día desde 1970. El día 0 fue jueves. */
+const diaDe = (d: Date) => Math.floor(d.getTime() / MS_DIA);
+/** 0 = lunes … 6 = domingo. */
+const diaSemana = (dia: number) => (((dia + 3) % 7) + 7) % 7;
+const DIAS_ICS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 function isoFromDate(d: Date): string {
   const y = d.getUTCFullYear();
@@ -203,49 +194,126 @@ function tipoDesSummary(summary: string): TipoBloque {
   return 'otro';
 }
 
+/** Regla de repetición de un calendario (RRULE), solo diaria o semanal. */
+interface ReglaICS {
+  frecuencia: 'DAILY' | 'WEEKLY';
+  intervalo: number;
+  /** 0 = lunes. Vacío = el mismo día de la semana que la primera. */
+  dias: number[];
+  veces?: number;
+  hasta?: Date;
+}
+
 export interface EventoICS {
   dtstart: Date;
   dtend: Date;
   summary: string;
   esRecurrente: boolean;
+  regla?: ReglaICS;
+  /** Días (desde 1970) en los que la clase no se da o se movió. */
+  excluidos?: number[];
+}
+
+function leerRegla(rrule: string | null, corrimiento: number): ReglaICS | undefined {
+  if (!rrule) return undefined;
+  const partes = new Map(rrule.toUpperCase().split(';').map(p => p.split('=') as [string, string]));
+  const frecuencia = partes.get('FREQ');
+  if (frecuencia !== 'DAILY' && frecuencia !== 'WEEKLY') return undefined;
+  const entero = (k: string) => { const n = parseInt(partes.get(k) ?? '', 10); return n > 0 ? n : undefined; };
+  const limite = parsearFechaICS(partes.get('UNTIL') ?? '');
+  return {
+    frecuencia,
+    intervalo: entero('INTERVAL') ?? 1,
+    // Con hora universal el día también puede cambiar: jueves 01:00Z es miércoles en Uruguay.
+    dias: (partes.get('BYDAY') ?? '').split(',').map(d => DIAS_ICS.indexOf(d.slice(-2))).filter(d => d >= 0)
+      .map(d => (d + corrimiento + 7) % 7),
+    veces: entero('COUNT'),
+    ...(limite ? { hasta: limite.soloDia ? new Date(limite.fecha.getTime() + MS_DIA - 1) : limite.fecha } : {}),
+  };
+}
+
+/** Minutos de una duración como "PT1H30M" o "P1D"; null si no se entiende. */
+function leerDuracion(v: string | null): number | null {
+  const m = v?.match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/i);
+  if (!m) return null;
+  const [semanas, dias, horas, minutos] = m.slice(1).map(x => parseInt(x ?? '0', 10));
+  return ((semanas * 7 + dias) * 24 + horas) * 60 + minutos;
 }
 
 export function extraerEventosICS(texto: string): EventoICS[] {
-  const eventos: EventoICS[] = [];
-  const bloques = texto.split('BEGIN:VEVENT').slice(1);
-  for (const bloque of bloques) {
-    const getVal = (key: string): string | null => {
-      const m = bloque.match(new RegExp(`${escapeRegExp(key)}(?:;[^:]*)?:([^\\r\\n]+)`));
-      return m ? m[1].trim() : null;
-    };
-    const dtstartRaw = getVal('DTSTART');
-    const dtendRaw   = getVal('DTEND');
-    const summary    = getVal('SUMMARY') ?? '';
-    const rrule      = getVal('RRULE');
-    if (!dtstartRaw || !dtendRaw) continue;
-    const dtstart = parsearDtstart(dtstartRaw);
-    const dtend   = parsearDtstart(dtendRaw);
-    if (!dtstart || !dtend) continue;
-    eventos.push({ dtstart, dtend, summary, esRecurrente: !!rrule && /FREQ=WEEKLY/i.test(rrule) });
+  const eventos: (EventoICS & { uid: string | null })[] = [];
+  /** Clases movidas o canceladas: reemplazan a ese día de la serie con el mismo UID. */
+  const cambios: { uid: string; dia: number }[] = [];
+  // Las líneas largas vienen cortadas y siguen en la próxima, que empieza con un espacio.
+  const bloques = texto.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1);
+  for (const crudo of bloques) {
+    // Los recordatorios (VALARM) tienen su propia DURATION.
+    const bloque = crudo.split('END:VEVENT')[0].replace(/BEGIN:VALARM[\s\S]*?END:VALARM/g, '');
+    const valores = (key: string): string[] =>
+      [...bloque.matchAll(new RegExp(`^${escapeRegExp(key)}(?:;(?:"[^"]*"|[^:"\\r\\n])*)?:([^\\r\\n]+)`, 'gm'))].map(m => m[1].trim());
+    const getVal = (key: string): string | null => valores(key)[0] ?? null;
+
+    const uid = getVal('UID');
+    const reemplaza = parsearFechaICS(getVal('RECURRENCE-ID') ?? '');
+    if (uid && reemplaza) cambios.push({ uid, dia: diaDe(reemplaza.fecha) });
+    if (getVal('STATUS')?.toUpperCase() === 'CANCELLED') continue;
+
+    const inicio = parsearFechaICS(getVal('DTSTART') ?? '');
+    if (!inicio) continue;
+    const dtstart = inicio.fecha;
+    // Sin hora de fin ni duración: todo el día, o una hora si tiene hora de inicio.
+    const minutos = leerDuracion(getVal('DURATION')) ?? (inicio.soloDia ? 24 * 60 : 60);
+    const dtend = parsearFechaICS(getVal('DTEND') ?? '')?.fecha ?? new Date(dtstart.getTime() + minutos * 60000);
+    if (dtend.getTime() <= dtstart.getTime()) continue;
+
+    const regla = leerRegla(getVal('RRULE'), inicio.corrimiento);
+    const excluidos = valores('EXDATE').flatMap(v => v.split(','))
+      .map(v => parsearFechaICS(v)).filter(f => f !== null).map(f => diaDe(f.fecha));
+    eventos.push({
+      uid, dtstart, dtend, summary: getVal('SUMMARY') ?? '', esRecurrente: regla !== undefined,
+      ...(regla ? { regla } : {}),
+      ...(excluidos.length > 0 ? { excluidos } : {}),
+    });
   }
-  return eventos;
+  return eventos.map(({ uid, ...ev }) => {
+    const movidos = ev.regla ? cambios.filter(c => c.uid === uid).map(c => c.dia) : [];
+    return movidos.length > 0 ? { ...ev, excluidos: [...(ev.excluidos ?? []), ...movidos] } : ev;
+  });
+}
+
+/** Días en los que cae un evento, hasta `semanas` semanas desde el primero. */
+function diasDeEvento(ev: EventoICS, semanas: number): number[] {
+  const primero = diaDe(ev.dtstart);
+  const { regla } = ev;
+  if (!regla) return [primero];
+  const dias = regla.dias.length > 0 ? regla.dias : regla.frecuencia === 'WEEKLY' ? [diaSemana(primero)] : null;
+  const lunes = primero - diaSemana(primero);
+  const out: number[] = [];
+  let veces = 0;
+  for (let dia = primero; dia < primero + semanas * 7; dia++) {
+    if (regla.hasta && ev.dtstart.getTime() + (dia - primero) * MS_DIA > regla.hasta.getTime()) break;
+    const pasos = regla.frecuencia === 'WEEKLY' ? Math.floor((dia - lunes) / 7) : dia - primero;
+    // La primera cuenta siempre, aunque no caiga en los días de la regla.
+    if (dia !== primero && (pasos % regla.intervalo !== 0 || (dias && !dias.includes(diaSemana(dia))))) continue;
+    if (regla.veces !== undefined && veces >= regla.veces) break;
+    veces++;
+    if (!ev.excluidos?.includes(dia)) out.push(dia);
+  }
+  return out;
 }
 
 export function expandirEventosICS(eventos: EventoICS[], semanas: number): BloqueHorario[] {
   const bloques: BloqueHorario[] = [];
   for (const ev of eventos) {
-    const duracionMins = Math.round((ev.dtend.getTime() - ev.dtstart.getTime()) / 60000);
-    const tipo = tipoDesSummary(ev.summary);
-    const repeticiones = ev.esRecurrente ? semanas : 1;
-    for (let w = 0; w < repeticiones; w++) {
-      const inicio = new Date(ev.dtstart.getTime() + w * 7 * 24 * 60 * 60 * 1000);
-      const inicioMins = inicio.getUTCHours() * 60 + inicio.getUTCMinutes();
+    const horaInicio = ev.dtstart.getUTCHours() * 60 + ev.dtstart.getUTCMinutes();
+    const duracion = Math.round((ev.dtend.getTime() - ev.dtstart.getTime()) / 60000);
+    for (const dia of diasDeEvento(ev, semanas)) {
       bloques.push({
         id: `${Date.now()}_${bloques.length}`,
-        fecha: isoFromDate(inicio),
-        horaInicio: inicioMins,
-        horaFin: inicioMins + duracionMins,
-        tipo,
+        fecha: isoFromDate(new Date(dia * MS_DIA)),
+        horaInicio,
+        horaFin: Math.min(MINUTOS_DIA, horaInicio + duracion),
+        tipo: tipoDesSummary(ev.summary),
       });
     }
   }

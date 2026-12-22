@@ -124,6 +124,8 @@ export interface Materia {
   fechaInicioPlazo?: string;
   faltas?: RegistroFalta[];
   historialOportunidades?: UsoOportunidad[]; // 2.0.0: usos de oportunidades de examen (más viejo primero)
+  /** 2.2.1: lo que había al marcar "Cursando", para reponerlo si se desmarca sin notas nuevas. */
+  antesDeCursar?: { oportunidades: number; repuestas: number; notas: string; fechaInicioPlazo?: string };
 }
 
 export type ModoFaltas = 'numero' | 'porcentaje';
@@ -244,6 +246,8 @@ export interface Config {
   fechasLimiteExamen?: string[];  // ISO: 'YYYY-MM-DD' (ciclo=false) o 'DD-MM' (ciclo=true)
   periodosExamen?: PeriodoExamen[]; // 2.0.0: períodos de examen por rango (default [])
   fechasEjecutadas: string[];     // fechas ya procesadas, siempre 'YYYY-MM-DD'
+  /** 2.2.1: último día en que el modo automático revisó los períodos ('YYYY-MM-DD'). */
+  examenRevisadoHasta?: string;
   examenRepetirCiclo?: boolean;   // si true, los períodos de examen almacenan 'DD-MM' y se repite cada año
   // Tarjeta config
   tarjetaCreditosBadge: 'da' | 'necesita' | 'ambos';

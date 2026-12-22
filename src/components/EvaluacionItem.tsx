@@ -14,7 +14,7 @@ import {
 } from '../utils/calculos';
 import { OpcionalEditor } from './OpcionalEditor';
 import { parsearMes } from '../utils/fecha';
-import { ultimoMaximo, ajustarNota } from '../utils/numerosNotas';
+import { ultimoMaximo, ajustarNota, cambioDeMaximo } from '../utils/numerosNotas';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { SelectorFecha } from './SelectorFecha';
 import { SelectorHorario } from './SelectorHorario';
@@ -165,11 +165,13 @@ function FechaHoraPicker({
 interface NotaInputProps {
   value: number | null;
   onChange: (v: number | null) => void;
+  /** Al salir del campo. Devuelve el valor que quedó, para mostrarlo. */
+  onFin?: (v: number | null) => number;
   style?: object;
   placeholder?: string;
   placeholderTextColor?: string;
 }
-function NotaInput({ value, onChange, style, placeholder, placeholderTextColor }: NotaInputProps) {
+function NotaInput({ value, onChange, onFin, style, placeholder, placeholderTextColor }: NotaInputProps) {
   const [str, setStr] = useState<string>(value !== null ? formatearDecimal(value, 2) : '');
 
   React.useEffect(() => {
@@ -189,6 +191,7 @@ function NotaInput({ value, onChange, style, placeholder, placeholderTextColor }
       keyboardType="decimal-pad"
       placeholder={placeholder}
       placeholderTextColor={placeholderTextColor}
+      onBlur={onFin && (() => setStr(formatearDecimal(onFin(parsearDecimal(str)), 2)))}
       onChangeText={v => {
         const normalized = textoEditableDecimal(v, 2);
         setStr(normalized);
@@ -393,10 +396,8 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
               <NotaInput
                 style={[estilos.input, { flex: 0, width: 70 }]}
                 value={evaluacion.notaMaxima}
-                onChange={notaMaxima => {
-                  const n = notaMaxima ?? 10;
-                  actualizarSimple({ notaMaxima: Math.min(9999, Math.max(0.01, n)) });
-                }}
+                onChange={v => { const c = cambioDeMaximo(v, evaluacion.nota, false); if (c) actualizarSimple(c); }}
+                onFin={v => { const c = cambioDeMaximo(v, evaluacion.nota, true); if (c) actualizarSimple(c); return c?.notaMaxima ?? evaluacion.notaMaxima; }}
               />
             </>
           ) : (
@@ -617,7 +618,8 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
                   <NotaInput
                     style={[estilos.input, { flex: 0, width: 70 }]}
                     value={sub.notaMaxima}
-                    onChange={notaMaxima => actualizarSub(i, { notaMaxima: notaMaxima ?? 10 })}
+                    onChange={v => { const c = cambioDeMaximo(v, sub.nota, false); if (c) actualizarSub(i, c); }}
+                    onFin={v => { const c = cambioDeMaximo(v, sub.nota, true); if (c) actualizarSub(i, c); return c?.notaMaxima ?? sub.notaMaxima; }}
                   />
                 </>
               ) : (

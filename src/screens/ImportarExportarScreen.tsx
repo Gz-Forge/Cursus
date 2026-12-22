@@ -26,6 +26,8 @@ import { Materia, Perfil, Config } from '../types';
 import { detectarDuplicados, combinarTipos, leerCarreraJson, esCarreraObjeto, aplicarConfigJson, mergeImportar, materiasAJson, previsualizarImportacion } from '../utils/importExport';
 import { leerExportacionCompleta, esExportacionCompleta, versionExportacion, VERSION_EXPORTACION_ACTUAL, resumenConfig, type PerfilImportable } from '../utils/importCompleto';
 import { sanitizarConfigImportada } from '../utils/configImport';
+import { avisoInalcanzables } from '../utils/previasJson';
+import { materiasInalcanzables } from '../utils/previas';
 import { DuplicadosModal } from '../components/DuplicadosModal';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import type { MateriaJson, ModoImport } from '../utils/importExport';
@@ -202,7 +204,7 @@ function PanelImportar() {
       if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
         try {
           // Se captura el resultado sin aplicarlo todavía.
-          const resultado = aplicarConfigJson({ ...cfg, cursus_config: 1 }, u => { configUpdate = { ...u }; });
+          const resultado = aplicarConfigJson({ ...cfg, cursus_config: 1 }, u => { configUpdate = { ...u }; }, config);
           configIgnorados = resultado.ignorados.map(x => `${x.campo} (${x.motivo})`);
         } catch {
           configIgnorados = ['config'];
@@ -262,7 +264,7 @@ function PanelImportar() {
     ) {
       try {
         if (!(await hacerCopiaPrevia('importar'))) return;
-        const resultado = aplicarConfigJson(datos, actualizarConfig);
+        const resultado = aplicarConfigJson(datos, actualizarConfig, config);
         if (resultado.aplicados.length === 0 && resultado.ignorados.length === 0) {
           showAlert('Sin cambios', 'El archivo no contiene campos de configuración reconocidos.');
           return;
@@ -514,6 +516,9 @@ function PanelImportar() {
                 {d.sinCambios > 0 && (
                   <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{d.sinCambios} quedan igual</Text>
                 )}
+                {d.avisos.map(a => (
+                  <Text key={a} style={{ color: '#FF9800', fontSize: 13, lineHeight: 18, marginTop: 8 }}>{a}</Text>
+                ))}
               </View>
             )}
 
@@ -571,7 +576,10 @@ function PanelImportar() {
       <ElegirPerfilModal
         visible={!!pendingPerfilImport}
         titulo={`Importar perfil "${pendingPerfilImport?.nombre ?? ''}"`}
-        resumen={`${pendingPerfilImport?.materias.length ?? 0} materias encontradas · ${pendingPerfilImport?.config ? 'con' : 'sin'} configuración`}
+        resumen={[
+          `${pendingPerfilImport?.materias.length ?? 0} materias encontradas · ${pendingPerfilImport?.config ? 'con' : 'sin'} configuración`,
+          avisoInalcanzables(materiasInalcanzables(pendingPerfilImport?.materias ?? [])),
+        ].filter(Boolean).join('\n\n')}
         aviso={`Sus materias${pendingPerfilImport?.config ? ' y su configuración' : ''} se cambian por las del archivo. Antes guardamos una copia.`}
         ocupado={cargando}
         onElegir={ejecutarImportPerfil}

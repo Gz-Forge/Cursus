@@ -19,12 +19,15 @@ import { AgregarMateriaModal } from '../components/AgregarMateriaModal';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
 import { creditosPorTipo, minimosCumplidos } from '../utils/minimosTipo';
-import { creditosAcumulados, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo } from '../utils/calculos';
+import { creditosAcumulados, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo, renumerarMaterias } from '../utils/calculos';
+import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
+import { showAviso } from '../utils/avisos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
-import { jsonAMaterias, combinarTipos } from '../utils/importExport';
-import { importarCarrera } from '../utils/importExportNative';
+import { importarCarreraJson, combinarTipos } from '../utils/importExport';
+import { importarCarrera, CarreraImportada } from '../utils/importExportNative';
 import { EstadoMateria, Materia, Logro, VistaMapa } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
+import { empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { registrarLogro } from '../utils/logros';
 import { hoyIso } from '../utils/calendario';
 import { useAlert } from '../contexts/AlertContext';
@@ -43,7 +46,7 @@ import { MapaCompleto } from '../components/mapa/MapaCompleto';
 import { CadenaPrevias } from '../components/mapa/CadenaPrevias';
 import { CaminoMateria } from '../components/mapa/CaminoMateria';
 import { cadenaDe } from '../utils/mapaPrevias';
-import { periodosTerminadosPendientes } from '../utils/periodosExamen';
+import { periodosTerminadosPendientes, vecesADescontar } from '../utils/periodosExamen';
 
 type Vista = 'carrera' | 'mapa' | 'busqueda';
 const VISTA_LABELS: Record<Vista, string> = {
@@ -54,7 +57,7 @@ const VISTA_MAPA_LABELS: Record<VistaMapa, string> = {
 };
 
 export function CarreraScreen() {
-  const { materias, config, decrementarPeriodoExamen, actualizarConfig, guardarMateria, perfiles, perfilActivoId } = useStore();
+  const { materias, config, decrementarPeriodoExamen, actualizarConfig, guardarMateria, reemplazarMaterias, perfiles, perfilActivoId } = useStore();
   const [mostrarPerfilSheet, setMostrarPerfilSheet] = useState(false);
   const [mostrarAgregar, setMostrarAgregar] = useState(false);
   const tema = useTemaPantalla('carrera');
@@ -75,7 +78,7 @@ export function CarreraScreen() {
   const { getColor, getLabel, getLabelSingular, getIcono } = useEstadoEstilo();
   const [mostrarQrShare, setMostrarQrShare] = useState(false);
   const [mostrarQrScanner, setMostrarQrScanner] = useState(false);
-  const [confirmImportar, setConfirmImportar] = useState<{ datos: Awaited<ReturnType<typeof importarCarrera>> } | null>(null);
+  const [confirmImportar, setConfirmImportar] = useState<{ datos: CarreraImportada; nuevas: number; avisos: string[] } | null>(null);
   const [showConfirmPeriodo, setShowConfirmPeriodo] = useState(false);
   const [modalCreditos, setModalCreditos] = useState(false);
   const [modalExoneradas, setModalExoneradas] = useState(false);
@@ -84,6 +87,7 @@ export function CarreraScreen() {
   const { bottom: bottomInset } = useSafeAreaInsets();
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const { showAlert } = useAlert();
+  const hacerCopiaPrevia = useCopiaPrevia();
 
   const [colaFelicitaciones, setColaFelicitaciones] = useState<{ titulo: string; frase: string }[]>([]);
   const semestresCompletadosRef = React.useRef<Set<number> | null>(null);
@@ -346,11 +350,11 @@ export function CarreraScreen() {
   // Punto 17: aviso con las previas faltantes y opción de marcar igual
   const [avisoRequisitos, setAvisoRequisitos] = useState<{ materia: Materia; faltantes: RequisitosFaltantes } | null>(null);
   const marcarCursandoCard = (materia: Materia) =>
-    guardarMateria({ ...materia, cursando: true, oportunidadesExamen: config.oportunidadesExamenDefault });
+    guardarMateria(empezarACursar(materia, config.oportunidadesExamenDefault));
 
   const handleToggleCursandoCard = (materia: Materia, v: boolean) => {
     if (!v) {
-      guardarMateria({ ...materia, cursando: false });
+      guardarMateria(dejarDeCursar(materia));
       return;
     }
     const r = requisitosFaltantes(
@@ -369,11 +373,14 @@ export function CarreraScreen() {
 
   useEffect(() => {
     if (config.modoExamen !== 'automatico') return;
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = hoyIso();
     const pendientes = periodosTerminadosPendientes(config, hoy);
-    if (pendientes.length === 0) return;
-    const sinOportunidades = decrementarPeriodoExamen();
-    actualizarConfig({ fechasEjecutadas: [...config.fechasEjecutadas, ...pendientes] });
+    if (pendientes.length === 0) {
+      if (config.examenRevisadoHasta !== hoy) actualizarConfig({ examenRevisadoHasta: hoy });
+      return;
+    }
+    const sinOportunidades = decrementarPeriodoExamen(vecesADescontar(config, pendientes));
+    actualizarConfig({ fechasEjecutadas: [...config.fechasEjecutadas, ...pendientes], examenRevisadoHasta: hoy });
     if (sinOportunidades.length > 0) {
       const nombres = sinOportunidades.map(m => m.nombre).join(', ');
       showAlert('Materias sin oportunidades', `Las siguientes materias pasaron a ${getLabel('recursar')}:\n\n${nombres}`);
@@ -486,6 +493,13 @@ export function CarreraScreen() {
     if (logrosNuevos.length > 0) registrarLogros(logrosNuevos);
   }, [materias, config]);
 
+  /** Suma las materias del archivo que no están en la carrera; las que ya están no se tocan. */
+  const agregarImportadas = (datos: CarreraImportada) => {
+    if (datos.materias.length > 500) throw new Error('El máximo es 500 materias por importación.');
+    const { materias: actuales, config: cfg } = useStore.getState();
+    return importarCarreraJson(actuales, datos.materias, 'solo_nuevas', cfg.oportunidadesExamenDefault);
+  };
+
   const handleImportar = async () => {
     let datos: Awaited<ReturnType<typeof importarCarrera>>;
     try {
@@ -496,21 +510,29 @@ export function CarreraScreen() {
       return;
     }
     if (!datos) return;
-    setConfirmImportar({ datos });
+    try {
+      const { materias: lista, avisos } = agregarImportadas(datos);
+      const nuevas = lista.length - materias.length;
+      if (nuevas === 0) showAviso('No hay materias nuevas', 'Todas las del archivo ya están en tu carrera.');
+      else setConfirmImportar({ datos, nuevas, avisos });
+    } catch (e) {
+      showAlert('No se puede importar', e instanceof Error ? e.message : 'El archivo no tiene el formato esperado.');
+    }
   };
 
-  const doImportar = (datos: Awaited<ReturnType<typeof importarCarrera>>) => {
-    if (!datos) return;
+  const doImportar = async (datos: CarreraImportada) => {
+    if (!(await hacerCopiaPrevia('importar'))) return;
     // Resetear refs para que el useEffect de felicitaciones no dispare modales
     // al detectar semestres/años "nuevos" que venían ya exonerados en el import.
     semestresCompletadosRef.current = null;
     anosCompletadosRef.current = null;
-    const nuevas = jsonAMaterias(datos.materias, config.oportunidadesExamenDefault);
+    const { materias: lista } = agregarImportadas(datos);
     const combinados = combinarTipos(config.tiposFormacion, datos.tipos, datos.materias);
     if (combinados.length !== config.tiposFormacion.length) {
       actualizarConfig({ tiposFormacion: combinados });
     }
-    nuevas.forEach(m => guardarMateria(m));
+    // Quedan numeradas por semestre, igual que al agregarlas a mano.
+    reemplazarMaterias(renumerarMaterias(lista, lista[0]));
   };
 
   const handlePeriodoExamen = () => setShowConfirmPeriodo(true);
@@ -1088,7 +1110,7 @@ export function CarreraScreen() {
       <ConfirmModal
         visible={!!confirmImportar}
         titulo="Importar carrera"
-        mensaje={`Se importarán ${confirmImportar?.datos?.materias.length ?? 0} materias. ¿Reemplazar los datos actuales?`}
+        mensaje={[`Materias nuevas que se agregan: ${confirmImportar?.nuevas ?? 0}. Las que ya tenés no cambian.`, ...(confirmImportar?.avisos ?? [])].join('\n\n')}
         labelConfirmar="Importar"
         onConfirmar={() => { doImportar(confirmImportar!.datos); setConfirmImportar(null); }}
         onCancelar={() => setConfirmImportar(null)}

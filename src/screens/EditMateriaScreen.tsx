@@ -21,7 +21,9 @@ import { QrScannerModal } from '../components/QrScannerModal';
 import { EvaluacionesRecibidasModal } from '../components/EvaluacionesRecibidasModal';
 import { conIdsNuevos } from '../utils/evaluacionesQr';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { derivarEstado, calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso } from '../utils/calculos';
+import { conNumerosDe, derivarEstado, calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso } from '../utils/calculos';
+import { fechaIsoLocal } from '../utils/plazoExamen';
+import { empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { ayudaNotaExamen } from '../utils/ayudas';
 import {
   FilaParseada, parsearCSV, parsearJSONMateria, extraerEventosICS, expandirEventosICS,
@@ -29,7 +31,7 @@ import {
   leerArchivo, compartirArchivo,
 } from '../utils/horarioImportExport';
 import * as Clipboard from 'expo-clipboard';
-import { esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas } from '../utils/importExport';
+import { esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
 import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoCursandoFila } from '../components/EstadoCursandoFila';
@@ -355,7 +357,7 @@ export function EditMateriaScreen() {
 
   const bloquesFiltrados = useMemo(() => {
     const hoy = new Date();
-    const hoyISO = hoy.toISOString().slice(0, 10);
+    const hoyISO = fechaIsoLocal(hoy);
     let lista = [...(form.bloques ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha));
     if (filtroTipos.length > 0) lista = lista.filter(b => filtroTipos.includes(b.tipo));
     if (filtroFecha === 'futuros') {
@@ -365,8 +367,8 @@ export function EditMateriaScreen() {
       lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
       const domingo = new Date(lunes);
       domingo.setDate(lunes.getDate() + 6);
-      const desdeISO = lunes.toISOString().slice(0, 10);
-      const hastaISO = domingo.toISOString().slice(0, 10);
+      const desdeISO = fechaIsoLocal(lunes);
+      const hastaISO = fechaIsoLocal(domingo);
       lista = lista.filter(b => b.fecha >= desdeISO && b.fecha <= hastaISO);
     } else if (filtroFecha === 'mes') {
       const mesActual = hoyISO.slice(0, 7);
@@ -455,6 +457,9 @@ export function EditMateriaScreen() {
     // Con un grupo que se pasa de su %, no se autoguarda: queda la última versión válida.
     if (gruposQueExceden(form.evaluaciones).length > 0) return;
     guardarMateria(form);
+    // Guardar puede renumerar: sin esto, el próximo guardado usaría números que ya son de otras materias.
+    const guardada = useStore.getState().materias.find(m => m.id === form.id);
+    if (guardada) setForm(f => conNumerosDe(f, guardada));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, semestreStr, esMateriaExistente, guardarMateria]);
 
@@ -732,26 +737,21 @@ export function EditMateriaScreen() {
       if (esFormatoMultiMateriaEval(parsed)) {
         // Multi-materia format: [{materia, evaluaciones}]
         const entradas = parsed as { materia: string; evaluaciones: Evaluacion[] }[];
-        const total = entradas.length;
-        let procesadas = 0;
-        entradas.forEach(entrada => {
-          const match = materias.find(m =>
-            m.nombre.trim().toLowerCase() === String(entrada.materia).trim().toLowerCase() ||
-            String(m.numero) === String(entrada.materia)
-          );
-          if (!match) return;
-          const incomingEvals = normalizarEvaluacionesImportadas(
-            (Array.isArray(entrada.evaluaciones) ? entrada.evaluaciones : []).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT)
-          );
-          const nuevas = [...(match.evaluaciones ?? []), ...incomingEvals];
-          guardarMateria({ ...match, evaluaciones: nuevas });
-          // Keep local form in sync if this is the currently open materia
-          if (match.id === form.id) {
-            setForm(f => ({ ...f, evaluaciones: nuevas }));
+        const actuales = useStore.getState().materias;
+        const { porMateria, procesadas } = repartirEvaluaciones(actuales, entradas.map(e => ({
+          materia: e.materia,
+          evaluaciones: (Array.isArray(e.evaluaciones) ? e.evaluaciones : []).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT),
+        })));
+        porMateria.forEach((nuevas, id) => {
+          // La materia abierta se cambia en el formulario, que se guarda solo.
+          if (id === form.id) {
+            setForm(f => ({ ...f, evaluaciones: [...f.evaluaciones, ...nuevas] }));
+            return;
           }
-          procesadas++;
+          const m = useStore.getState().materias.find(x => x.id === id);
+          if (m) guardarMateria({ ...m, evaluaciones: [...m.evaluaciones, ...nuevas] });
         });
-        showAviso('Importar evaluaciones', `${procesadas} de ${total} materias procesadas.`);
+        showAviso('Importar evaluaciones', `${procesadas} de ${entradas.length} materias procesadas.`);
       } else {
         // Flat single-materia format: array of evaluaciones for current materia
         const evaluaciones = normalizarEvaluacionesImportadas((parsed as unknown[]).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT));
@@ -776,12 +776,12 @@ export function EditMateriaScreen() {
     setTimeout(() => setEvalRecibidas(evaluaciones), 350);
   };
 
-  const marcarCursando = () => setForm(f => ({ ...f, cursando: true, oportunidadesExamen: config.oportunidadesExamenDefault }));
+  const marcarCursando = () => setForm(f => empezarACursar(f, config.oportunidadesExamenDefault));
 
   // Punto 17: si no cumple los requisitos, se avisa qué falta y se puede marcar igual
   const handleToggleCursando = (v: boolean) => {
     if (!v) {
-      setForm(f => ({ ...f, cursando: false }));
+      setForm(dejarDeCursar);
       return;
     }
     const r = requisitosFaltantes(
@@ -1606,7 +1606,7 @@ export function EditMateriaScreen() {
               <>
                 <Text style={{ color: tema.textoSecundario, fontSize: 11, marginBottom: 8 }}>
                   Importá un archivo .ics (Google Calendar, Outlook, etc.).{'\n'}
-                  Los eventos recurrentes semanales se expandirán N semanas.
+                  Los eventos que se repiten se agregan por N semanas, o hasta donde diga el calendario.
                 </Text>
                 <View style={{ flexDirection: Platform.OS === 'web' ? 'column-reverse' : 'row', gap: 8 }}>
                   <TouchableOpacity
@@ -1630,7 +1630,7 @@ export function EditMateriaScreen() {
                 <Text style={{ color: tema.textoSecundario, fontSize: 11, marginBottom: 8 }}>
                   Se encontraron {eventosICS.length} evento(s).{' '}
                   {eventosICS.some(e => e.esRecurrente)
-                    ? `${eventosICS.filter(e => e.esRecurrente).length} son recurrentes semanales.`
+                    ? `${eventosICS.filter(e => e.esRecurrente).length} se repiten.`
                     : 'Ninguno es recurrente.'}
                 </Text>
                 {eventosICS.some(e => e.esRecurrente) && (

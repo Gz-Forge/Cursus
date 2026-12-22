@@ -30,6 +30,7 @@ import { SelectorHorario } from '../components/SelectorHorario';
 import { semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
+import { ajustarNota } from '../utils/numerosNotas';
 import { generarICS } from '../utils/exportarICS';
 import { VistaMesHorario } from '../components/VistaMesHorario';
 import { mostrarCuentaRegresiva, textoCuentaRegresiva } from '../utils/cuentaRegresiva';
@@ -1208,10 +1209,15 @@ export function HorarioScreen() {
           return;
         }
         const maxParsed = parsearDecimal(modalNotaMaxStr);
+        if (modalTipoNota !== 'porcentaje' && maxParsed === 0) {
+          setModalTab('nota');
+          showAviso('Máximo inválido', 'El máximo tiene que ser mayor a 0.');
+          return;
+        }
         const maxVal = modalTipoNota === 'porcentaje'
           ? 100
           : (maxParsed === null ? 10 : Math.min(9999, Math.max(0.01, maxParsed)));
-        const camposNota = { tipoNota: modalTipoNota, nota: notaVal, notaMaxima: maxVal };
+        const camposNota = { tipoNota: modalTipoNota, nota: ajustarNota(notaVal, maxVal), notaMaxima: maxVal };
         const patchEval = (evs: typeof materia.evaluaciones): typeof materia.evaluaciones =>
           evs.map(ev => {
             if (ev.tipo === 'simple' && ev.id === modalEdicionRapida.bloqueId) {
@@ -2710,7 +2716,7 @@ export function HorarioScreen() {
                     <>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 12 }}>
                         Importá un archivo .ics (Google Calendar, Outlook, etc.).{'\n'}
-                        Los eventos recurrentes semanales se expandirán N semanas.
+                        Los eventos que se repiten se agregan por N semanas, o hasta donde diga el calendario.
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <TouchableOpacity onPress={() => { setImportMateriaConfirmada(false); }}

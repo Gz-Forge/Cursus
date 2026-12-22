@@ -1,5 +1,6 @@
 import { Config, EstadoMateria, TemaPersonalizado, TipoBloque } from '../types';
 import { claveFecha } from './periodosExamen';
+import { quitarUmbralesInvalidos } from './numerosNotas';
 
 /**
  * Validación de un objeto Config que viene de afuera (archivo de exportación completa).
@@ -169,7 +170,7 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   umbralExamenExoneracion: num(0, 100),
   usarEstadoAprobado: bool,
   aprobadoHabilitaPrevias: bool,
-  oportunidadesExamenDefault: num(1, 99),
+  oportunidadesExamenDefault: entero(1, 99),
   tiposFormacion: arr(texto(100), 50),
   abrevTeorica: texto(3),
   abrevPractica: texto(3),
@@ -184,6 +185,7 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   fechasLimiteExamen: arr(fechaLimite, 100), // deprecado: se convierte a periodosExamen
   periodosExamen: arr(periodoExamen, 100),
   fechasEjecutadas: arr(fechaIso),
+  examenRevisadoHasta: fechaIso,
   examenRepetirCiclo: bool,
   tarjetaCreditosBadge: uno('da', 'necesita', 'ambos'),
   tarjetaBadgeOrden: uno('da_primero', 'necesita_primero'),
@@ -282,6 +284,8 @@ export function sanitizarConfigImportada(raw: unknown): ConfigImportada {
     if (r === INVALIDO) { ignorados.push(k); continue; }
     config[k] = r;
   }
+
+  ignorados.push(...quitarUmbralesInvalidos(config as Partial<Config>, {}).quitados);
 
   const tpRaw = raw.temaPersonalizado;
   if (esObjeto(tpRaw)) {

@@ -51,6 +51,7 @@ const CONFIG_COMPLETA: Required<Config> = {
   fechasLimiteExamen: ['15-07', '10-12'],
   periodosExamen: [{ inicio: '15-07', fin: '15-07' }, { inicio: '01-12', fin: '10-12' }],
   fechasEjecutadas: ['2026-07-15'],
+  examenRevisadoHasta: '2026-07-16',
   examenRepetirCiclo: true,
   tarjetaCreditosBadge: 'ambos',
   tarjetaBadgeOrden: 'necesita_primero',

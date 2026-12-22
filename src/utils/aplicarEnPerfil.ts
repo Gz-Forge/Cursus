@@ -32,7 +32,16 @@ export async function aplicarEnPerfil(
     await st.crearPerfil(nombre);
     const nuevo = useStore.getState();
     if (nuevo.perfilActivoId === st.perfilActivoId) throw new Error('No se pudo crear el perfil');
-    await nuevo.reemplazarEstado(datos.materias, configFinal(nuevo.config, datos));
+    try {
+      await nuevo.reemplazarEstado(datos.materias, configFinal(nuevo.config, datos));
+    } catch (e) {
+      // Sin esto quedaba un perfil vacío y en uso, ocupando un lugar.
+      try {
+        await nuevo.cambiarPerfil(st.perfilActivoId);
+        await nuevo.eliminarPerfil(nuevo.perfilActivoId);
+      } catch { /* el error que importa es el primero */ }
+      throw e;
+    }
     return nombre;
   }
   if (destino === st.perfilActivoId) {

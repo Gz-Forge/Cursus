@@ -56,6 +56,27 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.2.1',
+    items: [
+      ...mejora(
+        'Al importar una carrera, la app avisa antes de confirmar qué previas no encontró y qué materias se piden entre sí.',
+        'Los calendarios .ics respetan los días de clase, la fecha de fin y las clases cada dos semanas.',
+        'Al bajar el máximo de una evaluación, la nota baja con él.',
+      ),
+      ...seguridad(
+        'Los archivos y códigos QR con datos dañados ya no traban la app: se corrige lo que se puede y se avisa qué ajustes no se aplicaron.',
+      ),
+      ...arreglo(
+        'Editar o importar materias ya no cambia las previas de otras ni borra las que tenían nota.',
+        'Llegar justo al mínimo para aprobar o exonerar ahora cuenta siempre.',
+        'Los períodos de examen que cruzan fin de año descuentan las oportunidades en la fecha correcta.',
+        'Los créditos con decimales, como 7,5, se guardan bien.',
+        'Marcar y desmarcar "Cursando" ya no suma oportunidades de examen.',
+        'Las clases importadas de un calendario quedan en tu hora local, y las planillas ya no pierden la primera fila.',
+      ),
+    ],
+  },
+  {
     version: '2.2.0',
     items: [
       ...nuevo(

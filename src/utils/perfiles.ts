@@ -1,3 +1,4 @@
+import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
 import { AppState, Perfil, PerfilesMeta } from '../types';
 
@@ -67,7 +68,10 @@ export async function borrarDatosApartados(): Promise<void> {
 function interpretarEstado(raw: string): AppState | null {
   try {
     const e = JSON.parse(raw);
-    return e && typeof e === 'object' && Array.isArray(e.materias) ? (e as AppState) : null;
+    if (!e || typeof e !== 'object' || !Array.isArray(e.materias)) return null;
+    const materias = repararMaterias(e.materias);
+    if (!materias) return null;
+    return materias === e.materias ? (e as AppState) : { ...e, materias };
   } catch {
     return null;
   }

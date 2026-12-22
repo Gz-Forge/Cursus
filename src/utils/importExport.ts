@@ -1,6 +1,11 @@
+import { aNumero, repararEvaluaciones } from './repararMaterias';
 import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, MinimoTipo, TopeOpcional, UsoOportunidad } from '../types';
 import { generarPromptHorario } from './horarioImportExport';
-import { esALaVez, ordenarPrevias, todasLasPrevias, traducirPrevias } from './previas';
+import { esALaVez, materiasInalcanzables, ordenarPrevias, todasLasPrevias, traducirPrevias } from './previas';
+import { avisoInalcanzables, claveNombre, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, PreviasEnNumeros } from './previasJson';
+import { leerBloque } from './bloques';
+import { esIsoValida } from './calendario';
+import { ajustarNota, quitarUmbralesInvalidos } from './numerosNotas';
 import { limpiarMinimos, normalizarTipo } from './minimosTipo';
 
 export { normalizarTipo };
@@ -78,6 +83,8 @@ export interface MateriaJson {
   previas_una_de?: string[][]; // grupos "al menos una de estas" (previasOpciones)
   /** Las que se pueden cursar a la vez. Van acá y no en `previas`, para que una versión anterior no las exija salvadas. */
   previas_a_la_vez?: string[];
+  /** Número de las previas cuyo nombre se repite en el archivo, en el orden en que aparecen en los tres campos de arriba. */
+  previas_numeros?: number[];
   numero?: number;      // si ausente se auto-asigna por orden de semestre
   tipo_formacion?: string;
   bloques?: Array<{
@@ -240,26 +247,35 @@ export function sanitizarCamposMateriaV21<T extends Partial<Materia>>(m: T): T {
   return out as T;
 }
 
+const MAX_NOTA_MAXIMA = 9999;
+
 export function normalizarEvaluacionesImportadas(evaluaciones: Evaluacion[]): Evaluacion[] {
-  const norm = <T extends { tipoNota?: string; notaMaxima: number }>(x: T): T => {
+  // Los mismos límites que tiene la pantalla: nota entre 0 y el máximo, peso entre 0 y 100.
+  const norm = <T extends { tipoNota?: string; notaMaxima: number; nota: number | null; fecha?: string }>(x: T): T => {
     const tipoNota = x.tipoNota === 'porcentaje' ? 'porcentaje' : 'numero';
-    return { ...x, tipoNota, notaMaxima: tipoNota === 'porcentaje' ? 100 : x.notaMaxima } as T;
+    const leido = aNumero(x.notaMaxima);
+    const maxValido = leido !== null && leido > 0 && leido <= MAX_NOTA_MAXIMA;
+    const notaMaxima = tipoNota === 'porcentaje' ? 100 : maxValido ? leido : 10;
+    let nota = aNumero(x.nota);
+    // Sin un máximo válido no se sabe cuánto vale una nota que no entra en el de repuesto.
+    if (tipoNota === 'numero' && !maxValido && nota !== null && nota > notaMaxima) nota = null;
+    const out: any = { ...x, tipoNota, notaMaxima, nota: ajustarNota(nota, notaMaxima) };
+    if (out.fecha !== undefined && !esIsoValida(out.fecha)) delete out.fecha;
+    return out as T;
   };
-  return evaluaciones.map(ev =>
-    sanitizarCamposV2(
+  return repararEvaluaciones(evaluaciones).map(ev => {
+    const pesoEnMateria = Math.max(0, Math.min(100, isFinite(ev.pesoEnMateria) ? ev.pesoEnMateria : 0));
+    return sanitizarCamposV2(
       ev.tipo === 'grupo'
-        ? { ...ev, subEvaluaciones: ev.subEvaluaciones.map(norm) }
-        : norm(ev),
-    )
-  );
+        ? { ...ev, pesoEnMateria, subEvaluaciones: ev.subEvaluaciones.map(norm) }
+        : { ...norm(ev), pesoEnMateria },
+    );
+  });
 }
 
-/** Pasa las previas de un JSON (nombres) a números. Los nombres que no existen se descartan. */
-function resolverPrevias(
-  d: Pick<MateriaJson, 'previas' | 'previas_una_de' | 'previas_a_la_vez'> | undefined,
-  numeroDe: (nombre: string) => number | undefined,
-) {
-  return unirPrevias(d?.previas ?? [], d?.previas_una_de, d?.previas_a_la_vez ?? [], numeroDe);
+/** Previas ya pasadas a números; los negativos son las que no se encontraron. */
+function armarPrevias({ previas = [], unaDe, aLaVez = [] }: PreviasEnNumeros) {
+  return unirPrevias(previas, unaDe, aLaVez, n => (n < 0 ? undefined : n));
 }
 
 /** Las de `aLaVez` que no están en un grupo son previas comunes, marcadas. */
@@ -270,95 +286,73 @@ function unirPrevias<T>(previas: T[], unaDe: T[][] | undefined, aLaVez: T[], num
   return ordenarPrevias([...base.previasNecesarias, ...marcadas.filter(n => !mencionadas.includes(n))], base.previasOpciones, marcadas);
 }
 
+const textoOpcional = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
 export function jsonAMaterias(datos: MateriaJson[], oportunidadesDefault: number): Materia[] {
-  // Si alguno no tiene numero, ordenar por semestre y auto-asignar
-  const necesitaNumerar = datos.some(d => d.numero === undefined);
-  const ordenado = necesitaNumerar
-    ? [...datos].sort((a, b) => a.semestre - b.semestre)
-    : datos;
+  return armarCarrera(datos, oportunidadesDefault).materias;
+}
 
-  const conNumero = ordenado.map((d, i) => ({
-    ...d,
-    numero: d.numero ?? (i + 1),
-  }));
+interface Importacion { materias: Materia[]; avisos: string[] }
 
-  const nombreANumero = new Map<string, number>();
-  conNumero.forEach(d => nombreANumero.set(d.nombre.trim(), d.numero!));
+/** Avisos de las previas leídas más el de las materias que quedaron trabadas entre sí. */
+function conAvisos(materias: Materia[], avisos: string[]): Importacion {
+  const trabadas = avisoInalcanzables(materiasInalcanzables(materias));
+  return { materias, avisos: trabadas ? [...avisos, trabadas] : avisos };
+}
 
-  const materias: Materia[] = conNumero.map((d, i) => {
-    const bloques: BloqueHorario[] = Array.isArray(d.bloques)
-      ? d.bloques.map((b, i) => ({
-          id: `importada_${d.numero}_b${i}`,
-          fecha: b.fecha,
-          horaInicio: b.horaInicio,
-          horaFin: b.horaFin,
-          tipo: (b.tipo ?? 'otro') as TipoBloque,
-          ...(typeof b.salon === 'string' && b.salon.trim() ? { salon: b.salon.trim() } : {}),
-          ...(typeof b.descripcion === 'string' && b.descripcion.trim() ? { descripcion: b.descripcion.trim().slice(0, 150) } : {}),
-        }))
-      : [];
+function armarCarrera(datos: MateriaJson[], oportunidadesDefault: number): Importacion {
+  const { orden, numeros } = numerarMaterias(datos);
+  const lector = lectorDePrevias(datos, numeros);
+  const materias = deriveRelaciones(orden.map((i, pos) =>
+    crearMateria({ ...datos[i], numero: numeros[i] }, pos, lector.leer(i), oportunidadesDefault)));
+  return conAvisos(materias, lector.avisos());
+}
 
-    const MAX_SUBEVALS_IMPORT = 50;
-    const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const evaluaciones: Evaluacion[] = Array.isArray(d.evaluaciones)
-      ? d.evaluaciones.map((ev, i) => {
-          const e = ev as any;
-          const base = {
-            ...e,
-            id: e.id ?? `importada_${d.numero}_ev${i}`,
-            pesoEnMateria: Math.min(100, Math.max(0, typeof e.pesoEnMateria === 'number' && isFinite(e.pesoEnMateria) ? e.pesoEnMateria : 0)),
-            notaMaxima: typeof e.notaMaxima === 'number' && e.notaMaxima > 0 ? e.notaMaxima : 10,
-          };
-          if (e.tipo === 'grupo' && Array.isArray(e.subEvaluaciones)) {
-            base.subEvaluaciones = e.subEvaluaciones.slice(0, MAX_SUBEVALS_IMPORT).map((sub: any, si: number) => ({
-              ...sub,
-              id: sub.id ?? `importada_${d.numero}_ev${i}_s${si}`,
-              notaMaxima: typeof sub.notaMaxima === 'number' && sub.notaMaxima > 0 ? sub.notaMaxima : 10,
-              fecha: typeof sub.fecha === 'string' && ISO_DATE_RE.test(sub.fecha) ? sub.fecha : undefined,
-            }));
-          }
-          if (typeof base.fecha === 'string' && !ISO_DATE_RE.test(base.fecha)) {
-            base.fecha = undefined;
-          }
-          return base;
-        }) as Evaluacion[]
-      : [];
+function crearMateria(d: MateriaJson & { numero: number }, pos: number, previas: PreviasEnNumeros, oportunidadesDefault: number): Materia {
+  const bloques: BloqueHorario[] = (Array.isArray(d.bloques) ? d.bloques : [])
+    .map((b, i) => leerBloque(b && { ...b, id: undefined }, `importada_${d.numero}_b${i}`))
+    .filter((b): b is BloqueHorario => b !== null);
 
-    const minimos = limpiarMinimos(d.creditos_por_tipo);
+  const MAX_SUBEVALS_IMPORT = 50;
+  const evaluaciones: Evaluacion[] = Array.isArray(d.evaluaciones)
+    ? repararEvaluaciones(d.evaluaciones).map((ev, i) => {
+        const e = ev as any;
+        const base = {
+          ...e,
+          id: e.id ?? `importada_${d.numero}_ev${i}`,
+        };
+        if (e.tipo === 'grupo' && Array.isArray(e.subEvaluaciones)) {
+          base.subEvaluaciones = e.subEvaluaciones.slice(0, MAX_SUBEVALS_IMPORT).map((sub: any, si: number) => ({
+            ...sub,
+            id: sub.id ?? `importada_${d.numero}_ev${i}_s${si}`,
+          }));
+        }
+        return base;
+      }) as Evaluacion[]
+    : [];
 
-    return {
-      id: `importada_${d.numero}_${i}`,
-      numero: d.numero!,
-      nombre: d.nombre.trim(),
-      semestre: d.semestre,
-      creditosQueDA: d.creditos_da ?? 0,
-      creditosNecesarios: d.creditos_necesarios ?? 0,
-      ...(minimos ? { creditosPorTipo: minimos } : {}),
-      ...resolverPrevias(d, nombre => nombreANumero.get(nombre.trim())),
-      esPreviaDe: [],
-      cursando: false,
-      usarNotaManual: false,
-      notaManual: null,
-      tipoNotaManual: 'numero',
-      evaluaciones: normalizarEvaluacionesImportadas(evaluaciones),
-      oportunidadesExamen: oportunidadesDefault,
-      tipoFormacion: d.tipo_formacion,
-      bloques,
-      ...(Array.isArray(d.historialOportunidades) ? { historialOportunidades: sanitizarHistorialOportunidades(d.historialOportunidades) } : {}),
-    };
-  });
+  const minimos = limpiarMinimos(d.creditos_por_tipo);
 
-  // Derivar esPreviaDe invirtiendo previasNecesarias
-  materias.forEach(m => {
-    m.previasNecesarias.forEach(numPrev => {
-      const prev = materias.find(x => x.numero === numPrev);
-      if (prev && !prev.esPreviaDe.includes(m.numero)) {
-        prev.esPreviaDe.push(m.numero);
-      }
-    });
-  });
-
-  return materias;
+  return {
+    id: `importada_${d.numero}_${pos}`,
+    numero: d.numero,
+    nombre: d.nombre.trim(),
+    semestre: d.semestre,
+    creditosQueDA: d.creditos_da ?? 0,
+    creditosNecesarios: d.creditos_necesarios ?? 0,
+    ...(minimos ? { creditosPorTipo: minimos } : {}),
+    ...armarPrevias(previas),
+    esPreviaDe: [],
+    cursando: false,
+    usarNotaManual: false,
+    notaManual: null,
+    tipoNotaManual: 'numero',
+    evaluaciones: normalizarEvaluacionesImportadas(evaluaciones),
+    oportunidadesExamen: oportunidadesDefault,
+    tipoFormacion: textoOpcional(d.tipo_formacion),
+    bloques,
+    ...(Array.isArray(d.historialOportunidades) ? { historialOportunidades: sanitizarHistorialOportunidades(d.historialOportunidades) } : {}),
+  };
 }
 
 export function generarPromptEvaluaciones(): string {
@@ -648,9 +642,9 @@ function deriveRelaciones(materias: Materia[]): Materia[] {
  *                   preserves evaluaciones, bloques, faltas, cursando, notas
  * - 'reemplazar':   discards existing, returns fresh list from jsonData
  */
-function validarItemsMateriaJson(datos: MateriaJson[]): void {
+export function validarItemsMateriaJson(datos: MateriaJson[]): void {
   datos.forEach((d, i) => {
-    if (typeof d.nombre !== 'string' || !d.nombre.trim()) {
+    if (!d || typeof d !== 'object' || typeof d.nombre !== 'string' || !d.nombre.trim()) {
       throw new Error(`Materia ${i + 1}: el campo "nombre" es obligatorio y debe ser texto.`);
     }
     if (typeof d.semestre !== 'number' || !isFinite(d.semestre) || d.semestre < 1) {
@@ -680,100 +674,123 @@ function validarItemsMateriaJson(datos: MateriaJson[]): void {
   });
 }
 
+/**
+ * Cambia los ids de `nuevas` que ya estén usados. Los que arma la importación salen del número y la posición,
+ * así que se repiten entre archivos, y guardar con un id repetido pisa la materia que lo tenía.
+ */
+function idsPropios(existentes: Materia[]): <T extends { id: string }>(x: T) => T {
+  const usados = new Set<string>();
+  for (const m of existentes) {
+    usados.add(m.id);
+    (m.bloques ?? []).forEach(b => usados.add(b.id));
+    m.evaluaciones.forEach(e => {
+      usados.add(e.id);
+      if (e.tipo === 'grupo') e.subEvaluaciones.forEach(s => usados.add(s.id));
+    });
+  }
+  return x => {
+    let id = x.id;
+    while (usados.has(id)) id = generarIdUnico();
+    usados.add(id);
+    return id === x.id ? x : { ...x, id };
+  };
+}
+
+function evaluacionPropia(e: Evaluacion, propio: ReturnType<typeof idsPropios>): Evaluacion {
+  const ev = propio(e);
+  return ev.tipo === 'grupo' ? { ...ev, subEvaluaciones: ev.subEvaluaciones.map(propio) } : ev;
+}
+
+function conIdsPropios(nuevas: Materia[], existentes: Materia[]): Materia[] {
+  const propio = idsPropios(existentes);
+  return nuevas.map(m => ({
+    ...propio(m),
+    bloques: (m.bloques ?? []).map(propio),
+    evaluaciones: m.evaluaciones.map(e => evaluacionPropia(e, propio)),
+  }));
+}
+
+/**
+ * Reparte las evaluaciones de un archivo [{ materia, evaluaciones }] entre las materias (por nombre o número).
+ * Una materia puede aparecer varias veces: se juntan todas. `porMateria` va de id a evaluaciones a agregar.
+ */
+export function repartirEvaluaciones(
+  materias: Materia[],
+  entradas: { materia: unknown; evaluaciones: Evaluacion[] }[],
+): { porMateria: Map<string, Evaluacion[]>; procesadas: number } {
+  const propio = idsPropios(materias);
+  const porMateria = new Map<string, Evaluacion[]>();
+  let procesadas = 0;
+  for (const { materia, evaluaciones } of entradas) {
+    const buscada = String(materia).trim().toLowerCase();
+    const m = materias.find(x => x.nombre.trim().toLowerCase() === buscada || String(x.numero) === buscada);
+    if (!m) continue;
+    const nuevas = normalizarEvaluacionesImportadas(evaluaciones).map(e => evaluacionPropia(e, propio));
+    porMateria.set(m.id, [...(porMateria.get(m.id) ?? []), ...nuevas]);
+    procesadas++;
+  }
+  return { porMateria, procesadas };
+}
+
 export function mergeImportar(
   existentes: Materia[],
   jsonData: MateriaJson[],
   modo: ModoImport,
   oportunidades: number,
 ): Materia[] {
+  return importarCarreraJson(existentes, jsonData, modo, oportunidades).materias;
+}
+
+/** Lo mismo que `mergeImportar`, con los avisos para mostrar antes de confirmar. */
+export function importarCarreraJson(
+  existentes: Materia[],
+  jsonData: MateriaJson[],
+  modo: ModoImport,
+  oportunidades: number,
+): Importacion {
   validarItemsMateriaJson(jsonData);
-  if (modo === 'reemplazar') {
-    return jsonAMaterias(jsonData, oportunidades);
-  }
+  if (modo === 'reemplazar') return armarCarrera(jsonData, oportunidades);
 
-  const key = (s: string) => s.trim().toLowerCase();
-  const existentesPorNombre = new Map<string, Materia>(
-    existentes.map(m => [key(m.nombre), m]),
-  );
-
+  // Las que ya están conservan su número; las nuevas siguen después del más alto.
+  const pares = emparejarPorNombre(existentes, jsonData);
   const maxNum = existentes.reduce((acc, m) => Math.max(acc, m.numero), 0);
+  let agregadas = 0;
+  const numeros = pares.map(m => m?.numero ?? maxNum + ++agregadas);
+  if (modo === 'solo_nuevas' && agregadas === 0) return { materias: existentes, avisos: [] };
 
-  if (modo === 'solo_nuevas') {
-    const soloNuevas = jsonData.filter(d => !existentesPorNombre.has(key(d.nombre)));
-    if (soloNuevas.length === 0) return existentes;
-    const renumbered = soloNuevas.map((d, i) => ({ ...d, numero: maxNum + i + 1 }));
-
-    // Mapa combinado: existentes + nuevas, para resolver previas que apunten a materias ya en el sistema
-    const nombreANumero = new Map<string, number>();
-    existentes.forEach(m => nombreANumero.set(key(m.nombre), m.numero));
-    renumbered.forEach(d => nombreANumero.set(key(d.nombre), d.numero!));
-
-    // Índice por nombre para releer el campo previas del JSON original
-    const jsonPorNombre = new Map<string, MateriaJson>(
-      renumbered.map(d => [key(d.nombre), d]),
-    );
-
-    const nuevas = jsonAMaterias(renumbered, oportunidades).map(m => ({
-      ...m,
-      ...resolverPrevias(jsonPorNombre.get(key(m.nombre)), n => nombreANumero.get(key(n))),
-    }));
-
-    const combined = [...existentes, ...nuevas];
-    combined.sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
-    return deriveRelaciones(combined);
-  }
-
-  // modo 'actualizar'
-  const entradasNuevas = jsonData.filter(d => !existentesPorNombre.has(key(d.nombre)));
-  const entradasExistentes = jsonData.filter(d => existentesPorNombre.has(key(d.nombre)));
-
-  const nuevasConNum = entradasNuevas.map((d, i) => ({ ...d, numero: maxNum + i + 1 }));
-
-  // Combined name→numero for resolving previas references
-  const nombreANumero = new Map<string, number>();
-  existentes.forEach(m => nombreANumero.set(key(m.nombre), m.numero));
-  nuevasConNum.forEach(d => nombreANumero.set(key(d.nombre), d.numero!));
-
-  const numeroDe = (nombre: string) => nombreANumero.get(key(nombre));
-
-  const actualizadas = entradasExistentes.map(d => {
-    const existing = existentesPorNombre.get(key(d.nombre))!;
-    return {
+  const lector = lectorDePrevias(jsonData, numeros, existentes);
+  const creadas: Materia[] = [];
+  const actualizadas = new Map<string, Materia>();
+  jsonData.forEach((d, i) => {
+    const existing = pares[i];
+    if (!existing) {
+      creadas.push(crearMateria({ ...d, numero: numeros[i] }, creadas.length, lector.leer(i), oportunidades));
+      return;
+    }
+    if (modo === 'solo_nuevas') return;
+    const { previas, unaDe, aLaVez } = lector.leer(i);
+    actualizadas.set(existing.id, {
       ...existing,
       semestre: d.semestre,
       creditosQueDA: d.creditos_da ?? existing.creditosQueDA,
       creditosNecesarios: d.creditos_necesarios ?? existing.creditosNecesarios,
       creditosPorTipo: d.creditos_por_tipo !== undefined ? limpiarMinimos(d.creditos_por_tipo) : existing.creditosPorTipo,
-      tipoFormacion: d.tipo_formacion ?? existing.tipoFormacion,
+      tipoFormacion: textoOpcional(d.tipo_formacion) ?? existing.tipoFormacion,
       // Sin el campo en el JSON se conservan las actuales (igual que con los créditos).
-      ...unirPrevias<string | number>(
-        d.previas ?? existing.previasNecesarias.filter(n => !esALaVez(existing, n)),
-        d.previas_una_de ?? existing.previasOpciones,
-        d.previas_a_la_vez ?? existing.previasSimultaneas ?? [],
-        x => (typeof x === 'number' ? x : numeroDe(x)),
-      ),
-    };
+      ...armarPrevias({
+        previas: previas ?? existing.previasNecesarias.filter(n => !esALaVez(existing, n)),
+        unaDe: unaDe ?? existing.previasOpciones,
+        aLaVez: aLaVez ?? existing.previasSimultaneas,
+      }),
+    });
   });
 
-  // jsonAMaterias solo conoce las materias nuevas: las previas se vuelven a resolver
-  // con el mapa combinado para enlazar también las que ya existían.
-  const jsonNuevasPorNombre = new Map<string, MateriaJson>(
-    nuevasConNum.map(d => [key(d.nombre), d]),
-  );
-  const nuevas = jsonAMaterias(nuevasConNum, oportunidades).map(m => ({
-    ...m,
-    ...resolverPrevias(jsonNuevasPorNombre.get(key(m.nombre)), numeroDe),
-  }));
-
-  const actualizadasIds = new Set(actualizadas.map(m => m.id));
   const resultado = [
-    ...actualizadas,
-    ...existentes.filter(m => !actualizadasIds.has(m.id)),
-    ...nuevas,
+    ...existentes.map(m => actualizadas.get(m.id) ?? m),
+    ...conIdsPropios(creadas, existentes),
   ];
-
   resultado.sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
-  return deriveRelaciones(resultado);
+  return conAvisos(deriveRelaciones(resultado), lector.avisos());
 }
 
 export interface PreviaImportacion {
@@ -785,6 +802,8 @@ export interface PreviaImportacion {
   borran: string[];
   /** Existentes que quedan igual. */
   sinCambios: number;
+  /** Cosas del archivo para revisar antes de confirmar (previas que no se encontraron, etc.). */
+  avisos: string[];
 }
 
 /** Calcula qué haría `mergeImportar` sin aplicar nada. Propaga los errores de validación. */
@@ -794,15 +813,15 @@ export function previsualizarImportacion(
   modo: ModoImport,
   oportunidades: number,
 ): PreviaImportacion {
-  const key = (s: string) => s.trim().toLowerCase();
-  const resultado = mergeImportar(actuales, nuevas, modo, oportunidades);
+  const { materias: resultado, avisos } = importarCarreraJson(actuales, nuevas, modo, oportunidades);
 
-  const actualesPorNombre = new Map<string, Materia>(actuales.map(m => [key(m.nombre), m]));
-  const resultadoPorNombre = new Map<string, Materia>(resultado.map(m => [key(m.nombre), m]));
+  // Al reemplazar todas son nuevas: se comparan por nombre. En los otros modos, las que ya estaban conservan su id.
+  const porId = new Map(actuales.map(m => [m.id, m]));
+  const pares = modo === 'reemplazar' ? emparejarPorNombre(actuales, resultado) : resultado.map(m => porId.get(m.id));
 
   const nombresPrevias = (m: Materia, lista: Materia[]): string => {
-    const porNumero = new Map<number, string>(lista.map(x => [x.numero, key(x.nombre)]));
-    const nombres = (l: number[]) => l.map(n => porNumero.get(n)).filter((n): n is string => n !== undefined).sort().join('|');
+    const existen = new Set(lista.map(x => x.numero));
+    const nombres = (l: number[]) => l.filter(n => existen.has(n)).sort((a, b) => a - b).join('|');
     return [nombres(m.previasNecesarias), nombres(m.previasSimultaneas ?? []), ...(m.previasOpciones ?? []).map(nombres).sort()].join('||');
   };
 
@@ -817,16 +836,15 @@ export function previsualizarImportacion(
     (a.tipoFormacion ?? '') !== (r.tipoFormacion ?? '') ||
     nombresPrevias(a, actuales) !== nombresPrevias(r, resultado);
 
-  const out: PreviaImportacion = { nuevas: [], cambian: [], borran: [], sinCambios: 0 };
-  resultadoPorNombre.forEach((r, k) => {
-    const a = actualesPorNombre.get(k);
+  const out: PreviaImportacion = { nuevas: [], cambian: [], borran: [], sinCambios: 0, avisos };
+  resultado.forEach((r, i) => {
+    const a = pares[i];
     if (!a) out.nuevas.push(r.nombre);
     else if (modo === 'reemplazar' || cambio(a, r)) out.cambian.push(r.nombre);
     else out.sinCambios++;
   });
-  actualesPorNombre.forEach((a, k) => {
-    if (!resultadoPorNombre.has(k)) out.borran.push(a.nombre);
-  });
+  const quedan = new Set(pares);
+  actuales.forEach(a => { if (!quedan.has(a)) out.borran.push(a.nombre); });
 
   const ordenar = (xs: string[]) => xs.sort((x, y) => x.localeCompare(y, 'es'));
   ordenar(out.nuevas); ordenar(out.cambian); ordenar(out.borran);
@@ -858,10 +876,12 @@ export function leerCarreraJson(datos: unknown): { materias: MateriaJson[]; tipo
 export function materiasAJson(materias: Materia[]): MateriaJson[] {
   const numeroANombre = new Map<number, string>();
   materias.forEach(m => numeroANombre.set(m.numero, m.nombre));
+  const repetidos = nombresRepetidos(materias.map(m => m.nombre));
 
   return materias.map(m => {
+    const comunes = m.previasNecesarias.filter(n => !esALaVez(m, n));
     const nombres = (l: number[]) => l.map(num => numeroANombre.get(num)).filter((n): n is string => n !== undefined);
-    const previas = nombres(m.previasNecesarias.filter(n => !esALaVez(m, n)));
+    const previas = nombres(comunes);
     const aLaVez = nombres(m.previasSimultaneas ?? []);
     const unaDe = (m.previasOpciones ?? []).map(nombres).filter(g => g.length > 0);
 
@@ -872,6 +892,9 @@ export function materiasAJson(materias: Materia[]): MateriaJson[] {
     if (previas.length > 0) entry.previas = previas;
     if (unaDe.length > 0) entry.previas_una_de = unaDe;
     if (aLaVez.length > 0) entry.previas_a_la_vez = aLaVez;
+    const conRepetido = [...comunes, ...(m.previasOpciones ?? []).flat(), ...(m.previasSimultaneas ?? [])]
+      .filter(n => repetidos.has((numeroANombre.get(n) ?? '').trim()));
+    if (conRepetido.length > 0) entry.previas_numeros = conRepetido;
     if (m.tipoFormacion) entry.tipo_formacion = m.tipoFormacion;
     return entry;
   });
@@ -885,6 +908,8 @@ export interface ConfigJsonResult {
 export function aplicarConfigJson(
   datos: unknown,
   actualizarConfig: (partial: Partial<import('../types').Config>) => void,
+  /** Configuración actual: los umbrales del archivo se miran junto con los que no trae. */
+  actual: Partial<Config> = {},
 ): ConfigJsonResult {
   const aplicados: string[] = [];
   const ignorados: { campo: string; motivo: string }[] = [];
@@ -1020,7 +1045,7 @@ export function aplicarConfigJson(
   num('umbralExamenExoneracion', 0, 100);
   bool('usarEstadoAprobado');
   bool('aprobadoHabilitaPrevias');
-  num('oportunidadesExamenDefault', 1, 99);
+  entero('oportunidadesExamenDefault', 1, 99);
   strArr('tiposFormacion');
   oneOf('modoExamen', ['manual', 'automatico']);
   fechasExamen('fechasLimiteExamen', d.examenRepetirCiclo === true);
@@ -1076,6 +1101,12 @@ export function aplicarConfigJson(
   oneOf('vistaMesPuntos', ['todas', 'evaluaciones']);
   entero('plazoExamenAnios', 0, 99);
   oneOf('plazoExamenAplica', ['reprobadas', 'aprobadas', 'ambas']);
+
+  const { quitados, motivo } = quitarUmbralesInvalidos(update, actual);
+  quitados.forEach(campo => {
+    aplicados.splice(aplicados.indexOf(campo), 1);
+    ignorados.push({ campo, motivo });
+  });
 
   if (aplicados.length > 0) {
     actualizarConfig(update);

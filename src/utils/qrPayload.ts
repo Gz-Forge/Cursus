@@ -15,6 +15,7 @@ interface MateriaCompacta {
   p?: string[]; // previas
   u?: string[][]; // previas_una_de
   v?: string[]; // previas_a_la_vez
+  pn?: number[]; // previas_numeros
   tf?: string;  // tipo_formacion
 }
 
@@ -27,6 +28,7 @@ function aCompacta(m: MateriaJson): MateriaCompacta {
   if (m.previas !== undefined && m.previas.length > 0) c.p = m.previas;
   if (m.previas_una_de !== undefined && m.previas_una_de.length > 0) c.u = m.previas_una_de;
   if (m.previas_a_la_vez !== undefined && m.previas_a_la_vez.length > 0) c.v = m.previas_a_la_vez;
+  if (m.previas_numeros !== undefined && m.previas_numeros.length > 0) c.pn = m.previas_numeros;
   if (m.tipo_formacion) c.tf = m.tipo_formacion;
   return c;
 }
@@ -40,6 +42,7 @@ function aLarga(m: MateriaCompacta): MateriaJson {
   if (m.p !== undefined) j.previas = m.p;
   if (m.u !== undefined) j.previas_una_de = m.u;
   if (m.v !== undefined) j.previas_a_la_vez = m.v;
+  if (Array.isArray(m.pn)) j.previas_numeros = m.pn;
   if (typeof m.tf === 'string' && m.tf) j.tipo_formacion = m.tf;
   return j;
 }
@@ -80,10 +83,24 @@ export function joinChunks(chunks: string[]): string {
   return chunks.join('');
 }
 
+/** Tope de partes de una carrera. Una de 500 materias, el máximo que se importa, entra de sobra. */
+export const MAX_PARTES_QR = 1000;
+
+/** Suma una parte leída. Si es de otra serie de códigos, se empieza de nuevo con ella. */
+export function sumarChunk(partes: (string | undefined)[], chunk: ChunkQR): (string | undefined)[] {
+  const actual = partes[chunk.i];
+  const mismaSerie = partes.length === chunk.t && (actual === undefined || actual === chunk.d);
+  if (mismaSerie && actual !== undefined) return partes;
+  const out: (string | undefined)[] = mismaSerie ? [...partes] : Array.from({ length: chunk.t }, () => undefined);
+  out[chunk.i] = chunk.d;
+  return out;
+}
+
 export function esChunkQR(raw: string): boolean {
   try {
     const obj = JSON.parse(raw);
-    return typeof obj.i === 'number' && typeof obj.t === 'number' && typeof obj.d === 'string';
+    return Number.isInteger(obj.i) && Number.isInteger(obj.t) && typeof obj.d === 'string'
+      && obj.i >= 0 && obj.i < obj.t && obj.t <= MAX_PARTES_QR;
   } catch {
     return false;
   }

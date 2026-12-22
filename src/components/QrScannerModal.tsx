@@ -7,8 +7,8 @@ import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import LZString from 'lz-string';
-import { decodeCarrera, esChunkQR, joinChunks, decodificarEvaluacionesQr } from '../utils/qrPayload';
-import { jsonAMaterias, combinarTipos, aplicarConfigJson } from '../utils/importExport';
+import { decodeCarrera, esChunkQR, joinChunks, sumarChunk, decodificarEvaluacionesQr } from '../utils/qrPayload';
+import { importarCarreraJson, combinarTipos, aplicarConfigJson } from '../utils/importExport';
 import { useStore } from '../store/useStore';
 import { Evaluacion, Materia } from '../types';
 import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
@@ -34,7 +34,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
   const chunksRef = useRef<(string | undefined)[]>([]);
   const [chunksListos, setChunksListos] = useState(0);
   /** Carrera ya leída, esperando que se elija el perfil. */
-  const [carrera, setCarrera] = useState<{ materias: Materia[]; tipos: string[] } | null>(null);
+  const [carrera, setCarrera] = useState<{ materias: Materia[]; tipos: string[]; avisos: string[] } | null>(null);
   const [importando, setImportando] = useState(false);
   const { width: anchoPantalla } = useWindowDimensions();
 
@@ -81,11 +81,15 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
   const importar = (encoded: string) => {
     try {
       const { materias: materiaJson, tipos: tiposArchivo } = decodeCarrera(encoded);
-      const materias = jsonAMaterias(materiaJson, config.oportunidadesExamenDefault);
-      setCarrera({ materias, tipos: combinarTipos([], tiposArchivo, materiaJson) });
+      const { materias, avisos } = importarCarreraJson([], materiaJson, 'reemplazar', config.oportunidadesExamenDefault);
+      setCarrera({ materias, avisos, tipos: combinarTipos([], tiposArchivo, materiaJson) });
     } catch (e) {
       if (__DEV__) console.warn('[QrScannerModal] Error al decodificar QR de carrera:', e);
       showError('QR-01', e);
+      // Se vuelve a leer desde la primera parte: con las que hay ya se sabe que no sale.
+      chunksRef.current = [];
+      setChunksListos(0);
+      setTotalEsperado(null);
       procesando.current = false;
     }
   };
@@ -145,9 +149,11 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           if (!(await hacerCopiaPrevia('importar'))) { procesando.current = false; return; }
           const decoded = LZString.decompressFromBase64(parsed.data);
           const configData = JSON.parse(decoded ?? '{}');
-          const resultado = aplicarConfigJson(configData, actualizarConfig);
+          const resultado = aplicarConfigJson(configData, actualizarConfig, useStore.getState().config);
           onCerrar();
-          showAviso('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).`);
+          const ign = resultado.ignorados.map(x => `• ${x.campo}: ${x.motivo}`).join('\n');
+          if (ign) showAlert('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).\n\nNo se aplicaron por inválidos:\n${ign}`);
+          else showAviso('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).`);
         } catch (e) {
           if (__DEV__) console.warn('[QrScannerModal] Error al decodificar configuración:', e);
           showError('QR-03', e);
@@ -195,8 +201,9 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
     // Lógica existente: chunks o carrera completa
     if (esChunkQR(data)) {
       const chunk = JSON.parse(data) as { i: number; t: number; d: string };
-      if (chunksRef.current[chunk.i] !== undefined) return;
-      chunksRef.current[chunk.i] = chunk.d;
+      const partes = sumarChunk(chunksRef.current, chunk);
+      if (partes === chunksRef.current) return;
+      chunksRef.current = partes;
       const listos = chunksRef.current.filter(c => c !== undefined).length;
       setChunksListos(listos);
       setTotalEsperado(chunk.t);
@@ -218,7 +225,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       <ElegirPerfilModal
         visible
         titulo="Importar carrera"
-        resumen={`${carrera.materias.length} materias encontradas`}
+        resumen={[`${carrera.materias.length} materias encontradas`, ...carrera.avisos].join('\n\n')}
         aviso="El QR trae solo el plan de estudios: se pierden las notas, evaluaciones, horarios y faltas de ese perfil. Antes guardamos una copia."
         ocupado={importando}
         onElegir={importarEn}

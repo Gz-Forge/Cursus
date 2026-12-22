@@ -1,7 +1,7 @@
 /**
  * Funciones puras de la versión 1.7.0 (números y notas).
  */
-import { Evaluacion, Materia } from '../types';
+import { Config, Evaluacion, Materia } from '../types';
 
 // ── Punto 2 y 21: − / + ─────────────────────────────────────────────────────
 
@@ -44,6 +44,27 @@ export function validarUmbrales(u: Umbrales, usarAprobado: boolean): string | nu
     return 'La exoneración tiene que ser mayor que la oportunidad de examen.';
   }
   return null;
+}
+
+const CLAVES_UMBRALES = ['umbralExoneracion', 'umbralAprobacion', 'umbralPorExamen'] as const;
+
+/**
+ * Saca de `update` los umbrales que, junto con los de `base`, quedan desordenados (por ejemplo
+ * exoneración 10 y aprobación 90). Si falta alguno en los dos lados no se puede saber y no se toca nada.
+ */
+export function quitarUmbralesInvalidos(update: Partial<Config>, base: Partial<Config>): { quitados: string[]; motivo: string } {
+  const nada = { quitados: [], motivo: '' };
+  const problema = (u: Partial<Config>) =>
+    CLAVES_UMBRALES.some(k => u[k] === undefined) ? null : validarUmbrales(u as Config, u.usarEstadoAprobado ?? true);
+  const claves = [...CLAVES_UMBRALES, 'usarEstadoAprobado' as const].filter(k => update[k] !== undefined);
+  const motivo = claves.length > 0 ? problema({ ...base, ...update }) : null;
+  if (!motivo) return nada;
+  const quitados: string[] = [];
+  const quitar = (k: keyof Config) => { if (update[k] !== undefined) { delete update[k]; quitados.push(k); } };
+  CLAVES_UMBRALES.forEach(quitar);
+  // Con los umbrales de antes, activar el estado Aprobado también puede dejarlos desordenados.
+  if (problema({ ...base, ...update }) && !problema(base)) quitar('usarEstadoAprobado');
+  return { quitados, motivo };
 }
 
 /** Tramos de la barra de 0 a 100%, de abajo hacia arriba. */
@@ -110,6 +131,19 @@ export function ultimoMaximo(propias: Evaluacion[], otrasMaterias: Pick<Materia,
 }
 
 // ── Punto 65: nota que no supera el máximo ──────────────────────────────────
+
+/**
+ * Qué cambia al escribir un máximo. null = no aplicarlo: está vacío, es 0 (se divide por él), o es menor
+ * que la nota y todavía se está escribiendo (el "1" de "12"). Al terminar, la nota baja al máximo nuevo.
+ */
+export function cambioDeMaximo(
+  escrito: number | null, nota: number | null, terminado: boolean,
+): { notaMaxima: number; nota: number | null } | null {
+  if (escrito === null || escrito <= 0) return null;
+  const notaMaxima = Math.min(9999, escrito);
+  if (!terminado && nota !== null && nota > notaMaxima) return null;
+  return { notaMaxima, nota: ajustarNota(nota, notaMaxima) };
+}
 
 /** Ajusta la nota al máximo (y a 0 como mínimo). null queda null. */
 export function ajustarNota(nota: number | null, maximo: number): number | null {

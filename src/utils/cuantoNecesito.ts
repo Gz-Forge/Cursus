@@ -1,7 +1,7 @@
 // 2.1.6: "Cuánto necesitás". Cálculo puro (sin React) de lo que hay que sacar en las evaluaciones
 // que faltan para llegar a cada estado, y ayudas para el simulador de notas.
 import { Evaluacion, TipoNota } from '../types';
-import { pesoSubEvaluacion } from './calculos';
+import { pesoSubEvaluacion, redondearNota } from './calculos';
 import { fmtNum } from './ayudas';
 
 export interface UmbralesNecesito {
@@ -80,7 +80,8 @@ export function umbralDe(estado: EstadoObjetivo, u: UmbralesNecesito): number {
   return estado === 'exonerado' ? u.umbralExoneracion : estado === 'aprobado' ? u.umbralAprobacion : u.umbralPorExamen;
 }
 
-export function estadoDePorcentaje(pct: number, u: UmbralesNecesito): EstadoResultado {
+export function estadoDePorcentaje(porcentaje: number, u: UmbralesNecesito): EstadoResultado {
+  const pct = redondearNota(porcentaje);
   if (pct >= u.umbralExoneracion) return 'exonerado';
   if (u.usarEstadoAprobado && pct >= u.umbralAprobacion) return 'aprobado';
   if (pct >= u.umbralPorExamen) return 'reprobado';

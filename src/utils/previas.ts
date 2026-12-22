@@ -135,6 +135,25 @@ export function cambiarPrevias(m: ConPrevias, nuevo: (numero: number) => number 
   return traducirPrevias(m.previasNecesarias, m.previasOpciones, nuevo, m.previasSimultaneas);
 }
 
+/**
+ * Materias que no se pueden cursar nunca porque sus previas se piden entre sí (o dependen de otras así).
+ * Las previas que no existen no traban, y las que se pueden cursar a la vez tampoco.
+ */
+export function materiasInalcanzables<T extends ConPrevias & Pick<Materia, 'numero'>>(materias: T[]): T[] {
+  const existe = new Set(materias.map(m => m.numero));
+  const posibles = new Set<number>();
+  let quedan = materias;
+  for (;;) {
+    const libre = (m: T) => (n: number) => !existe.has(n) || posibles.has(n) || esALaVez(m, n);
+    const siguen = quedan.filter(m =>
+      !(m.previasNecesarias.every(libre(m)) && (m.previasOpciones ?? []).every(g => g.some(libre(m)))));
+    if (siguen.length === quedan.length) return siguen;
+    const trabadas = new Set(siguen);
+    quedan.forEach(m => { if (!trabadas.has(m)) posibles.add(m.numero); });
+    quedan = siguen;
+  }
+}
+
 /** Todas las materias que menciona: previas comunes y opciones, sin repetidos. */
 export function todasLasPrevias(m: ConPrevias): number[] {
   return [...new Set([...m.previasNecesarias, ...(m.previasOpciones ?? []).flat()])];
