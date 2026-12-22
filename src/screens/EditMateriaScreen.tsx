@@ -60,7 +60,7 @@ import { SalidaIncompletaModal } from '../components/SalidaIncompletaModal';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
 import { EdicionLoteModal } from '../components/EdicionLoteModal';
 import { aplicarLote } from '../utils/bloquesLote';
-import { generarICS, materiaTieneEventosICS } from '../utils/exportarICS';
+import { generarICS, nombresTipoDe, materiaTieneEventosICS } from '../utils/exportarICS';
 
 
 // En web, las filas Cancelar + zona de archivo van en columna: sin flex: 1 cada celda ocupa su alto natural.
@@ -233,7 +233,7 @@ export function EditMateriaScreen() {
     evaluaciones: [], oportunidadesExamen: config.oportunidadesExamenDefault,
     tipoFormacion: undefined, bloques: [],
   });
-  const borrar = useBorradoConDeshacer(form.id, setForm);
+  const borrar = useBorradoConDeshacer(form, setForm);
   const borrarEvaluacion = (id: string) => {
     const b = borradoEvaluacion(form, id);
     borrar(b, textoEvaluacionBorrada(b));
@@ -697,7 +697,7 @@ export function EditMateriaScreen() {
     try {
       await compartirArchivo(
         `${form.nombre.replace(/\s+/g, '_') || 'materia'}.ics`,
-        generarICS([form], { incluirEvaluaciones: true }),
+        generarICS([form], { incluirEvaluaciones: true, nombresTipo: nombresTipoDe(config) }),
         'text/calendar',
       );
     } catch (e: any) {

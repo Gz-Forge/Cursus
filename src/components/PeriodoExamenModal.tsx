@@ -147,10 +147,8 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
 
   const eliminarPeriodo = (p: PeriodoExamen) => {
     const finEjecutado = finVigente(p, ciclo, hoy);
-    actualizarConfig({
-      periodosExamen: periodos.filter(x => !(x.inicio === p.inicio && x.fin === p.fin)),
-      fechasEjecutadas: config.fechasEjecutadas.filter(x => x !== finEjecutado),
-    });
+    // Lo ya descontado queda anotado: si se vuelve a cargar el mismo período, no descuenta de nuevo.
+    actualizarConfig({ periodosExamen: periodos.filter(x => !(x.inicio === p.inicio && x.fin === p.fin)) });
     const yaDescontado = config.fechasEjecutadas.includes(finEjecutado);
     const perfil = useStore.getState().perfilActivoId;
     showAviso('Período de examen borrado', '', {

@@ -4,14 +4,26 @@
  */
 import { Materia } from '../types';
 
-/** Notas de la materia en un texto comparable. */
+/** Notas cargadas de la materia en un texto comparable. Una evaluación sin nota no cuenta: no se recursó nada. */
 function huellaNotas(m: Materia): string {
   return JSON.stringify([
     m.usarNotaManual, m.notaManual, !!m.esNotaExamen,
-    m.evaluaciones.map(e => (e.tipo === 'grupo'
-      ? e.subEvaluaciones.map(s => [s.nota, s.notaMaxima])
-      : [e.nota, e.notaMaxima])),
+    m.evaluaciones
+      .flatMap(e => (e.tipo === 'grupo' ? e.subEvaluaciones : [e]))
+      .filter(e => e.nota !== null)
+      .map(e => [e.nota, e.notaMaxima]),
   ]);
+}
+
+/** La 2.2.1 guardaba también las evaluaciones sin nota, y los grupos anidados: se lleva al formato de ahora. */
+function huellaActual(guardada: string): string {
+  try {
+    const [manual, nota, examen, evs] = JSON.parse(guardada);
+    const sueltas = evs.flatMap((e: any[]) => (e.length === 0 || Array.isArray(e[0]) ? e : [e]));
+    return JSON.stringify([manual, nota, examen, sueltas.filter((e: any[]) => e[0] !== null)]);
+  } catch {
+    return guardada;
+  }
 }
 
 export function empezarACursar(m: Materia, oportunidades: number): Materia {
@@ -34,7 +46,7 @@ export function dejarDeCursar(m: Materia): Materia {
   const { antesDeCursar: antes, ...resto } = m;
   const base: Materia = { ...resto, cursando: false };
   // Con notas nuevas, o si se cambiaron las oportunidades a mano, vale lo que hay ahora.
-  if (!antes || typeof antes.oportunidades !== 'number' || antes.notas !== huellaNotas(m)) return base;
+  if (!antes || typeof antes.oportunidades !== 'number' || huellaActual(antes.notas) !== huellaNotas(m)) return base;
   if (m.oportunidadesExamen !== antes.repuestas) return base;
   return {
     ...base,

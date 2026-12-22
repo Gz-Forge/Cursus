@@ -7,7 +7,9 @@ import {
   cargarPerfilEstado,
   guardarPerfilEstado,
   eliminarPerfilEstado,
-  MAX_NOMBRE,
+  claveMeta,
+  clavePerfil,
+  recortarNombre,
   hayLugarParaPerfil,
   perfilesPropios,
 } from '../utils/perfiles';
@@ -109,6 +111,8 @@ interface Store extends AppState {
   actualizarConfig: (c: Partial<Config>) => void;
   /** `veces`: cuántos períodos terminaron (default 1). Devuelve las que se quedaron sin oportunidades. */
   decrementarPeriodoExamen: (veces?: number) => Materia[];
+  /** Otra pestaña guardó `clave`: toma esos datos, para no pisarlos con los de esta. Solo web. */
+  recargarDeOtraPestana: (clave: string) => Promise<void>;
 
   cambiarPerfil: (id: string) => Promise<void>;
   crearPerfil: (nombre: string, extra?: Pick<Perfil, 'tutorial'>) => Promise<void>;
@@ -126,6 +130,9 @@ function configDeEstado(estado: AppState): { config: Config; migrada: boolean; m
   const cambiosTemas = migrarTemas((estado.config ?? {}) as Config);
   const cambios = cambiosPeriodos || cambiosTemas ? { ...(cambiosPeriodos ?? {}), ...(cambiosTemas ?? {}) } : null;
   const config: Config = { ...CONFIG_DEFAULT, ...estado.config, ...(cambios ?? {}) };
+  // Se podía escribir 2,5: la cuenta nunca llegaba justo a cero.
+  const oport = config.oportunidadesExamenDefault;
+  if (!Number.isInteger(oport)) config.oportunidadesExamenDefault = Math.max(1, Math.floor(oport) || 1);
   // 2.1.0: migración idempotente del plazo para examen (solo completa fechas que faltan, si el plazo está activo).
   const materiasOrig = estado.materias ?? [];
   const materias = ajustarFechasPlazo(materiasOrig, config);
@@ -181,6 +188,22 @@ export const useStore = create<Store>((set, get) => ({
       perfiles: meta.perfiles,
       cargado: true,
     });
+  },
+
+  recargarDeOtraPestana: async (clave) => {
+    const { perfilActivoId, cargado } = get();
+    if (!cargado) return;
+    if (clave === claveMeta) {
+      const meta = await cargarMeta();
+      if (meta.perfiles.some(p => p.id === perfilActivoId)) set({ perfiles: meta.perfiles });
+      else await get().cargar(); // la otra pestaña borró este perfil
+      return;
+    }
+    if (clave !== clavePerfil(perfilActivoId)) return;
+    const { config, materias } = configDeEstado(await cargarPerfilEstado(perfilActivoId));
+    // Lo que se esté guardando acá es más nuevo que lo que llegó.
+    if (guardador.pendiente(perfilActivoId) || get().perfilActivoId !== perfilActivoId) return;
+    set({ materias, config });
   },
 
   guardarMateria: (materia) => {
@@ -301,7 +324,7 @@ export const useStore = create<Store>((set, get) => ({
     await guardarPerfilEstado(id, nuevoEstado);
     const nuevaMeta: PerfilesMeta = {
       activoId: id,
-      perfiles: [...meta.perfiles, { id, nombre: nombre.trim().slice(0, MAX_NOMBRE), ...extra }],
+      perfiles: [...meta.perfiles, { id, nombre: recortarNombre(nombre), ...extra }],
     };
     await guardarMeta(nuevaMeta);
     set({
@@ -317,7 +340,7 @@ export const useStore = create<Store>((set, get) => ({
     const nuevaMeta = {
       ...meta,
       perfiles: meta.perfiles.map(p =>
-        p.id === id ? { ...p, nombre: nombre.trim().slice(0, MAX_NOMBRE) } : p,
+        p.id === id ? { ...p, nombre: recortarNombre(nombre) } : p,
       ),
     };
     await guardarMeta(nuevaMeta);

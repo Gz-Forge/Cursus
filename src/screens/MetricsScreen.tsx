@@ -6,6 +6,7 @@ import {
 import { ancla, desplazable } from '../tutorial/anclas';
 import { CompartirImagenModal } from '../components/CompartirImagenModal';
 import { ImagenAvance, LADO_AVANCE } from '../components/ImagenAvance';
+import { sinRuido } from '../utils/decimal';
 import { datosAvance } from '../utils/avanceCarrera';
 import { Modal } from '../components/ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +16,7 @@ import { BarChart, PieChart, LineChart } from 'react-native-gifted-charts';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
-import { obtenerNotaFinal, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
+import { obtenerNotaFinal, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
 import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
@@ -151,7 +152,7 @@ export function MetricsScreen() {
   materias.forEach(m => conteo[calcularEstadoFinal(m, config)]++);
   const total = materias.length || 1;
   const creditos = creditosAcumulados(materias, config);
-  const creditosTotal = materias.reduce((a, m) => a + m.creditosQueDA, 0);
+  const creditosTotal = sinRuido(materias.reduce((a, m) => a + m.creditosQueDA, 0));
 
   // ── Promedio ponderado por créditos ───────────────────────────────────────
   const materiasConNota = materias.filter(m => obtenerNotaFinal(m, config) !== null);
@@ -175,7 +176,7 @@ export function MetricsScreen() {
       const e = calcularEstadoFinal(m, config);
       return (e === 'aprobado' || e === 'exonerado') ? a + m.creditosQueDA : a;
     }, 0);
-    const pct = crTotal > 0 ? Math.round((crObt / crTotal) * 100) : 0;
+    const pct = porcentajeAvance(crObt, crTotal);
     const conteoMats: Record<EstadoMateria, number> = { aprobado: 0, exonerado: 0, cursando: 0, por_cursar: 0, reprobado: 0, recursar: 0 };
     mats.forEach(m => conteoMats[calcularEstadoFinal(m, config)]++);
     return { año, mats, crTotal, crObt, pct, conteo: conteoMats };
@@ -196,6 +197,7 @@ export function MetricsScreen() {
 
   const materiasPorNumero = new Map(materias.map(m => [m.numero, m]));
   const cuellosBotella = cuellosDeBotella(materias, config);
+  const espera = dependientes(materias, config);
 
   // Punto 104: qué créditos contar (sin "aprobado" siempre es solo exonerados)
   const modoCredConfig = config.metricasCreditosContar ?? 'exonerados_aprobados';
@@ -280,15 +282,13 @@ export function MetricsScreen() {
 
   // ── Gráfico 4: Tipos de formación (torta) ────────────────────────────────
   const materiasTorta = semestreTorta === null ? materias : materias.filter(m => m.semestre === semestreTorta);
-  const conteoTipos: Record<string, number> = {};
-  materiasTorta.forEach(m => { const t = m.tipoFormacion ?? 'Sin tipo'; conteoTipos[t] = (conteoTipos[t] ?? 0) + 1; });
-  const datosTorta = Object.entries(conteoTipos).map(([tipo, cantidad], i) => ({
-    value: cantidad,
+  const datosTorta = agruparPorTipo(materiasTorta).map(({ tipo: nombreTipo, materias: delTipo }, i) => ({
+    value: delTipo.length,
     color: PALETA_TIPOS[i % PALETA_TIPOS.length],
-    label: tipo,
+    label: nombreTipo ?? 'Sin tipo',
     onPress: () => {
-      const mats = materiasTorta
-        .filter(m => (m.tipoFormacion ?? 'Sin tipo') === tipo)
+      const tipo = nombreTipo ?? 'Sin tipo';
+      const mats = [...delTipo]
         .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
       setTipoFormacionSeleccionado({ tipo, materias: mats });
     },
@@ -786,7 +786,7 @@ export function MetricsScreen() {
 
               if (m.id === 'progreso' && (config.metricasProgresoEstilo ?? 'lista') === 'anillo') {
                 // Punto 10: anillo con el % de créditos y cuatro cifras en grilla 2×2
-                const pctCr = creditosTotal > 0 ? Math.round((creditos / creditosTotal) * 100) : 0;
+                const pctCr = porcentajeAvance(creditos, creditosTotal);
                 const acentoG = tema.acentoGraficos ?? tema.acento;
                 const cifra = (valor: string, etiqueta: string, destacada = false) => (
                   <View style={{ width: '50%', paddingVertical: 8, paddingHorizontal: 6 }}>
@@ -820,7 +820,7 @@ export function MetricsScreen() {
                         {cifra(String(creditos), `de ${creditosTotal} créditos`, true)}
                         {cifra(String(conteo.exonerado), `${getLabel('exonerado').toLowerCase()} de ${materias.length}`)}
                         {cifra(promedioEnEscala !== null ? fmtNum(promedioEnEscala, 2) : '—', `promedio / ${config.notaMaxima}`)}
-                        {cifra(String(Math.max(0, creditosTotal - creditos)), 'créditos que faltan')}
+                        {cifra(String(Math.max(0, sinRuido(creditosTotal - creditos))), 'créditos que faltan')}
                       </View>
                     </View>
                   </View>
@@ -836,7 +836,7 @@ export function MetricsScreen() {
                       <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>
                         {creditos} / {creditosTotal}
                         {creditosTotal > 0 && (
-                          <Text style={{ color: tema.textoSecundario }}> ({Math.round((creditos / creditosTotal) * 100)}%)</Text>
+                          <Text style={{ color: tema.textoSecundario }}> ({porcentajeAvance(creditos, creditosTotal)}%)</Text>
                         )}
                       </Text>
                     </View>
@@ -848,7 +848,7 @@ export function MetricsScreen() {
                     )}
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Créditos restantes</Text>
-                      <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>{creditosTotal - creditos}</Text>
+                      <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>{sinRuido(creditosTotal - creditos)}</Text>
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{getLabel('exonerado')}</Text>
@@ -863,7 +863,7 @@ export function MetricsScreen() {
                       </View>
                     )}
                     <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '700', fontSize: 17, marginTop: 8 }}>
-                      {materias.length ? Math.round((conteo.exonerado / materias.length) * 100) : 0}% completado
+                      {porcentajeAvance(conteo.exonerado, materias.length)}% completado
                     </Text>
                   </View>
                 </View>
@@ -992,7 +992,7 @@ export function MetricsScreen() {
                     ) : (
                       cuellosBotella.map(mat => {
                         const estado = calcularEstadoFinal(mat, config);
-                        const matDesbloquea = mat.esPreviaDe
+                        const matDesbloquea = (espera.get(mat.numero) ?? [])
                           .map(n => materiasPorNumero.get(n))
                           .filter((x): x is NonNullable<typeof x> => !!x);
                         const enSigSem = matDesbloquea.filter(x => numerosEnSigSem.has(x.numero));
@@ -1022,7 +1022,7 @@ export function MetricsScreen() {
                                 paddingHorizontal: 8, paddingVertical: 2,
                               }}>
                                 <Text style={{ color: '#FF9800', fontSize: 11, fontWeight: '700' }}>
-                                  traba {mat.esPreviaDe.length}
+                                  traba {(espera.get(mat.numero) ?? []).length}
                                 </Text>
                               </View>
                               <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{abierta ? '▴' : '▾'}</Text>
@@ -1045,7 +1045,7 @@ export function MetricsScreen() {
                             {/* Lista desplegable de materias que traba */}
                             {abierta && (
                               <View style={{ marginLeft: 18, marginTop: 6, gap: 3 }}>
-                                {materiasQueTraba(mat, materias).map(x => (
+                                {materiasQueTraba(mat, materias, config).map(x => (
                                   <Text key={x.id} style={{ color: tema.texto, fontSize: 12 }}>
                                     {getIcono(calcularEstadoFinal(x, config))} {x.nombre} · {x.semestre}° sem
                                   </Text>

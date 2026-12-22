@@ -8,7 +8,7 @@ import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { fmtNum } from '../utils/ayudas';
 import {
   construirItems, resumirItems, estadosObjetivo, umbralDe, analizarUmbral, analizarProxima,
-  enEscala, EstadoObjetivo, ItemNota, UmbralesNecesito,
+  enEscala, porcentajeNecesario, EstadoObjetivo, ItemNota, UmbralesNecesito,
 } from '../utils/cuantoNecesito';
 import { SimuladorNotas } from './SimuladorNotas';
 
@@ -79,7 +79,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
           valor = '✕'; ancho = 100; color = ROJO;
           texto = `No se llega · máx. ${fmtNum(a.maximo / 100 * config.notaMaxima, 1)}`;
         } else {
-          valor = `${Math.round(a.necesario * 100)}%`; ancho = a.necesario * 100;
+          valor = `${porcentajeNecesario(a.necesario)}%`; ancho = a.necesario * 100;
           color = a.dificultad === 'exigente' ? NARANJA : VERDE;
           texto = a.dificultad === 'exigente' ? 'Exigente' : 'Accesible';
         }
@@ -109,7 +109,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
             {abre && (
               <View style={{ backgroundColor: tema.superficie, borderRadius: 8, padding: 10, marginBottom: 6 }}>
                 <Text style={{ color: tema.texto, fontSize: 12 }}>
-                  Sacando el <Text style={{ fontWeight: '700' }}>{Math.round(a.necesario * 100)}%</Text> de cada evaluación que falta:
+                  Sacando el <Text style={{ fontWeight: '700' }}>{porcentajeNecesario(a.necesario)}%</Text> de cada evaluación que falta:
                 </Text>
                 {pendientes.map((p: ItemNota) => (
                   <Text key={p.id} style={{ color: tema.texto, fontSize: 12, marginTop: 3 }}>

@@ -40,10 +40,29 @@ export function repararEvaluaciones(evaluaciones: unknown): Evaluacion[] {
   return Array.isArray(evaluaciones) ? mapear(evaluaciones, repararEvaluacion) : [];
 }
 
+/**
+ * Las importaciones de horarios viejas dejaban el mismo id de bloque en varias materias, y al editar una
+ * clase se abría la de otra. El primero conserva el id y los demás reciben uno propio, siempre el mismo.
+ */
+function sinIdsDeBloqueRepetidos(materias: any[]): any[] {
+  const usados = new Set<string>();
+  return mapear(materias, m => {
+    if (!Array.isArray(m.bloques)) return m;
+    const bloques = mapear(m.bloques, b => {
+      if (!esObjeto(b)) return null;
+      let id = b.id;
+      for (let n = 1; usados.has(id); n++) id = `${b.id}_${m.id}${n > 1 ? `_${n}` : ''}`;
+      usados.add(id);
+      return id === b.id ? b : { ...b, id };
+    });
+    return bloques === m.bloques ? m : { ...m, bloques };
+  });
+}
+
 /** null si alguna materia ni siquiera es un objeto: ahí no se puede reparar sin perder datos. */
 export function repararMaterias(materias: unknown[], oportunidades = 3): Materia[] | null {
   if (!materias.every(esObjeto)) return null;
-  return mapear(materias as any[], m => {
+  return sinIdsDeBloqueRepetidos(mapear(materias as any[], m => {
     const cambios: Record<string, any> = {};
     const evaluaciones = repararEvaluaciones(m.evaluaciones);
     if (evaluaciones !== m.evaluaciones) cambios.evaluaciones = evaluaciones;
@@ -57,6 +76,9 @@ export function repararMaterias(materias: unknown[], oportunidades = 3): Materia
     if (m.notaManual !== null && (typeof m.notaManual !== 'number' || !isFinite(m.notaManual))) cambios.notaManual = aNumero(m.notaManual);
     if (typeof m.nombre !== 'string') cambios.nombre = String(m.nombre ?? '');
     if (m.tipoFormacion != null && typeof m.tipoFormacion !== 'string') cambios.tipoFormacion = undefined;
+    // Un valor con decimales nunca llegaba justo a cero y las oportunidades no se terminaban.
+    const oport = Math.max(0, Math.floor(cambios.oportunidadesExamen ?? m.oportunidadesExamen));
+    if (oport !== m.oportunidadesExamen) cambios.oportunidadesExamen = oport;
     return Object.keys(cambios).length > 0 ? { ...m, ...cambios } : m;
-  });
+  }));
 }

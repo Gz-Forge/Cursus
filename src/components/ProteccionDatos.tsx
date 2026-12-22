@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardador, useStore } from '../store/useStore';
@@ -19,6 +19,15 @@ export function ProteccionDatos() {
     revisar();
     const sub = AppState.addEventListener('change', e => { if (e === 'active') revisar(); });
     return () => sub.remove();
+  }, []);
+  // Dos pestañas abiertas en la web: cada una guarda el perfil entero, así que hay que tomar lo que guardó la otra.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const alCambiar = (e: StorageEvent) => {
+      if (e.key && e.newValue !== null) useStore.getState().recargarDeOtraPestana(e.key).catch(() => {});
+    };
+    window.addEventListener('storage', alCambiar);
+    return () => window.removeEventListener('storage', alCambiar);
   }, []);
   // Fondos guardados por versiones anteriores en la caché: se pasan a la carpeta de la app.
   const perfilId = useStore(s => s.perfilActivoId);

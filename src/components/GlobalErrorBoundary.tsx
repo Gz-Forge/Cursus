@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import appJson from '../../app.json';
 import { abrirUrl } from '../utils/abrirUrl';
+import { fechaIsoLocal } from '../utils/plazoExamen';
 
 const APP_VERSION: string = appJson.expo.version;
 
@@ -54,7 +55,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
 
   private handleDownload = () => {
     const log = this.buildLog();
-    const date = new Date().toISOString().slice(0, 10);
+    const date = fechaIsoLocal(new Date());
     const blob = new Blob([log], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -86,7 +87,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
     if (!this.state.hasError) return this.props.children;
 
     const { error, stackExpanded } = this.state;
-    const date = new Date().toISOString().slice(0, 10);
+    const date = fechaIsoLocal(new Date());
 
     return (
       <View style={{ flex: 1, backgroundColor: '#000' }}>

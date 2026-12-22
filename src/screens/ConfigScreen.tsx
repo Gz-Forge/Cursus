@@ -285,9 +285,15 @@ export function ConfigScreen() {
     return tieneBloques || tieneEvalsEnHorario;
   });
 
-  const campo = (label: string, key: 'notaMaxima' | 'oportunidadesExamenDefault', min: number, ayuda?: string) => {
+  // Mismos límites que al importar una configuración.
+  const campo = (label: string, key: 'notaMaxima' | 'oportunidadesExamenDefault', min: number, max: number, ayuda?: string) => {
     const str = key === 'notaMaxima' ? notaMaxStr : oportStr;
     const setStr = key === 'notaMaxima' ? setNotaMaxStr : setOportStr;
+    const valido = (v: string) => {
+      const n = Number(v.replace(',', '.'));
+      return v.trim() !== '' && n >= min && n <= max && (key === 'notaMaxima' || Number.isInteger(n));
+    };
+    const conError = str.trim() !== '' && !valido(str);
     return (
       <View style={{ marginBottom: 14 }}>
         <View style={{ width: 190 }}>
@@ -295,14 +301,19 @@ export function ConfigScreen() {
             label={label}
             texto={str}
             min={min}
+            max={max}
+            error={conError}
             onTexto={v => {
               setStr(v);
-              const n = Number(v);
-              if (v.trim() !== '' && !isNaN(n) && n >= min) actualizarConfig({ [key]: n });
+              if (valido(v)) actualizarConfig({ [key]: Number(v.replace(',', '.')) });
             }}
           />
         </View>
-        {ayuda && <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 4 }}>{ayuda}</Text>}
+        {conError
+          ? <Text style={{ color: '#F44336', fontSize: 11, marginTop: 4 }}>
+              {`Tiene que ser un número${key === 'notaMaxima' ? '' : ' entero'} entre ${min} y ${max}. Se mantiene ${String(config[key]).replace('.', ',')}.`}
+            </Text>
+          : ayuda && <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 4 }}>{ayuda}</Text>}
       </View>
     );
   };
@@ -773,8 +784,8 @@ export function ConfigScreen() {
           <Ancla id="sistema-de-notas">
             <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14, fontWeight: '600', marginBottom: 10 }}>SISTEMA DE NOTAS</Text>
           </Ancla>
-          <Ancla id="nota-maxima">{campo('Nota máxima', 'notaMaxima', 1, 'Ej.: 12, 10 o 100.')}</Ancla>
-          <Ancla id="oportunidades-examen">{campo('Oportunidades de examen por defecto', 'oportunidadesExamenDefault', 1)}</Ancla>
+          <Ancla id="nota-maxima">{campo('Nota máxima', 'notaMaxima', 1, 1000, 'Ej.: 12, 10 o 100.')}</Ancla>
+          <Ancla id="oportunidades-examen">{campo('Oportunidades de examen por defecto', 'oportunidadesExamenDefault', 1, 99)}</Ancla>
 
           <Ancla id="plazo-examen">
             <View style={{ marginBottom: 14 }}>
@@ -908,7 +919,7 @@ export function ConfigScreen() {
             )}
             {config.tiposFormacion.map((tipo, i) => {
               const estaEditando = editandoTipo === tipo;
-              const cantidadUso = usoPorTipo[tipo] ?? 0;
+              const cantidadUso = usoPorTipo[normalizarTipo(tipo)] ?? 0;
 
               const confirmarEdicion = () => {
                 const nuevo = textoEdicion.trim();

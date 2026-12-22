@@ -30,6 +30,21 @@ export function esIsoValida(iso: string | undefined | null): iso is string {
   return fechaAIso(f) === iso;
 }
 
+/**
+ * Día y mes escritos sin año -> ISO, con el año que quede más cerca de `referencia`: así una clase de
+ * enero no vuelve al año anterior por editarla en diciembre. null si ese día no existe.
+ */
+export function fechaCercana(dia: number, mes: number, referencia: string): string | null {
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const base = isoAFecha(referencia).getTime();
+  const anio = parseInt(referencia.slice(0, 4), 10);
+  const distancia = (iso: string) => Math.abs(isoAFecha(iso).getTime() - base);
+  return [anio, anio - 1, anio + 1]
+    .map(a => `${a}-${dos(mes)}-${dos(dia)}`)
+    .filter(esIsoValida)
+    .sort((a, b) => distancia(a) - distancia(b))[0] ?? null;
+}
+
 export function sumarDias(iso: string, n: number): string {
   const f = isoAFecha(iso);
   f.setDate(f.getDate() + n);

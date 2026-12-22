@@ -1,7 +1,8 @@
 import { Config, EstadoMateria, Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion, TipoNota, TopeOpcional } from '../types';
 import { plazoAplica, plazoVencido, aniosDePlazo, fechaIsoLocal } from './plazoExamen';
 import { cambiarPrevias, cumpleALaVez, previasCumplidas } from './previas';
-import { creditosPorTipo, minimosCumplidos } from './minimosTipo';
+import { creditosPorTipo, minimosCumplidos, normalizarTipo } from './minimosTipo';
+import { sinRuido } from './decimal';
 
 export type UmbralesTope = Pick<Config, 'umbralPorExamen' | 'umbralAprobacion' | 'umbralExoneracion' | 'usarEstadoAprobado'>;
 
@@ -282,8 +283,9 @@ export function ajustarFechaPlazo(materia: Materia, config: Config, hoy: Date = 
     return { ...materia, fechaInicioPlazo: fechaIsoLocal(hoy) };
   }
   if (materia.fechaInicioPlazo === undefined) return materia;
-  // Con el plazo desactivado no se tocan las fechas de materias que siguen en aprobado/reprobado.
-  if ((estado === 'aprobado' || estado === 'reprobado') && aniosDePlazo(config) === 0) return materia;
+  // Mientras siga en aprobado/reprobado se conserva la fecha, aunque hoy el plazo no le aplique:
+  // si no, cambiar el ajuste y volver reiniciaba el plazo.
+  if (estado === 'aprobado' || estado === 'reprobado') return materia;
   const { fechaInicioPlazo: _f, ...resto } = materia;
   return resto as Materia;
 }
@@ -303,7 +305,7 @@ export function creditosAcumulados(materias: Materia[], config: Config): number 
   return materias.reduce((acc, m) => {
     const estado = calcularEstadoFinal(m, config);
     if (estado === 'aprobado' || estado === 'exonerado') {
-      return acc + m.creditosQueDA;
+      return sinRuido(acc + m.creditosQueDA);
     }
     return acc;
   }, 0);
@@ -434,12 +436,19 @@ export function resumenSemestre(materias: Materia[], config: Config): ResumenSem
   const total = materias.length;
   const contarAprobado = !!config.usarEstadoAprobado;
   const completadas = conteo.exonerado + (contarAprobado ? conteo.aprobado : 0);
-  const pct = total > 0 ? Math.round((completadas / total) * 100) : 0;
+  const pct = porcentajeAvance(completadas, total);
   const cuenta = config.encabezadoSemestreCreditosCuenta ?? 'exonerados';
   const creditos = cuenta === 'exonerados_aprobados' && contarAprobado
     ? creditosExo + creditosApr
     : creditosExo;
   return { conteo, total, completadas, pct, creditos, creditosTotal };
+}
+
+/** % de avance para mostrar. Redondea, pero solo dice 100% si no falta nada. */
+export function porcentajeAvance(parte: number, total: number): number {
+  if (!(total > 0)) return 0;
+  const pct = Math.round((parte / total) * 100);
+  return pct >= 100 && sinRuido(parte) < sinRuido(total) ? 99 : pct;
 }
 
 export interface CreditosContados { exonerados: number; aprobados: number; total: number }
@@ -455,7 +464,7 @@ export function creditosObtenidos(materias: Materia[], config: Config): Creditos
     if (e === 'exonerado') exonerados += m.creditosQueDA;
     else if (e === 'aprobado' && config.usarEstadoAprobado) aprobados += m.creditosQueDA;
   }
-  return { exonerados, aprobados, total };
+  return { exonerados: sinRuido(exonerados), aprobados: sinRuido(aprobados), total: sinRuido(total) };
 }
 
 export interface GrupoTipo { tipo: string | null; materias: Materia[]; creditos: number }
@@ -465,10 +474,11 @@ export function agruparPorTipo(materias: Materia[]): GrupoTipo[] {
   const mapa = new Map<string | null, GrupoTipo>();
   for (const m of materias) {
     const t = m.tipoFormacion?.trim();
-    const clave = t ? t : null;
+    // "Matemática" y "matematica" son el mismo tipo; se muestra como está escrito la primera vez.
+    const clave = t ? normalizarTipo(t) : null;
     let g = mapa.get(clave);
     if (!g) {
-      g = { tipo: clave, materias: [], creditos: 0 };
+      g = { tipo: t || null, materias: [], creditos: 0 };
       mapa.set(clave, g);
     }
     g.materias.push(m);
@@ -513,6 +523,22 @@ export function semestresPorDelante(materias: Materia[], config: Config): number
   return Array.from(existentes).filter(s => s > actual && s <= actual + n).sort((a, b) => a - b);
 }
 
+/**
+ * Números de las materias que esperan a cada una: como previa común o en un "una u otra" que todavía
+ * no se cumplió con ninguna de sus opciones.
+ */
+export function dependientes(materias: Materia[], config: Config): Map<number, number[]> {
+  const cumplidas = numerosCumplidos(materias, config);
+  const mapa = new Map(materias.map(m => [m.numero, new Set(m.esPreviaDe)]));
+  for (const m of materias) {
+    for (const grupo of m.previasOpciones ?? []) {
+      if (grupo.some(n => cumplidas.has(n))) continue;
+      grupo.forEach(n => mapa.get(n)?.add(m.numero));
+    }
+  }
+  return new Map([...mapa].map(([n, s]) => [n, [...s]]));
+}
+
 /** Materias no terminadas que traban a otras (cuellos de botella), de mayor a menor cantidad de dependientes. */
 export function cuellosDeBotella(materias: Materia[], config: Config): Materia[] {
   const umbral = config.cuelloBotellaUmbral ?? 3;
@@ -523,24 +549,26 @@ export function cuellosDeBotella(materias: Materia[], config: Config): Materia[]
   const numerosAdelante = new Set(
     materias.filter(m => semSet.has(m.semestre)).map(m => m.numero)
   );
+  const espera = dependientes(materias, config);
+  const deps = (m: Materia) => espera.get(m.numero) ?? [];
   return materias
     .filter(m => {
       const e = calcularEstadoFinal(m, config);
       if (e === 'aprobado' || e === 'exonerado') return false;
       // Con soloSiguiente activo, las cursando con dependientes aparecen siempre (salvo mostrarCursando = false)
-      if (soloSiguiente && mostrarCursando && e === 'cursando' && m.esPreviaDe.length > 0) return true;
-      if (m.esPreviaDe.length < umbral) return false;
+      if (soloSiguiente && mostrarCursando && e === 'cursando' && deps(m).length > 0) return true;
+      if (deps(m).length < umbral) return false;
       if (soloSiguiente) {
-        return m.esPreviaDe.some(num => numerosAdelante.has(num));
+        return deps(m).some(num => numerosAdelante.has(num));
       }
       return true;
     })
-    .sort((a, b) => b.esPreviaDe.length - a.esPreviaDe.length);
+    .sort((a, b) => deps(b).length - deps(a).length);
 }
 
-/** Materias que dependen de `m` (sus números en m.esPreviaDe), ordenadas por semestre y número. */
-export function materiasQueTraba(m: Materia, materias: Materia[]): Materia[] {
-  const nums = new Set(m.esPreviaDe);
+/** Materias que dependen de `m` (ver `dependientes`), ordenadas por semestre y número. */
+export function materiasQueTraba(m: Materia, materias: Materia[], config?: Config): Materia[] {
+  const nums = new Set(config ? dependientes(materias, config).get(m.numero) : m.esPreviaDe);
   return materias
     .filter(x => nums.has(x.numero))
     .sort((a, b) => a.semestre - b.semestre || a.numero - b.numero);

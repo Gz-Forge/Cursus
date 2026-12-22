@@ -146,17 +146,22 @@ export function debeCopiar(frecuenciaDias: number, ultima: number | null, ahora:
   return dias >= frecuenciaDias;
 }
 
-/** Qué copias sobran. Llamar solo después de verificar una copia nueva: la más nueva nunca se borra. */
-export function idsABorrar(ids: string[], conservar: number): string[] {
-  const orden = ordenarIds(ids);
+/**
+ * Qué copias sobran. Llamar solo después de verificar una copia nueva: la más nueva nunca se borra.
+ * Las de fecha futura (se hicieron con el reloj adelantado) cuentan como las más viejas.
+ */
+export function idsABorrar(ids: string[], conservar: number, ahora: number = Date.now()): string[] {
+  const futura = (id: string) => datosDeId(id)!.fecha > ahora;
+  const todas = ordenarIds(ids);
+  const orden = [...todas.filter(id => !futura(id)), ...todas.filter(futura)];
   const regulares = orden.filter(id => esRegular(datosDeId(id)!.motivo));
   const previas = orden.filter(id => !esRegular(datosDeId(id)!.motivo));
   return [...regulares.slice(Math.max(1, conservar)), ...previas.slice(CONSERVAR_PREVIAS)];
 }
 
-/** Fecha de la última copia automática o manual. */
-export function fechaUltimaRegular(ids: string[]): number | null {
-  const id = ordenarIds(ids).find(i => esRegular(datosDeId(i)!.motivo));
+/** Fecha de la última copia automática o manual, sin contar las de fecha futura. */
+export function fechaUltimaRegular(ids: string[], ahora: number = Date.now()): number | null {
+  const id = ordenarIds(ids).find(i => esRegular(datosDeId(i)!.motivo) && datosDeId(i)!.fecha <= ahora);
   return id ? datosDeId(id)!.fecha : null;
 }
 
@@ -172,7 +177,7 @@ export async function guardarCopia(
     throw new Error('La copia no se pudo verificar');
   }
   try {
-    for (const viejo of idsABorrar(await almacen.listar(), conservar)) {
+    for (const viejo of idsABorrar(await almacen.listar(), conservar, fecha)) {
       if (viejo !== id) await almacen.borrar(viejo);
     }
   } catch {

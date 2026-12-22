@@ -1,5 +1,6 @@
 import { recortarLineas } from './textoSvg';
 import { fmtNum } from './ayudas';
+import { porcentajeAvance } from './calculos';
 
 export interface CifraAvance { valor: string; etiqueta: string }
 export interface DatosAvance {
@@ -18,7 +19,7 @@ export function datosAvance(d: {
   const conCreditos = d.creditosTotal > 0;
   const [parte, total] = conCreditos ? [d.creditos, d.creditosTotal] : [d.exoneradas, d.materias];
   return {
-    pct: total > 0 ? Math.round((parte / total) * 100) : 0,
+    pct: porcentajeAvance(parte, total),
     base: conCreditos ? 'de los créditos' : 'de las materias',
     cifras: [
       ...(conCreditos ? [{ valor: `${fmtNum(d.creditos)} / ${fmtNum(d.creditosTotal)}`, etiqueta: 'Créditos' }] : []),

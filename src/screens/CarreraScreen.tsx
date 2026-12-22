@@ -28,7 +28,9 @@ import { importarCarrera, CarreraImportada } from '../utils/importExportNative';
 import { EstadoMateria, Materia, Logro, VistaMapa } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
 import { empezarACursar, dejarDeCursar } from '../utils/cursando';
-import { registrarLogro } from '../utils/logros';
+import { Avance, actualizarLogros, anioDe, avanceDe, logrosDeshechos, logrosGanados } from '../utils/logros';
+import { contarMateriasPorTipo } from '../utils/formulario';
+import { normalizarTipo } from '../utils/minimosTipo';
 import { hoyIso } from '../utils/calendario';
 import { useAlert } from '../contexts/AlertContext';
 import { temaOscuro } from '../theme/colors';
@@ -40,7 +42,7 @@ import {
 } from '../utils/frases';
 import { Mostrar, coincideMateria, placeholderBusqueda } from '../utils/busqueda';
 import { FiltrosBusqueda } from '../components/FiltrosBusqueda';
-import { alternarEnLista, contarPorEstado, contarPorTipoFormacion, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
+import { alternarEnLista, contarPorEstado, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
 import { creditosSugeridos } from '../utils/numerosNotas';
 import { MapaCompleto } from '../components/mapa/MapaCompleto';
 import { CadenaPrevias } from '../components/mapa/CadenaPrevias';
@@ -90,8 +92,7 @@ export function CarreraScreen() {
   const hacerCopiaPrevia = useCopiaPrevia();
 
   const [colaFelicitaciones, setColaFelicitaciones] = useState<{ titulo: string; frase: string }[]>([]);
-  const semestresCompletadosRef = React.useRef<Set<number> | null>(null);
-  const anosCompletadosRef = React.useRef<Set<number> | null>(null);
+  const avanceRef = React.useRef<Avance | null>(null);
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const scrollRef = React.useRef<any>(null);
@@ -229,10 +230,9 @@ export function CarreraScreen() {
   }, [isFocused, enSemestre]);
 
   // Tipos de formación configurados (más los que usen las materias, por si quedaron sueltos)
-  const tiposFormacion = [...new Set([
-    ...(config.tiposFormacion ?? []),
-    ...materias.map(m => m.tipoFormacion).filter((t): t is string => !!t),
-  ])];
+  const tiposFormacion = [...(config.tiposFormacion ?? []), ...materias.map(m => m.tipoFormacion)]
+    .filter((t): t is string => !!t?.trim())
+    .filter((t, i, todos) => todos.findIndex(x => normalizarTipo(x) === normalizarTipo(t)) === i);
 
   // ── Pestaña Semestre: chips desplazables, centrados en el semestre actual ──
   const centrarChipSem = React.useCallback((sem: number, animated = true) => {
@@ -392,105 +392,63 @@ export function CarreraScreen() {
   // perfil anterior. Resetearlos aquí, antes del useEffect de felicitaciones,
   // garantiza que ese efecto solo inicialice en lugar de disparar modales falsos.
   useEffect(() => {
-    semestresCompletadosRef.current = null;
-    anosCompletadosRef.current = null;
+    avanceRef.current = null;
   }, [perfilActivoId]);
 
   useEffect(() => {
-    const semestresUnicos = [...new Set(materias.map(m => m.semestre))].sort((a, b) => a - b);
-    const totalSems = semestresUnicos.length;
-    if (totalSems === 0) return;
+    if (materias.length === 0) return;
+    const ahora = avanceDe(materias.map(m => ({
+      id: m.id, semestre: m.semestre, exonerada: calcularEstadoFinal(m, config) === 'exonerado',
+    })));
+    const antes = avanceRef.current;
+    avanceRef.current = ahora;
+    // Primera vez: solo queda anotado, no se muestra nada
+    if (!antes) return;
 
-    // Semestres completados (todos exonerados)
-    const semsCompletos = new Set(
-      semestresUnicos.filter(sem => {
-        const enSem = materias.filter(m => m.semestre === sem);
-        return enSem.length > 0 && enSem.every(m => calcularEstadoFinal(m, config) === 'exonerado');
-      }),
-    );
+    const ganados = logrosGanados(antes, ahora);
+    const deshechos = logrosDeshechos(antes, ahora);
+    if (ganados.length === 0 && deshechos.length === 0) return;
 
-    // Años completados: año = Math.ceil(semestre / 2); completo cuando todos sus semestres están en semsCompletos
-    const anosEnCarrera = [...new Set(semestresUnicos.map(s => Math.ceil(s / 2)))].sort((a, b) => a - b);
-    const totalAnos = anosEnCarrera.length;
-    const anosCompletos = new Set(
-      anosEnCarrera.filter(anio => {
-        const semsDeEsteAnio = semestresUnicos.filter(s => Math.ceil(s / 2) === anio);
-        return semsDeEsteAnio.length > 0 && semsDeEsteAnio.every(s => semsCompletos.has(s));
-      }),
-    );
+    // Los logros se registran siempre; los ajustes de felicitaciones solo deciden si aparece el cartel.
+    const logrosActuales = useStore.getState().config.logros ?? [];
+    const logros = actualizarLogros(logrosActuales, ganados, deshechos, hoyIso());
+    if (logros.length !== logrosActuales.length) actualizarConfig({ logros });
 
-    // Primera vez: solo inicializar refs, no mostrar nada
-    if (semestresCompletadosRef.current === null || anosCompletadosRef.current === null) {
-      semestresCompletadosRef.current = semsCompletos;
-      anosCompletadosRef.current = anosCompletos;
+    const conSemestre = config.mostrarFelicitaciones !== false;
+    const conAnio = config.mostrarFelicitacionesAnio !== false;
+    if (ganados.some(g => g.tipo === 'carrera')) {
+      if (conSemestre || conAnio) {
+        setColaFelicitaciones(q => [...q, { titulo: '🏆 ¡Carrera completa!', frase: FRASE_CARRERA_COMPLETA }]);
+      }
       return;
     }
-
-    const prevSems = semestresCompletadosRef.current;
-    const prevAnos = anosCompletadosRef.current;
-    semestresCompletadosRef.current = semsCompletos;
-    anosCompletadosRef.current = anosCompletos;
 
     const mensajes: { titulo: string; frase: string }[] = [];
-    const logrosNuevos: Pick<Logro, 'tipo' | 'numero'>[] = [];
-    const registrarLogros = (nuevos: Pick<Logro, 'tipo' | 'numero'>[]) => {
-      const fecha = hoyIso();
-      const logrosActuales = useStore.getState().config.logros;
-      const logros = nuevos.reduce((acc, l) => registrarLogro(acc, { ...l, fecha }), logrosActuales);
-      actualizarConfig({ logros });
-    };
-
-    // ── Prioridad 1: carrera completa (todos los semestres exonerados) ────────
-    const carreraCompleta = semsCompletos.size === totalSems && totalSems > 0;
-    const carreraAntesFaltaba = prevSems.size < totalSems;
-    if (carreraCompleta && carreraAntesFaltaba) {
-      setColaFelicitaciones(q => [...q, { titulo: '🏆 ¡Carrera completa!', frase: FRASE_CARRERA_COMPLETA }]);
-      registrarLogros([{ tipo: 'carrera', numero: 1 }]);
-      return;
-    }
-
-    // ── Semestre recién completado → mensaje 1 (si habilitado) ───────────────
-    if (config.mostrarFelicitaciones !== false) {
-      for (const sem of semsCompletos) {
-        if (!prevSems.has(sem)) {
-          const semsRestantes = totalSems - semsCompletos.size;
-          if (semsRestantes === 1) {
-            mensajes.push({ titulo: `🎯 ¡${sem}° semestre completo!`, frase: FRASE_UN_SEMESTRE_RESTANTE });
-          } else if (semsRestantes === 2) {
-            mensajes.push({ titulo: `🎯 ¡${sem}° semestre completo!`, frase: FRASE_DOS_SEMESTRES_RESTANTES });
-          } else {
-            const { frase, nuevasUsadas } = elegirFrase(config.frasesUsadas ?? []);
-            actualizarConfig({ frasesUsadas: nuevasUsadas });
-            mensajes.push({ titulo: `🎉 ¡${sem}° semestre completo!`, frase });
-          }
-          logrosNuevos.push({ tipo: 'semestre', numero: sem });
-          break;
-        }
+    const sem = ganados.find(g => g.tipo === 'semestre')?.numero;
+    if (conSemestre && sem !== undefined) {
+      const semsRestantes = new Set(materias.map(m => m.semestre)).size - ahora.semestres.size;
+      if (semsRestantes === 1) {
+        mensajes.push({ titulo: `🎯 ¡${sem}° semestre completo!`, frase: FRASE_UN_SEMESTRE_RESTANTE });
+      } else if (semsRestantes === 2) {
+        mensajes.push({ titulo: `🎯 ¡${sem}° semestre completo!`, frase: FRASE_DOS_SEMESTRES_RESTANTES });
+      } else {
+        const { frase, nuevasUsadas } = elegirFrase(config.frasesUsadas ?? []);
+        actualizarConfig({ frasesUsadas: nuevasUsadas });
+        mensajes.push({ titulo: `🎉 ¡${sem}° semestre completo!`, frase });
       }
     }
-
-    // ── Año recién completado → mensaje 2 (si habilitado) ────────────────────
-    if (config.mostrarFelicitacionesAnio !== false) {
-      for (const anio of anosCompletos) {
-        if (!prevAnos.has(anio)) {
-          const anosRestantes = totalAnos - anosCompletos.size;
-          if (anosRestantes === 1) {
-            mensajes.push({ titulo: `🎯 ¡Año ${anio}° completo!`, frase: FRASE_UN_ANIO_RESTANTE });
-          } else {
-            const { frase, nuevasUsadas } = elegirFraseAnio(config.frasesAnioUsadas ?? []);
-            actualizarConfig({ frasesAnioUsadas: nuevasUsadas });
-            mensajes.push({ titulo: `🎉 ¡Año ${anio}° completo!`, frase });
-          }
-          logrosNuevos.push({ tipo: 'anio', numero: anio });
-          break;
-        }
+    const anio = ganados.find(g => g.tipo === 'anio')?.numero;
+    if (conAnio && anio !== undefined) {
+      const aniosRestantes = new Set(materias.map(m => anioDe(m.semestre))).size - ahora.anios.size;
+      if (aniosRestantes === 1) {
+        mensajes.push({ titulo: `🎯 ¡Año ${anio}° completo!`, frase: FRASE_UN_ANIO_RESTANTE });
+      } else {
+        const { frase, nuevasUsadas } = elegirFraseAnio(config.frasesAnioUsadas ?? []);
+        actualizarConfig({ frasesAnioUsadas: nuevasUsadas });
+        mensajes.push({ titulo: `🎉 ¡Año ${anio}° completo!`, frase });
       }
     }
-
-    if (mensajes.length > 0) {
-      setColaFelicitaciones(q => [...q, ...mensajes]);
-    }
-    if (logrosNuevos.length > 0) registrarLogros(logrosNuevos);
+    if (mensajes.length > 0) setColaFelicitaciones(q => [...q, ...mensajes]);
   }, [materias, config]);
 
   /** Suma las materias del archivo que no están en la carrera; las que ya están no se tocan. */
@@ -524,8 +482,7 @@ export function CarreraScreen() {
     if (!(await hacerCopiaPrevia('importar'))) return;
     // Resetear refs para que el useEffect de felicitaciones no dispare modales
     // al detectar semestres/años "nuevos" que venían ya exonerados en el import.
-    semestresCompletadosRef.current = null;
-    anosCompletadosRef.current = null;
+    avanceRef.current = null;
     const { materias: lista } = agregarImportadas(datos);
     const combinados = combinarTipos(config.tiposFormacion, datos.tipos, datos.materias);
     if (combinados.length !== config.tiposFormacion.length) {
@@ -705,7 +662,7 @@ export function CarreraScreen() {
       {vista === 'busqueda' && (() => {
         const estadosChips = ORDEN_ESTADOS_FILTRO.filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
         const conteoEstados = contarPorEstado(materias.map(m => calcularEstadoFinal(m, config)));
-        const conteoTipos = contarPorTipoFormacion(materias);
+        const conteoTipos = contarMateriasPorTipo(materias);
         return (
           <View style={{ backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
             <View style={{ flexDirection: 'row' }}>
@@ -727,7 +684,7 @@ export function CarreraScreen() {
               claveCierre={mostrar}
               mostrarEstados={mostrar === 'todas' && estadosChips.length > 0}
               opcionesEstado={estadosChips.map(e => ({ clave: e, etiqueta: getLabel(e), icono: getIcono(e), color: getColor(e), cantidad: conteoEstados[e] ?? 0 }))}
-              opcionesTipo={tiposFormacion.map(t => ({ clave: t, etiqueta: t, cantidad: conteoTipos[t] ?? 0 }))}
+              opcionesTipo={tiposFormacion.map(t => ({ clave: t, etiqueta: t, cantidad: conteoTipos[normalizarTipo(t)] ?? 0 }))}
               estadosSel={filtroEstados}
               tiposSel={filtroTipos}
               onAlternarEstado={e => { setFiltroEstados(prev => alternarEnLista(prev, e as EstadoMateria)); setMateriaPinned(null); }}

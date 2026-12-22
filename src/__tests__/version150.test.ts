@@ -46,8 +46,8 @@ describe('tipo de formación con chips (22)', () => {
 describe('materias por tipo (31)', () => {
   it('cuenta solo las materias con tipo', () => {
     expect(contarMateriasPorTipo([
-      { tipoFormacion: 'Básica' }, { tipoFormacion: 'Básica' }, { tipoFormacion: 'Profesional' }, {},
-    ])).toEqual({ 'Básica': 2, 'Profesional': 1 });
+      { tipoFormacion: 'Básica' }, { tipoFormacion: 'basica' }, { tipoFormacion: 'Profesional' }, {},
+    ])).toEqual({ basica: 2, profesional: 1 });
   });
 });
 

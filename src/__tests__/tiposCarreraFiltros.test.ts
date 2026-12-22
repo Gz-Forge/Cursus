@@ -3,7 +3,7 @@ import {
 } from '../utils/importExport';
 import { encodeCarrera, decodeCarrera } from '../utils/qrPayload';
 import { tiposFaltantesDeMaterias } from '../utils/formulario';
-import { textoPillFiltro, contarPorEstado, contarPorTipoFormacion } from '../utils/busquedaFiltros';
+import { textoPillFiltro, contarPorEstado } from '../utils/busquedaFiltros';
 import type { Materia } from '../types';
 
 const mat = (numero: number, nombre: string, tipoFormacion?: string): Materia => ({
@@ -91,6 +91,5 @@ describe('filtros de Búsqueda', () => {
   });
   it('conteos', () => {
     expect(contarPorEstado(['a', 'b', 'a'])).toEqual({ a: 2, b: 1 });
-    expect(contarPorTipoFormacion([{ tipoFormacion: 'X' }, {}, { tipoFormacion: 'X' }])).toEqual({ X: 2 });
   });
 });

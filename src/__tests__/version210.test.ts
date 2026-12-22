@@ -140,8 +140,8 @@ describe('ajustarFechaPlazo', () => {
     expect(ajustarFechaPlazo(pc(1, 1, { fechaInicioPlazo: '2025-01-10' }), P2, HOY).fechaInicioPlazo).toBeUndefined();
     // sin oportunidades queda en recursar (estado sin plazo)
     expect(ajustarFechaPlazo(apr(1, 1, { oportunidadesExamen: 0, fechaInicioPlazo: '2025-01-10' }), P2, HOY).fechaInicioPlazo).toBeUndefined();
-    // la opción cambió y ya no aplica a las aprobadas
-    expect(ajustarFechaPlazo(apr(1, 1, { fechaInicioPlazo: '2025-01-10' }), { ...P2, plazoExamenAplica: 'reprobadas' }, HOY).fechaInicioPlazo).toBeUndefined();
+    // la opción cambió y ya no aplica a las aprobadas: se conserva, para no reiniciar el plazo si se vuelve atrás
+    expect(ajustarFechaPlazo(apr(1, 1, { fechaInicioPlazo: '2025-01-10' }), { ...P2, plazoExamenAplica: 'reprobadas' }, HOY).fechaInicioPlazo).toBe('2025-01-10');
   });
   it('una materia vencida conserva la fecha (su estado sin plazo sigue siendo aprobado)', () => {
     const m = apr(1, 1, { fechaInicioPlazo: '2020-01-01' });

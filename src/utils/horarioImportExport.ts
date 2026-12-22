@@ -152,8 +152,56 @@ export function parsearJSONMultiMateria(texto: string): MateriaConBloques[] {
     const mat = m as Record<string, unknown>;
     const rawBloques: unknown[] = Array.isArray(mat.bloques) ? mat.bloques : [];
     const bloques: BloqueHorario[] = rawBloques.map((b, j) => mapearBloque(b, `${i + 1}.${j + 1}`));
-    return { id: typeof mat.id === 'string' ? mat.id : '', nombre: mat.nombre as string, numero: typeof mat.numero === 'number' ? mat.numero : 0, bloques };
+    return { id: typeof mat.id === 'string' ? mat.id : '', nombre: String(mat.nombre), numero: typeof mat.numero === 'number' ? mat.numero : 0, bloques };
   });
+}
+
+/** Un id que no comparte con ningún otro bloque, aunque el mismo horario vaya a varias materias. */
+export const idBloqueNuevo = (): string => `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+const claveBloque = (b: BloqueHorario) => `${b.fecha}|${b.horaInicio}|${b.horaFin}|${b.tipo}`;
+
+/** Suma a la materia los bloques que no tiene, con ids propios. Misma referencia si no hay nada nuevo. */
+export function sumarBloques(materia: Materia, bloques: BloqueHorario[]): Materia {
+  const vistos = new Set((materia.bloques ?? []).map(claveBloque));
+  const nuevos: BloqueHorario[] = [];
+  for (const b of bloques) {
+    if (vistos.has(claveBloque(b))) continue;
+    vistos.add(claveBloque(b));
+    nuevos.push({ ...b, id: idBloqueNuevo() });
+  }
+  return nuevos.length > 0 ? { ...materia, bloques: [...(materia.bloques ?? []), ...nuevos] } : materia;
+}
+
+/**
+ * A qué materia corresponde una del archivo. Manda el nombre; el número solo desempata entre nombres
+ * iguales, porque en otra carrera ese número es de otra materia. Por id se reconoce una renombrada,
+ * salvo los `importada_…` de versiones viejas, que se repiten entre carreras.
+ */
+function materiaDelArchivo(materias: Materia[], imp: MateriaConBloques): Materia | undefined {
+  const iguales = materias.filter(m => normTxt(m.nombre) === normTxt(imp.nombre));
+  if (iguales.length === 1) return iguales[0];
+  if (iguales.length > 1) return iguales.find(m => imp.id !== '' && m.id === imp.id) ?? iguales.find(m => m.numero === imp.numero);
+  return imp.id && !imp.id.startsWith('importada_') ? materias.find(m => m.id === imp.id) : undefined;
+}
+
+/** Reparte los horarios de un archivo entre las materias. `cambiadas` trae solo las que hay que guardar. */
+export function repartirHorarios(materias: Materia[], importadas: MateriaConBloques[]): {
+  cambiadas: Materia[]; encontradas: number; sinMateria: string[];
+} {
+  const actuales = new Map<string, Materia>();
+  const encontradas = new Set<string>();
+  const sinMateria: string[] = [];
+  for (const imp of importadas) {
+    const m = materiaDelArchivo(materias, imp);
+    if (!m) { if (!sinMateria.includes(imp.nombre)) sinMateria.push(imp.nombre); continue; }
+    encontradas.add(m.id);
+    // Sobre lo ya sumado: el archivo puede traer la misma materia más de una vez.
+    const antes = actuales.get(m.id) ?? m;
+    const despues = sumarBloques(antes, imp.bloques);
+    if (despues !== antes) actuales.set(m.id, despues);
+  }
+  return { cambiadas: [...actuales.values()], encontradas: encontradas.size, sinMateria };
 }
 
 // ── Parser ICS ────────────────────────────────────────────────────────

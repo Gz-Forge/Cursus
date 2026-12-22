@@ -4,6 +4,15 @@ import { AppState, Perfil, PerfilesMeta } from '../types';
 
 export const MAX_PERFILES = 3;
 export const MAX_NOMBRE = 20;
+/** Recorta sin partir un emoji por la mitad. */
+export function recortarNombre(nombre: string): string {
+  let out = '';
+  for (const letra of nombre.trim()) {
+    if (out.length + letra.length > MAX_NOMBRE) break;
+    out += letra;
+  }
+  return out;
+}
 
 // ── Perfil del tutorial ──────────────────────────────────────────────────────
 // Es oculto: no se lista, no cuenta para el tope y solo se usa durante el tutorial.
@@ -21,6 +30,7 @@ const KEY_META = '@tabla_cursos_perfiles_meta';
 const KEY_LEGACY = '@tabla_cursos_state';
 const PREFIJO_PERFIL = '@tabla_cursos_perfil_';
 const keyPerfil = (id: string) => `${PREFIJO_PERFIL}${id}`;
+export { KEY_META as claveMeta, keyPerfil as clavePerfil };
 const PREFIJO_DANADO = '@tabla_cursos_danado_';
 const keyDanado = (id: string) => `${PREFIJO_DANADO}${id}`;
 
@@ -192,10 +202,12 @@ export async function cargarMeta(): Promise<PerfilesMeta> {
   const leida = raw ? interpretarMeta(raw) : null;
   if (leida) return leida;
   // Meta ausente o corrupta: reconstruirla con los perfiles que existan
-  const meta = (await reconstruirMeta()) ?? {
-    activoId: 'p1',
-    perfiles: [{ id: 'p1', nombre: 'Perfil 1' }],
-  };
+  let meta = await reconstruirMeta();
+  if (!meta) {
+    meta = { activoId: 'p1', perfiles: [{ id: 'p1', nombre: 'Perfil 1' }] };
+    // Con su contenido: un perfil de la lista sin contenido se toma como dañado.
+    await storage.setItem(keyPerfil('p1'), JSON.stringify({ materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } }));
+  }
   await guardarMeta(meta);
   return meta;
 }
@@ -204,7 +216,7 @@ export async function guardarMeta(meta: PerfilesMeta): Promise<void> {
   await storage.setItem(KEY_META, JSON.stringify(meta));
 }
 
-/** Lee un perfil. Si está dañado devuelve uno vacío, lo marca y bloquea los guardados sobre él. */
+/** Lee un perfil. Si está dañado o falta su contenido devuelve uno vacío, lo marca y bloquea los guardados sobre él. */
 export async function cargarPerfilEstado(id: string): Promise<AppState> {
   const vacio: AppState = { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
   let raw: string | null;
@@ -214,7 +226,8 @@ export async function cargarPerfilEstado(id: string): Promise<AppState> {
     marcarDanado(id, null);
     return vacio;
   }
-  const estado = raw ? interpretarEstado(raw) : vacio;
+  // Todo perfil de la lista tiene contenido desde que se crea: si no está, se perdió y hay que avisar.
+  const estado = raw ? interpretarEstado(raw) : null;
   if (!estado) {
     marcarDanado(id, raw);
     return vacio;

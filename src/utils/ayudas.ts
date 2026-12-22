@@ -9,7 +9,7 @@ export function fmtNum(n: number, dec = 2): string {
 
 /** "55% (6,6 / 12)" */
 function umbral(pct: number, notaMaxima: number): string {
-  return `${fmtNum(pct)}% (${fmtNum((pct / 100) * notaMaxima, 1)} / ${fmtNum(notaMaxima)})`;
+  return `${fmtNum(pct)}% (${fmtNum((pct / 100) * notaMaxima)} / ${fmtNum(notaMaxima)})`;
 }
 
 /** Punto 63: explica en palabras qué significa "Esta nota es de examen", con los valores de la config. */

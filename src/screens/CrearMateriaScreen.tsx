@@ -156,7 +156,7 @@ export function CrearMateriaScreen() {
     evaluaciones: [], oportunidadesExamen: config.oportunidadesExamenDefault,
     tipoFormacion: undefined, bloques: [],
   });
-  const borrar = useBorradoConDeshacer(form.id, setForm);
+  const borrar = useBorradoConDeshacer(form, setForm);
   const borrarEvaluacion = (id: string) => {
     const b = borradoEvaluacion(form, id);
     borrar(b, textoEvaluacionBorrada(b));

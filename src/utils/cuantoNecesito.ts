@@ -100,10 +100,13 @@ export interface AnalisisObjetivo {
 /** Cuánto hay que sacar (fracción de cada evaluación pendiente) para llegar al umbral U (%). */
 export function analizarUmbral(obtenido: number, pesoPendiente: number, U: number): AnalisisObjetivo {
   const maximo = obtenido + pesoPendiente;
-  if (U - obtenido <= 0) return { tipo: 'asegurado', necesario: 0, maximo };
+  // La nota de la materia se calcula con 3 decimales: acá se compara igual, para no decir que no se llega por ruido.
+  const redondo = (n: number) => Math.round(n * 1000) / 1000;
+  if (redondo(obtenido) >= U) return { tipo: 'asegurado', necesario: 0, maximo };
   if (!(pesoPendiente > 0)) return { tipo: 'imposible', necesario: Infinity, maximo };
-  const necesario = (U - obtenido) / pesoPendiente;
-  if (necesario > 1) return { tipo: 'imposible', necesario, maximo };
+  const exacto = (U - obtenido) / pesoPendiente;
+  if (exacto > 1 && redondo(maximo) < U) return { tipo: 'imposible', necesario: exacto, maximo };
+  const necesario = Math.min(1, exacto);
   return { tipo: 'posible', necesario, dificultad: necesario <= 0.8 ? 'accesible' : 'exigente', maximo };
 }
 
@@ -145,10 +148,16 @@ export function analizarProxima(pendientes: ItemNota[], obtenido: number, U: num
   return { proxima, resto, necesario, minimo, hayMinimo: resto.length > 0 && minimo > 0 };
 }
 
-/** Valor de una fracción en la escala propia de la evaluación: "73%" o "36,7 / 50". */
+/** Hacia arriba con `dec` decimales: un mínimo redondeado hacia abajo no alcanza. */
+const haciaArriba = (n: number, dec: number) => Math.ceil(n * 10 ** dec - 1e-6) / 10 ** dec;
+
+/** Fracción mínima como porcentaje entero: 0,783 → 79. */
+export const porcentajeNecesario = (frac: number): number => haciaArriba(frac * 100, 0);
+
+/** Nota mínima en la escala propia de la evaluación: "73%" o "36,7 / 50". */
 export function enEscala(frac: number, item: Pick<ItemNota, 'tipoNota' | 'notaMaxima'>): string {
-  if (item.tipoNota === 'porcentaje') return `${Math.round(frac * 100)}%`;
-  return `${fmtNum(frac * item.notaMaxima, 1)} / ${fmtNum(item.notaMaxima, 1)}`;
+  if (item.tipoNota === 'porcentaje') return `${porcentajeNecesario(frac)}%`;
+  return `${fmtNum(haciaArriba(frac * item.notaMaxima, 1), 1)} / ${fmtNum(item.notaMaxima, 1)}`;
 }
 
 /** Paso del deslizador: 1 para porcentaje; 0,5 con escala numérica hasta 20; 1 si es mayor. */

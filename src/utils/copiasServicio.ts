@@ -84,7 +84,7 @@ export function copiaAutomaticaSiToca(ahora = Date.now()): Promise<boolean> {
     const { frecuenciaDias } = await leerAjustesCopias();
     if (frecuenciaDias === 0 || perfilesDanados().length > 0) return false;
     const ids = ordenarIds(await almacenCopias.listar());
-    if (!debeCopiar(frecuenciaDias, fechaUltimaRegular(ids), ahora)) return false;
+    if (!debeCopiar(frecuenciaDias, fechaUltimaRegular(ids, ahora), ahora)) return false;
     const archivo = await armar('automatica', ahora);
     if (totalMaterias(archivo) === 0) return false;
     // Sin cambios desde la última automática o manual: no se repite.

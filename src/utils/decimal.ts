@@ -45,3 +45,6 @@ export function textoEditableDecimal(texto: string, maxDecimales = 2): string {
   if (maxDecimales <= 0) return entera;
   return (entera === '' ? '0' : entera) + ',' + dec;
 }
+
+/** Quita el ruido de sumar decimales (7,1 + 7,1 + 7,1 da 21,299999999999997). */
+export const sinRuido = (n: number): number => Math.round(n * 1e6) / 1e6;

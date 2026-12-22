@@ -1,4 +1,4 @@
-import { BloqueHorario, Materia, TipoBloque } from '../types';
+import { BloqueHorario, Config, Materia, TipoBloque } from '../types';
 import { sumarDias } from './calendario';
 
 /**
@@ -10,6 +10,8 @@ import { sumarDias } from './calendario';
 export interface OpcionesICS {
   incluirEvaluaciones: boolean;
   nombreCalendario?: string;
+  /** Nombres de los tipos de bloque que puso el usuario en Ajustes. */
+  nombresTipo?: Partial<Record<TipoBloque, string>>;
 }
 
 const NOMBRE_TIPO: Record<TipoBloque, string> = {
@@ -18,6 +20,11 @@ const NOMBRE_TIPO: Record<TipoBloque, string> = {
   parcial: 'Parcial',
   otro: 'Otro',
 };
+
+/** Los nombres de los tipos de bloque tal como están en Ajustes. */
+export const nombresTipoDe = (c: Pick<Config, 'labelTeorica' | 'labelPractica' | 'labelParcial' | 'labelOtro'>) => ({
+  teorica: c.labelTeorica, practica: c.labelPractica, parcial: c.labelParcial, otro: c.labelOtro,
+});
 
 /** Escapa texto según RFC 5545: \ ; , y saltos de línea. */
 export function escaparTextoICS(s: string): string {
@@ -79,8 +86,8 @@ interface Evento {
   fin: string;    // línea completa DTEND...
 }
 
-function eventoDeBloque(m: Materia, b: BloqueHorario): Evento {
-  const tipo = NOMBRE_TIPO[b.tipo] ?? NOMBRE_TIPO.otro;
+function eventoDeBloque(m: Materia, b: BloqueHorario, nombres: OpcionesICS['nombresTipo']): Evento {
+  const tipo = nombres?.[b.tipo]?.trim() || (NOMBRE_TIPO[b.tipo] ?? NOMBRE_TIPO.otro);
   const desc = [`Materia: ${m.nombre}`, `Tipo: ${tipo}`];
   if (b.descripcion) desc.push(b.descripcion);
   return {
@@ -117,9 +124,9 @@ function eventoDeEvaluacion(
   };
 }
 
-function eventosDeMateria(m: Materia, incluirEvaluaciones: boolean): Evento[] {
+function eventosDeMateria(m: Materia, { incluirEvaluaciones, nombresTipo }: OpcionesICS): Evento[] {
   const out: Evento[] = [];
-  for (const b of m.bloques ?? []) out.push(eventoDeBloque(m, b));
+  for (const b of m.bloques ?? []) out.push(eventoDeBloque(m, b, nombresTipo));
   if (incluirEvaluaciones) {
     for (const ev of m.evaluaciones ?? []) {
       if (ev.tipo === 'simple') {
@@ -145,7 +152,7 @@ export function generarICS(materias: Materia[], opciones: OpcionesICS, ahora: Da
     `X-WR-CALNAME:${escaparTextoICS(opciones.nombreCalendario?.trim() || 'Cursus')}`,
   ];
   for (const m of materias) {
-    for (const e of eventosDeMateria(m, opciones.incluirEvaluaciones)) {
+    for (const e of eventosDeMateria(m, opciones)) {
       lineas.push(
         'BEGIN:VEVENT',
         `UID:${e.uid}`,
@@ -165,5 +172,5 @@ export function generarICS(materias: Materia[], opciones: OpcionesICS, ahora: Da
 
 /** ¿La materia tiene algo para exportar (bloques o evaluaciones con fecha)? */
 export function materiaTieneEventosICS(m: Materia): boolean {
-  return eventosDeMateria(m, true).length > 0;
+  return eventosDeMateria(m, { incluirEvaluaciones: true }).length > 0;
 }

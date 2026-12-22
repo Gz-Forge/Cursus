@@ -2,6 +2,7 @@
  * Punto 6: buscador de previas y estado de cada previa.
  */
 import { Materia, EstadoMateria } from '../types';
+import { sinRuido } from './decimal';
 import { unirConO } from './texto';
 import { creditosPorTipo, evaluarMinimos, MinimoEvaluado } from './minimosTipo';
 
@@ -235,7 +236,7 @@ export function requisitosFaltantes(
   return {
     previas,
     ...(opciones.length > 0 ? { opciones } : {}),
-    creditosFaltan: Math.max(0, materia.creditosNecesarios - creditos),
+    creditosFaltan: Math.max(0, sinRuido(materia.creditosNecesarios - creditos)),
     ...(minimos.length > 0 ? { minimos, sinTipo: obtenidos.sinTipo } : {}),
   };
 }

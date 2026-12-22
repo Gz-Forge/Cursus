@@ -20,18 +20,18 @@ import { BloqueHorario, EvaluacionSimple, GrupoEvaluacion, Materia, SubEvaluacio
 import { calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
 import {
   exportarJSONMultiMateria, generarEjemploJSON, compartirArchivo,
-  parsearJSONMultiMateria, leerArchivo,
+  parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques,
   parsearCSV, extraerEventosICS, expandirEventosICS,
   generarEjemploCSV, generarEjemploTexto,
   type FilaParseada,
 } from '../utils/horarioImportExport';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
+import { esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { ajustarNota } from '../utils/numerosNotas';
-import { generarICS } from '../utils/exportarICS';
+import { nombresTipoDe, generarICS } from '../utils/exportarICS';
 import { VistaMesHorario } from '../components/VistaMesHorario';
 import { mostrarCuentaRegresiva, textoCuentaRegresiva } from '../utils/cuentaRegresiva';
 import { horariosSugeridos, horariosOcupados } from '../utils/horarioSelector';
@@ -230,6 +230,7 @@ export function HorarioScreen() {
   const [modalDescStr, setModalDescStr] = useState('');
   const [modalTipoNota, setModalTipoNota] = useState<TipoNota>('numero');
   const [modalNotaStr, setModalNotaStr] = useState('');
+  const maxNumeroRef = React.useRef<number | null>(null);
   const [modalNotaMaxStr, setModalNotaMaxStr] = useState('10');
   const [salonOverride, setSalonOverride] = useState<{ id: string; salon?: string } | null>(null);
   const modalAbiertaRef = React.useRef(false);
@@ -695,7 +696,7 @@ export function HorarioScreen() {
       const elegidas = materias.filter(m => seleccionadas.has(m.id));
       if (elegidas.length === 0) return;
       if (formatoExport === 'ics') {
-        await compartirArchivo('horarios.ics', generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones }), 'text/calendar');
+        await compartirArchivo('horarios.ics', generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) }), 'text/calendar');
       } else {
         await compartirArchivo('horarios.json', exportarJSONMultiMateria(elegidas), 'application/json');
       }
@@ -710,7 +711,7 @@ export function HorarioScreen() {
       const elegidas = materias.filter(m => seleccionadas.has(m.id));
       if (elegidas.length === 0) return;
       if (formatoExport === 'ics') {
-        await Clipboard.setStringAsync(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones }));
+        await Clipboard.setStringAsync(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) }));
         showAviso('Copiado', 'El calendario (.ics) fue copiado al portapapeles.');
       } else {
         await Clipboard.setStringAsync(exportarJSONMultiMateria(elegidas));
@@ -734,19 +735,14 @@ export function HorarioScreen() {
 
   const aplicarBloquesAMaterias = (bloques: BloqueHorario[], materiaIds: string[]): number => {
     const { guardarMateria } = useStore.getState();
-    const clave = (b: BloqueHorario) => `${b.fecha}|${b.horaInicio}|${b.horaFin}|${b.tipo}`;
     let totalNuevos = 0;
     materiaIds.forEach(id => {
       const materia = useStore.getState().materias.find(m => m.id === id);
       if (!materia) return;
-      const existentes = new Set((materia.bloques ?? []).map(clave));
-      const nuevos = bloques.filter(b => !existentes.has(clave(b))).map(b => ({
-        ...b,
-        id: b.id ?? `${Date.now()}_${Math.random()}`,
-      }));
-      if (nuevos.length > 0) {
-        guardarMateria({ ...materia, bloques: [...(materia.bloques ?? []), ...nuevos] });
-        totalNuevos += nuevos.length;
+      const conNuevos = sumarBloques(materia, bloques);
+      if (conNuevos !== materia) {
+        guardarMateria(conNuevos);
+        totalNuevos += conNuevos.bloques!.length - (materia.bloques ?? []).length;
       }
     });
     return totalNuevos;
@@ -1067,7 +1063,9 @@ export function HorarioScreen() {
     if (nuevo === modalTipoNota) return;
     const nota = parsearDecimal(modalNotaStr);
     const max = parsearDecimal(modalNotaMaxStr) ?? 0;
-    const conv = convertirNotaDeTipo(nota, max > 0 ? max : 10, nuevo);
+    // Al pasar a porcentaje el máximo queda en 100: se recuerda el que tenía para poder volver.
+    if (modalTipoNota === 'numero' && max > 0) maxNumeroRef.current = max;
+    const conv = convertirNotaDeTipo(nota, max > 0 ? max : 10, nuevo, maxNumeroRef.current ?? config.notaMaxima);
     setModalNotaStr(conv.nota !== null ? formatearDecimal(conv.nota, 4) : '');
     setModalNotaMaxStr(formatearDecimal(conv.notaMaxima, 4));
     setModalTipoNota(nuevo);
@@ -1075,7 +1073,7 @@ export function HorarioScreen() {
 
   // Selector de hora D: al abrir la edición rápida se carga la hora del bloque o la evaluación
   React.useEffect(() => {
-    if (!modalEdicionRapida) { setModalHora(null); return; }
+    if (!modalEdicionRapida) { setModalHora(null); maxNumeroRef.current = null; return; }
     if (modalEdicionRapida.tipo === 'regular') {
       const b = draftBloqueRef.current?.id === modalEdicionRapida.bloqueId
         ? draftBloqueRef.current
@@ -1171,9 +1169,15 @@ export function HorarioScreen() {
       return;
     }
     const [, d, mo] = m;
-    const y = new Date().getFullYear();
-    const nuevaFecha = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
-    if (isNaN(Date.parse(nuevaFecha + 'T00:00:00'))) {
+    // El campo no lleva año: se toma el de la fecha que tenía, no el de hoy.
+    const { bloqueId } = modalEdicionRapida;
+    const original = modalEdicionRapida.tipo === 'eval'
+      ? evaluacionesEstaSemana.find(x => x.id === bloqueId)?.fecha
+      : draftBloqueRef.current?.id === bloqueId
+        ? draftBloqueRef.current.fecha
+        : bloquesEstaSemana.find(x => x.id === bloqueId)?.fecha;
+    const nuevaFecha = fechaCercana(parseInt(d, 10), parseInt(mo, 10), esIsoValida(original) ? original : hoyIso);
+    if (nuevaFecha === null) {
       setModalTab('edicion');
       showAviso('Día inválido', 'Esa fecha no existe. Revisá el día en la pestaña Edición.');
       return;
@@ -2285,7 +2289,7 @@ export function HorarioScreen() {
                   {(() => {
                     const elegidas = materias.filter(m => seleccionadas.has(m.id));
                     const j = formatoExport === 'ics'
-                      ? generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones })
+                      ? generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) })
                       : exportarJSONMultiMateria(elegidas);
                     return j.length > 300 ? j.slice(0, 300) + '…' : j;
                   })()}
@@ -2452,21 +2456,15 @@ export function HorarioScreen() {
                           if (!texto) return;
                           const importadas = parsearJSONMultiMateria(texto);
                           const { guardarMateria: gm, materias: mats } = useStore.getState();
-                          const clave = (b: BloqueHorario) => `${b.fecha}|${b.horaInicio}|${b.horaFin}|${b.tipo}`;
-                          importadas.forEach(imp => {
-                            const materia = mats.find(m =>
-                              (imp.id && m.id === imp.id) ||
-                              (imp.numero && m.numero === imp.numero) ||
-                              m.nombre.toLowerCase() === imp.nombre.toLowerCase()
-                            );
-                            if (materia) {
-                              const existentes = new Set((materia.bloques ?? []).map(clave));
-                              const nuevos = imp.bloques.filter(b => !existentes.has(clave(b)));
-                              if (nuevos.length > 0) gm({ ...materia, bloques: [...(materia.bloques ?? []), ...nuevos] });
-                            }
-                          });
+                          const { cambiadas, encontradas, sinMateria } = repartirHorarios(mats, importadas);
+                          cambiadas.forEach(gm);
                           setModalImport(false); resetImport();
-                          showAviso('Importado', `Se procesaron ${importadas.length} materia(s).`);
+                          const hechas = `Se importó el horario de ${encontradas} materia${encontradas !== 1 ? 's' : ''}.`;
+                          if (sinMateria.length === 0) showAviso('Importado', hechas);
+                          else showAlert(
+                            encontradas > 0 ? 'Importado en parte' : 'No se importó nada',
+                            `${encontradas > 0 ? `${hechas}\n\n` : ''}No están en tu carrera con ese nombre: ${sinMateria.join(', ')}.`,
+                          );
                         } catch (e: any) { showAlert('Error al importar', e.message); }
                       }}
                       style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>

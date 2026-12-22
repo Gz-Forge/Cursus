@@ -1,5 +1,5 @@
 import { Config, EstadoMateria, TemaPersonalizado, TipoBloque } from '../types';
-import { claveFecha } from './periodosExamen';
+import { esIsoValida } from './calendario';
 import { quitarUmbralesInvalidos } from './numerosNotas';
 
 /**
@@ -136,18 +136,25 @@ const temaGuardado: Validador = v => {
 };
 
 const fechaIso: Validador = v =>
-  typeof v === 'string' && RE_ISO.test(v) && !isNaN(new Date(v).getTime()) ? v : INVALIDO;
+  typeof v === 'string' && esIsoValida(v) ? v : INVALIDO;
+
+/** 'DD-MM' de un día que existe. El 29-02 vale: el período se repite todos los años. */
+const esDdmmValida = (v: string) => RE_DDMM.test(v) && esIsoValida(`2024-${v.slice(3, 5)}-${v.slice(0, 2)}`);
 
 const fechaLimite: Validador = v =>
-  typeof v === 'string' && (RE_DDMM.test(v) || fechaIso(v) !== INVALIDO) ? v : INVALIDO;
+  typeof v === 'string' && (esDdmmValida(v) || fechaIso(v) !== INVALIDO) ? v : INVALIDO;
 
-/** Período de examen: inicio y fin con el mismo formato y inicio <= fin (orden de calendario dentro del año). */
+/** Período de examen: inicio y fin con el mismo formato y en orden. Uno anual puede cruzar fin de año (20-12 a 10-01). */
 const periodoExamen: Validador = v => {
   const r = forma({ inicio: fechaLimite, fin: fechaLimite })(v);
   if (r === INVALIDO) return INVALIDO;
   const { inicio, fin } = r as { inicio: string; fin: string };
   if (RE_DDMM.test(inicio) !== RE_DDMM.test(fin)) return INVALIDO;
-  return claveFecha(inicio) <= claveFecha(fin) ? r : INVALIDO;
+  if (inicio <= fin && RE_ISO.test(inicio)) return r;
+  if (!RE_DDMM.test(inicio)) return INVALIDO;
+  // Al revés puede ser que cruza fin de año; si así ocuparía casi todo el año, está mal escrito.
+  const dia = (f: string) => Date.UTC(2024, Number(f.slice(3, 5)) - 1, Number(f.slice(0, 2))) / 86400000;
+  return dia(inicio) <= dia(fin) || dia(fin) + 366 - dia(inicio) <= 183 ? r : INVALIDO;
 };
 
 /** Logro del perfil: tipo válido, número entero ≥ 1 y fecha ISO. Los ítems inválidos se descartan. */

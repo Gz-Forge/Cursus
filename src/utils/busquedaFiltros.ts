@@ -3,6 +3,7 @@
  * criterio de "Materias disponibles". Sin dependencias de React.
  */
 import type { Mostrar } from './busqueda';
+import { normalizarTipo } from './minimosTipo';
 import { todasLasPrevias } from './previas';
 
 export interface FiltrosVista {
@@ -29,7 +30,7 @@ export function pasaFiltrosVista(
   disponibles: Set<number>,
   usarEstadoAprobado: boolean,
 ): boolean {
-  if (f.tipos.length > 0 && !(m.tipoFormacion && f.tipos.includes(m.tipoFormacion))) return false;
+  if (f.tipos.length > 0 && !f.tipos.some(t => normalizarTipo(t) === normalizarTipo(m.tipoFormacion ?? ''))) return false;
   switch (f.mostrar) {
     case 'cursando':
       return estado === 'cursando';
@@ -89,14 +90,5 @@ export function textoPillFiltro(prefijo: string, seleccion: string[], etiqueta: 
 export function contarPorEstado(estados: string[]): Record<string, number> {
   const r: Record<string, number> = {};
   for (const e of estados) r[e] = (r[e] ?? 0) + 1;
-  return r;
-}
-
-/** Cantidad de materias por tipo de formación (las sin tipo no cuentan). */
-export function contarPorTipoFormacion(materias: { tipoFormacion?: string }[]): Record<string, number> {
-  const r: Record<string, number> = {};
-  for (const m of materias) {
-    if (m.tipoFormacion) r[m.tipoFormacion] = (r[m.tipoFormacion] ?? 0) + 1;
-  }
   return r;
 }

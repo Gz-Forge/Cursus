@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction, useCallback, useEffect, useRef } from 'react'
 import { Materia } from '../types';
 import { useStore } from '../store/useStore';
 import { showAviso } from './avisos';
+import { avisoPeso } from './calculos';
 import { Borrado } from './deshacer';
 
 /** Borra algo de una materia ya guardada y ofrece deshacerlo. */
@@ -16,14 +17,28 @@ function restaurarEnStore(perfil: string, materiaId: string, borrado: Borrado): 
   const { perfilActivoId, materias, guardarMateria } = useStore.getState();
   if (perfilActivoId !== perfil) return;
   const m = materias.find(x => x.id === materiaId);
-  if (m) guardarMateria(borrado.restaurar(m));
+  if (!m) return;
+  const restaurada = borrado.restaurar(m);
+  guardarMateria(restaurada);
+  avisarSiSobra(m, restaurada);
+}
+
+/** Si mientras tanto se agregó otra evaluación, al recuperar la borrada se pasa del 100%: se avisa. */
+function avisarSiSobra(antes: Materia, despues: Materia): void {
+  const aviso = avisoPeso(despues.evaluaciones);
+  if (despues.evaluaciones.length > antes.evaluaciones.length && aviso?.startsWith('Sobran')) {
+    showAviso('Evaluación recuperada', `${aviso}: revisá el peso de cada una.`);
+  }
 }
 
 /**
  * Lo mismo, dentro del formulario de una materia. Si al tocar "Deshacer" ya se salió de la pantalla,
  * se aplica sobre la materia guardada; si se descartó, no hay nada que recuperar.
  */
-export function useBorradoConDeshacer(materiaId: string, setForm: Dispatch<SetStateAction<Materia>>) {
+export function useBorradoConDeshacer(form: Materia, setForm: Dispatch<SetStateAction<Materia>>) {
+  const materiaId = form.id;
+  const formRef = useRef(form);
+  formRef.current = form;
   const montado = useRef(true);
   useEffect(() => {
     montado.current = true;
@@ -37,8 +52,11 @@ export function useBorradoConDeshacer(materiaId: string, setForm: Dispatch<SetSt
     showAviso(texto, '', {
       label: 'Deshacer',
       onPress: () => {
-        if (montado.current) setForm(borrado.restaurar);
-        else restaurarEnStore(perfil, materiaId, borrado);
+        if (montado.current) {
+          const restaurada = borrado.restaurar(formRef.current);
+          setForm(borrado.restaurar);
+          avisarSiSobra(formRef.current, restaurada);
+        } else restaurarEnStore(perfil, materiaId, borrado);
       },
     });
   }, [materiaId, setForm]);

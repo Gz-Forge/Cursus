@@ -3,7 +3,7 @@
  * Se suman a los créditos necesarios totales: la materia se habilita cuando cumple todo.
  */
 import { EstadoMateria, Materia, MinimoTipo } from '../types';
-import { formatearDecimal } from './decimal';
+import { formatearDecimal, sinRuido } from './decimal';
 import { unirConO } from './texto';
 
 /** Para comparar tipos: sin mayúsculas, tildes ni espacios. */
@@ -61,7 +61,7 @@ export function creditosPorTipo(materias: Materia[], estadoDe: (m: Materia) => E
     const estado = estadoDe(m);
     if (estado !== 'aprobado' && estado !== 'exonerado') continue;
     const clave = normalizarTipo(m.tipoFormacion ?? '');
-    if (clave) porTipo.set(clave, (porTipo.get(clave) ?? 0) + m.creditosQueDA);
+    if (clave) porTipo.set(clave, sinRuido((porTipo.get(clave) ?? 0) + m.creditosQueDA));
     else sinTipo++;
   }
   return { porTipo, sinTipo };
@@ -77,8 +77,8 @@ export interface MinimoEvaluado extends MinimoTipo {
 export function evaluarMinimos(minimos: MinimoTipo[] | undefined, creditos: CreditosPorTipo): MinimoEvaluado[] {
   return (minimos ?? []).map(m => {
     const claves = new Set(m.tipos.map(normalizarTipo));
-    const tenes = [...claves].reduce((acc, c) => acc + (creditos.porTipo.get(c) ?? 0), 0);
-    return { ...m, tenes, faltan: Math.max(0, m.creditos - tenes) };
+    const tenes = sinRuido([...claves].reduce((acc, c) => acc + (creditos.porTipo.get(c) ?? 0), 0));
+    return { ...m, tenes, faltan: Math.max(0, sinRuido(m.creditos - tenes)) };
   });
 }
 

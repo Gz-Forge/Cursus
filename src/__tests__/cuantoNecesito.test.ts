@@ -45,7 +45,7 @@ describe('cuantoNecesito: ejemplo del diseño', () => {
     expect(p.resto.map(x => x.nombre)).toEqual(['Examen final']);
     expect(p.minimo).toBeCloseTo(0.4667, 4);
     expect(p.hayMinimo).toBe(true);
-    expect(enEscala(p.minimo, p.proxima)).toBe('23,3 / 50');
+    expect(enEscala(p.minimo, p.proxima)).toBe('23,4 / 50');
   });
 
   it('con Parcial 2 = 40/50 la próxima es el Examen final', () => {
@@ -174,7 +174,7 @@ describe('cuantoNecesito: grupos, opcionales y escalas', () => {
     expect(redondearArriba(0.5, pct)).toBe(50);
     expect(redondearArriba(0.9, { tipoNota: 'numero', notaMaxima: 12 })).toBe(11);
     expect(redondearArriba(2, { tipoNota: 'numero', notaMaxima: 12 })).toBe(12);
-    expect(enEscala(0.733, pct)).toBe('73%');
+    expect(enEscala(0.733, pct)).toBe('74%');
   });
 
   it('próxima: sin fecha van después de las con fecha', () => {

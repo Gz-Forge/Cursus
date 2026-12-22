@@ -98,6 +98,15 @@ export function limpiarMateriaParaExportar(
     delete out.esNotaExamen;
   }
 
+  // Lo que había antes de cursar guarda las notas de entonces: solo sirve si el archivo las lleva todas.
+  if (!(opts.inclNotas && opts.inclEvaluaciones)) delete out.antesDeCursar;
+  if (!opts.inclNotas) {
+    // Los exámenes ya rendidos también cuentan cómo le fue.
+    delete out.historialOportunidades;
+    delete out.fechaInicioPlazo;
+    if (config) out.oportunidadesExamen = config.oportunidadesExamenDefault;
+  }
+
   return out;
 }
 

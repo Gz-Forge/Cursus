@@ -10,6 +10,9 @@ export interface BarraNota<T> {
   items: T[];
 }
 
+/** Más que la nota máxima que se puede poner en Ajustes (1000). */
+const MAX_COLUMNAS = 1001;
+
 /**
  * Barras de "Notas obtenidas".
  * - `notas`: nota de cada materia ya pasada a la escala (0..notaMaxima).
@@ -31,15 +34,19 @@ export function barrasNotasObtenidas<T>(
     ? Math.floor
     : redondeo === 'abajo' ? Math.floor : redondeo === 'arriba' ? Math.ceil : Math.round;
   const mapa = new Map<number, T[]>();
+  // La nota se guarda en % y al volver a la escala un 8 puede dar 7,999999999999998.
+  const limpio = (v: number) => Math.round(v * 1e6) / 1e6;
   for (const { valor, item } of notas) {
-    let k = fn(valor);
+    let k = fn(limpio(valor));
     // En rangos, la nota máxima exacta cae en el último rango (11-12, no 12-13)
     if (modo === 'rangos' && k >= notaMaxima) k = Math.max(0, Math.ceil(notaMaxima) - 1);
     mapa.set(k, [...(mapa.get(k) ?? []), item]);
   }
   const etiqueta = (k: number) => (modo === 'rangos' ? `${k}-${k + 1}` : String(k));
+  // Con máximo 7,5 redondeado a 8 hace falta la columna del 8. El tope evita colgar la app con un máximo absurdo.
+  const columnas = Math.min(MAX_COLUMNAS, modo === 'rangos' ? Math.ceil(notaMaxima) : fn(limpio(notaMaxima)) + 1);
   const claves = eje === 'completo'
-    ? Array.from({ length: modo === 'rangos' ? Math.ceil(notaMaxima) : Math.floor(notaMaxima) + 1 }, (_, i) => i)
+    ? Array.from({ length: columnas }, (_, i) => i)
     : [...mapa.keys()].sort((a, b) => a - b);
   return claves.map(k => ({ clave: k, label: etiqueta(k), cantidad: mapa.get(k)?.length ?? 0, items: mapa.get(k) ?? [] }));
 }

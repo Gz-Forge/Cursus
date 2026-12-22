@@ -16,8 +16,8 @@ const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f
 
 /** La materia tiene lo buscado en el nombre (sin distinguir tildes ni mayúsculas) o en el número. */
 export function coincideMateria(m: { nombre: string; numero: number }, consulta: string): boolean {
-  const q = simple(consulta).trim();
-  return simple(m.nombre).includes(q) || String(m.numero).includes(q);
+  const q = simple(consulta).trim().replace(/\s+/g, ' ');
+  return simple(m.nombre).replace(/\s+/g, ' ').includes(q) || String(m.numero).includes(q);
 }
 
 /**
@@ -26,7 +26,7 @@ export function coincideMateria(m: { nombre: string; numero: number }, consulta:
  * Consulta vacía → un solo tramo sin resaltar.
  */
 export function partirCoincidencia(texto: string, consulta: string): Parte[] {
-  const q = simple(consulta).trim();
+  const q = simple(consulta).trim().replace(/\s+/g, ' ');
   if (!q) return [{ texto, coincide: false }];
   // Al simplificar puede cambiar el largo: se anota de qué letra del original sale cada una.
   let bajo = '';

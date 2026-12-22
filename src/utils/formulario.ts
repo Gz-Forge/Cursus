@@ -39,11 +39,12 @@ export function resolverTipoNuevo(texto: string, tipos: string[]): { tipo: strin
   return existente ? { tipo: existente, esNuevo: false } : { tipo: t, esNuevo: true };
 }
 
-/** Punto 31: cuántas materias usan cada tipo de formación. */
+/** Punto 31: cuántas materias usan cada tipo de formación. Las claves van normalizadas (ver `normalizarTipo`). */
 export function contarMateriasPorTipo(materias: { tipoFormacion?: string }[]): Record<string, number> {
   const r: Record<string, number> = {};
   for (const m of materias) {
-    if (m.tipoFormacion) r[m.tipoFormacion] = (r[m.tipoFormacion] ?? 0) + 1;
+    const t = normalizarTipo(m.tipoFormacion ?? '');
+    if (t) r[t] = (r[t] ?? 0) + 1;
   }
   return r;
 }
