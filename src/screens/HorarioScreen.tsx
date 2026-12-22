@@ -21,7 +21,7 @@ import { calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../
 import {
   exportarJSONMultiMateria, generarEjemploJSON, compartirArchivo,
   parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques,
-  parsearCSV, extraerEventosICS, expandirEventosICS,
+  parsearCSV, leerICS, expandirEventosICS,
   generarEjemploCSV, generarEjemploTexto,
   type FilaParseada,
 } from '../utils/horarioImportExport';
@@ -29,7 +29,7 @@ import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, DURACION_MIN_B
 import { SelectorHorario } from '../components/SelectorHorario';
 import { esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
-import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
+import { formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { ajustarNota } from '../utils/numerosNotas';
 import { nombresTipoDe, generarICS } from '../utils/exportarICS';
 import { VistaMesHorario } from '../components/VistaMesHorario';
@@ -193,7 +193,7 @@ export function HorarioScreen() {
   const [importMateriaConfirmada, setImportMateriaConfirmada] = useState(false);
   const [importTexto, setImportTexto] = useState('');
   const [importFilas, setImportFilas] = useState<FilaParseada[]>([]);
-  const [importEventosICS, setImportEventosICS] = useState<ReturnType<typeof extraerEventosICS>>([]);
+  const [importEventosICS, setImportEventosICS] = useState<ReturnType<typeof leerICS>['eventos']>([]);
   const [importSemanasICS, setImportSemanasICS] = useState('16');
   const [importAcordeon, setImportAcordeon] = useState(false);
 
@@ -776,11 +776,11 @@ export function HorarioScreen() {
   type EvalGrupalConMateria = SubEvaluacion & { materia: MateriaRef; esGrupal: true; grupoNombre: string; grupoId: string };
   type EvalConMateria = EvalSimpleConMateria | EvalGrupalConMateria;
 
-  const todasLasEvaluaciones: EvalConMateria[] = config.horarioMostrarEvaluaciones
+  const evaluacionesConFecha: EvalConMateria[] = config.horarioMostrarEvaluaciones
     ? materiasEnCurso.flatMap(m => {
         const simples: EvalConMateria[] = m.evaluaciones
           .filter((ev): ev is EvaluacionSimple =>
-            ev.tipo === 'simple' && !!ev.fecha && ev.hora !== undefined
+            ev.tipo === 'simple' && !!ev.fecha
           )
           .map(ev => ({ ...ev, materia: m, esGrupal: false as const }));
 
@@ -788,7 +788,7 @@ export function HorarioScreen() {
           .filter((ev): ev is GrupoEvaluacion => ev.tipo === 'grupo')
           .flatMap(grupo =>
             grupo.subEvaluaciones
-              .filter(sub => !!sub.fecha && sub.hora !== undefined)
+              .filter(sub => !!sub.fecha)
               .map(sub => ({
                 ...sub,
                 materia: m,
@@ -801,6 +801,10 @@ export function HorarioScreen() {
         return [...simples, ...grupales];
       })
     : [];
+  const todasLasEvaluaciones = evaluacionesConFecha.filter(ev => ev.hora !== undefined && ev.hora !== null);
+  // Sin hora no tienen lugar en la grilla: van debajo de la fecha.
+  const evaluacionesSinHora = config.horarioFiltroOcultarEvaluaciones
+    ? [] : evaluacionesConFecha.filter(ev => ev.hora === undefined || ev.hora === null);
 
   const semanaBase   = startOfWeek(new Date(), config.horarioPrimerDia as 'lunes' | 'domingo');
   const semanaInicio = addDays(semanaBase, weekOffset * 7);
@@ -1407,6 +1411,21 @@ export function HorarioScreen() {
                   }}>
                     {fmtFechaCorta(fecha)}
                   </Text>
+                  {evaluacionesSinHora.filter(ev => ev.fecha === fecha).map(ev => {
+                    const nombre = ev.nombre.trim() || ev.grupoNombre || 'Evaluación';
+                    return (
+                      <TouchableOpacity
+                        key={ev.id}
+                        onPress={() => navigation.navigate('EditMateria', { materiaId: ev.materia.id })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${nombre} de ${ev.materia.nombre}, sin hora`}
+                        style={{ alignSelf: 'stretch', marginTop: 3, marginHorizontal: 2, paddingHorizontal: 3, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}
+                      >
+                        <Text numberOfLines={2} style={{ color: tema.texto, fontSize: 9, textAlign: 'center' }}>{nombre}</Text>
+                        <Text numberOfLines={1} style={{ color: tema.textoSecundario, fontSize: 8, textAlign: 'center' }}>Sin hora</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               );
             })}
@@ -2726,8 +2745,9 @@ export function HorarioScreen() {
                             try {
                               const texto = await leerArchivo(['text/calendar', '*/*']);
                               if (!texto) return;
-                              const eventos = extraerEventosICS(texto);
-                              if (eventos.length === 0) { showAviso('Sin eventos', 'No se encontraron eventos en el archivo ICS.'); return; }
+                              const { eventos, avisos } = leerICS(texto);
+                              if (eventos.length === 0) { showAlert('Sin clases', avisos.join('\n\n') || 'No se encontraron eventos en el archivo ICS.'); return; }
+                              if (avisos.length > 0) showAlert('Revisá el calendario', avisos.join('\n\n'));
                               setImportEventosICS(eventos);
                             } catch (e: any) { showAlert('Error', e.message); }
                           }}
@@ -2759,7 +2779,7 @@ export function HorarioScreen() {
                             const semanas = parseInt(importSemanasICS, 10);
                             if (isNaN(semanas) || semanas < 1) { showAviso('Semanas inválidas', 'Ingresá un número mayor a 0.'); return; }
                             if (semanas > 52) { showAviso('Máximo 52 semanas permitidas'); return; }
-                            const bloques = expandirEventosICS(importEventosICS, semanas);
+                            const bloques = expandirEventosICS(importEventosICS, semanas, nombresTipoDe(config));
                             const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                             setModalImport(false); resetImport();
                             showAviso('Importado', `${total} bloque(s) agregados.`);
@@ -2822,7 +2842,7 @@ export function HorarioScreen() {
               );
             })}
 
-            {config.horarioMostrarEvaluaciones && (todasLasEvaluaciones.length > 0 || vista === 'mes') && (
+            {config.horarioMostrarEvaluaciones && (evaluacionesConFecha.length > 0 || vista === 'mes') && (
               <>
                 <View style={{ height: 1, backgroundColor: tema.borde, marginVertical: 8 }} />
                 <TouchableOpacity
@@ -3483,7 +3503,7 @@ export function HorarioScreen() {
                           <TextInput
                             style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14 }}
                             value={cmbPesoEval}
-                            onChangeText={v => setCmbPesoEval(textoEditableDecimal(v, 4))}
+                            onChangeText={v => setCmbPesoEval(textoConTope(v, 4, 100))}
                             placeholder="Ej: 40"
                             placeholderTextColor={tema.textoSecundario}
                             keyboardType="numeric"
@@ -3558,7 +3578,7 @@ export function HorarioScreen() {
                                 <TextInput
                                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
                                   value={cmbPesoGrupo}
-                                  onChangeText={v => setCmbPesoGrupo(textoEditableDecimal(v, 4))}
+                                  onChangeText={v => setCmbPesoGrupo(textoConTope(v, 4, 100))}
                                   placeholder="Ej: 30"
                                   placeholderTextColor={tema.textoSecundario}
                                   keyboardType="numeric"

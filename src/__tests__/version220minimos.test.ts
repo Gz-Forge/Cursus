@@ -82,7 +82,7 @@ describe('archivos y QR', () => {
   it('ida y vuelta por archivo y por QR', () => {
     const json = JSON.parse(JSON.stringify(carreraAJson(lista, ['Física']))).materias as MateriaJson[];
     expect(json[1].creditos_por_tipo).toEqual(minimos);
-    expect('creditos_por_tipo' in json[0]).toBe(false);
+    expect(json[0].creditos_por_tipo).toEqual([]);
     for (const l of [json, decodeCarrera(encodeCarrera(json)).materias]) {
       const r = jsonAMaterias(l, 3);
       expect(r.map(x => x.creditosPorTipo)).toEqual([undefined, minimos]);

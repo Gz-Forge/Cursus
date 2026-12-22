@@ -258,7 +258,7 @@ describe('27 y 28: calendarios', () => {
     const alarma = ['BEGIN:VALARM', 'DURATION:PT5M', 'END:VALARM'];
     expect(minutos(...alarma, 'DURATION:PT1H30M')).toEqual([90]);
     expect(minutos(...alarma)).toEqual([60]);
-    expect(minutos('DURATION:PT20H')).toEqual([840]);
+    expect(minutos('DURATION:PT20H')).toEqual([840, 360]); // sigue al día siguiente
   });
 });
 

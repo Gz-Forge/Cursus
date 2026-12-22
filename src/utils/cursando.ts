@@ -26,18 +26,31 @@ function huellaActual(guardada: string): string {
   }
 }
 
-export function empezarACursar(m: Materia, oportunidades: number): Materia {
+/** Aviso cuando al empezar a cursar se dejaron de contar las faltas de la cursada anterior; null si no había. */
+export function avisoFaltasAnteriores(m: Materia): string | null {
+  const n = m.antesDeCursar?.faltas?.length ?? 0;
+  if (n === 0) return null;
+  return `${n === 1 ? 'La falta' : `Las ${n} faltas`} de la cursada anterior ya no ${n === 1 ? 'cuenta' : 'cuentan'}. Si desmarcás Cursando sin cargar notas, ${n === 1 ? 'vuelve' : 'vuelven'}.`;
+}
+
+/** `conFaltas`: conserva las faltas cargadas. Al recursar son de la cursada anterior, y se arranca sin ellas. */
+export function empezarACursar(m: Materia, oportunidades: number, conFaltas = false): Materia {
   if (m.cursando) return m;
-  const { fechaInicioPlazo, ...resto } = m;
+  const { fechaInicioPlazo, faltas, ...resto } = m;
+  const viejas = !conFaltas && faltas && faltas.length > 0;
   return {
     ...resto,
+    ...(faltas && !viejas ? { faltas } : {}),
     cursando: true,
+    usosAnteriores: m.historialOportunidades?.length ?? 0,
     oportunidadesExamen: oportunidades,
     antesDeCursar: {
       oportunidades: m.oportunidadesExamen,
       repuestas: oportunidades,
       notas: huellaNotas(m),
       ...(fechaInicioPlazo ? { fechaInicioPlazo } : {}),
+      ...(viejas ? { faltas } : {}),
+      ...(m.usosAnteriores !== undefined ? { usosAnteriores: m.usosAnteriores } : {}),
     },
   };
 }
@@ -47,9 +60,12 @@ export function dejarDeCursar(m: Materia): Materia {
   const base: Materia = { ...resto, cursando: false };
   // Con notas nuevas, o si se cambiaron las oportunidades a mano, vale lo que hay ahora.
   if (!antes || typeof antes.oportunidades !== 'number' || huellaActual(antes.notas) !== huellaNotas(m)) return base;
+  if (Array.isArray(antes.faltas) && (m.faltas ?? []).length === 0) base.faltas = antes.faltas;
   if (m.oportunidadesExamen !== antes.repuestas) return base;
+  const { usosAnteriores: _usos, ...sinUsos } = base;
   return {
-    ...base,
+    ...sinUsos,
+    ...(antes.usosAnteriores !== undefined ? { usosAnteriores: antes.usosAnteriores } : {}),
     oportunidadesExamen: antes.oportunidades,
     ...(antes.fechaInicioPlazo ? { fechaInicioPlazo: antes.fechaInicioPlazo } : {}),
   };

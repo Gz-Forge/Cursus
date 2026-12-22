@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { topeEnPorcentaje } from '../utils/calculos';
 import { CampoNumerico } from './CampoNumerico';
-import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
+import { formatearDecimal, parsearDecimal, textoConTope } from '../utils/decimal';
 
 interface Props {
   opcional?: boolean;
@@ -57,7 +57,7 @@ export function OpcionalEditor({ opcional, topeOpcional, onCambiar }: Props) {
   };
   const cambiarPorcentaje = (texto: string) => {
     // Acepta "," y "." (los −/+ de CampoNumerico mandan el número con punto)
-    const limpio = textoEditableDecimal(texto, 2);
+    const limpio = textoConTope(texto, 2, 100);
     setTextoPct(limpio);
     const n = parsearDecimal(limpio);
     if (n !== null) onCambiar({ opcional: true, topeOpcional: { tipo: 'porcentaje', valor: Math.min(100, Math.max(0, n)) } });

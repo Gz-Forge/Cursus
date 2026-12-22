@@ -7,7 +7,7 @@ import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
 import { useStore } from '../store/useStore';
 import { PeriodoExamen } from '../types';
-import { ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, periodosTerminadosPendientes } from '../utils/periodosExamen';
+import { periodoSinCiclo, ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, periodosTerminadosPendientes } from '../utils/periodosExamen';
 import {
   grillaMes, encabezadoDias, sumarMeses, tituloMes, hoyIso, mismoMes, isoAFecha, fechaLarga,
 } from '../utils/calendario';
@@ -170,16 +170,10 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
 
   /** Convierte los períodos existentes al formato del nuevo modo de ciclo. */
   const cambiarCiclo = (v: boolean) => {
-    const conv = (f: string): string => {
-      if (v) return RE_DDMM.test(f) ? f : isoADdmm(f);
-      return RE_DDMM.test(f) ? `${anioActual}-${f.slice(3, 5)}-${f.slice(0, 2)}` : f;
-    };
+    const anual = (f: string): string => (RE_DDMM.test(f) ? f : isoADdmm(f));
     const vistos = new Set<string>();
     const convertidos = periodos
-      .map(p => ({
-        inicio: conv(p.inicio),
-        fin: !v && cruzaAnio(p, true) ? finAIso(p.fin, true, anioActual + 1) : conv(p.fin),
-      }))
+      .map(p => (v ? { inicio: anual(p.inicio), fin: anual(p.fin) } : periodoSinCiclo(p, hoy)))
       .filter(p => {
         const k = `${p.inicio}_${p.fin}`;
         if (vistos.has(k)) return false;

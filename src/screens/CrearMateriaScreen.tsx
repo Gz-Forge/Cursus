@@ -21,15 +21,16 @@ import { EvaluacionesRecibidasModal } from '../components/EvaluacionesRecibidasM
 import { conIdsNuevos } from '../utils/evaluacionesQr';
 import { calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso } from '../utils/calculos';
 import { fechaIsoLocal } from '../utils/plazoExamen';
-import { empezarACursar, dejarDeCursar } from '../utils/cursando';
+import { nombresTipoDe } from '../utils/exportarICS';
+import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { ayudaNotaExamen } from '../utils/ayudas';
 import {
-  FilaParseada, parsearCSV, parsearJSONMateria, extraerEventosICS, expandirEventosICS,
+  FilaParseada, parsearCSV, parsearJSONMateria, leerICS, expandirEventosICS,
   exportarJSONMateria, generarEjemploCSV, generarEjemploTexto, generarEjemploJSONMateria,
   leerArchivo, compartirArchivo,
 } from '../utils/horarioImportExport';
 import * as Clipboard from 'expo-clipboard';
-import { esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
+import { resumenEvaluaciones, MAX_EVALS_IMPORT, esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
 import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoCursandoFila } from '../components/EstadoCursandoFila';
@@ -39,7 +40,7 @@ import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { esIsoValida, hoyIso } from '../utils/calendario';
+import { esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { faltasMaxEfectivas } from '../utils/asistencia';
@@ -77,23 +78,6 @@ function fmtFechaBloque(iso: string): string {
 }
 
 // ── Parser individual (formulario manual) ───────────────────────────
-function parsearFecha(str: string): string | null {
-  const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!m) return null;
-  const [, d, mo, y] = m;
-  return isNaN(Date.parse(`${y}-${mo}-${d}T00:00:00`)) ? null : `${y}-${mo}-${d}`;
-}
-
-/** Parsea "DD/MM" con el año actual → "YYYY-MM-DD" o null */
-function parsearFechaDDMM(str: string): string | null {
-  const m = str.match(/^(\d{1,2})\/(\d{1,2})$/);
-  if (!m) return null;
-  const [, d, mo] = m;
-  const y = new Date().getFullYear();
-  const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
-  return isNaN(Date.parse(iso + 'T00:00:00')) ? null : iso;
-}
-
 function autoFormatFechaBloque(prev: string, next: string): string {
   const digits = next.replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 2) return digits;
@@ -156,6 +140,7 @@ export function CrearMateriaScreen() {
     evaluaciones: [], oportunidadesExamen: config.oportunidadesExamenDefault,
     tipoFormacion: undefined, bloques: [],
   });
+  const formInicial = useRef(form).current;
   const borrar = useBorradoConDeshacer(form, setForm);
   const borrarEvaluacion = (id: string) => {
     const b = borradoEvaluacion(form, id);
@@ -190,7 +175,7 @@ export function CrearMateriaScreen() {
   const [evalRecibidas, setEvalRecibidas] = useState<Evaluacion[] | null>(null);
   const [mostrarQrHorario, setMostrarQrHorario] = useState(false);
   const [semanasICS, setSemanasICS] = useState('16');
-  const [eventosICS, setEventosICS] = useState<ReturnType<typeof extraerEventosICS>>([]);
+  const [eventosICS, setEventosICS] = useState<ReturnType<typeof leerICS>['eventos']>([]);
   const [mostrarAcordeonCSV, setMostrarAcordeonCSV] = useState(false);
 
   // ── Asistencia ──────────────────────────────────────────────────────
@@ -255,7 +240,7 @@ export function CrearMateriaScreen() {
   const bloquesFiltrados = useMemo(() => {
     const hoy = new Date();
     const hoyISO = fechaIsoLocal(hoy);
-    let lista = [...(form.bloques ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha));
+    let lista = [...(form.bloques ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio - b.horaInicio);
     if (filtroTipos.length > 0) lista = lista.filter(b => filtroTipos.includes(b.tipo));
     if (filtroFecha === 'futuros') {
       lista = lista.filter(b => b.fecha >= hoyISO);
@@ -271,13 +256,20 @@ export function CrearMateriaScreen() {
       const mesActual = hoyISO.slice(0, 7);
       lista = lista.filter(b => b.fecha.startsWith(mesActual));
     } else if (filtroFecha === 'rango') {
-      const desde = parsearFechaDDMM(filtroDesde);
-      const hasta = parsearFechaDDMM(filtroHasta);
+      const { desde, hasta } = rangoDeTexto(filtroDesde, filtroHasta, hoyISO);
       if (desde) lista = lista.filter(b => b.fecha >= desde);
       if (hasta) lista = lista.filter(b => b.fecha <= hasta);
     }
     return lista;
   }, [form.bloques, filtroTipos, filtroFecha, filtroDesde, filtroHasta]);
+
+  // Si se borra la clase que se está editando, se cierra el formulario: guardarla no haría nada.
+  useEffect(() => {
+    if (!bloqueEditandoId || (form.bloques ?? []).some(b => b.id === bloqueEditandoId)) return;
+    setMostrarFormBloque(false);
+    setBloqueEditandoId(null);
+    setBloqueNuevo({ fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: '', descripcion: '' });
+  }, [form.bloques, bloqueEditandoId]);
 
   const validarObligatorios = (): string[] => {
     const faltantes: string[] = [];
@@ -313,7 +305,7 @@ export function CrearMateriaScreen() {
       // Al cambiar de perfil (por ejemplo, al salir del tutorial) no se ofrece guardar: iría a parar a otra carrera.
       if (useStore.getState().perfilActivoId !== perfilInicial) return;
       const faltantes = [...validarObligatorios(), ...faltantesGrupos(form.evaluaciones)];
-      const salida = salidaDeCrear(form, faltantes);
+      const salida = salidaDeCrear(form, faltantes, formInicial);
       if (salida === 'salir') return;
       e.preventDefault();
       if (salida === 'faltan') setSalidaIncompleta({ faltantes, accion: e.data.action });
@@ -456,11 +448,12 @@ export function CrearMateriaScreen() {
 
   const procesarICS = (texto: string) => {
     try {
-      const eventos = extraerEventosICS(texto);
+      const { eventos, avisos } = leerICS(texto);
       if (eventos.length === 0) {
-        showAviso('Sin eventos', 'No se encontraron eventos en el archivo ICS.');
+        showAlert('Sin clases', avisos.join('\n\n') || 'No se encontraron eventos en el archivo ICS.');
         return;
       }
+      if (avisos.length > 0) showAlert('Revisá el calendario', avisos.join('\n\n'));
       setEventosICS(eventos);
       setModoImport('ics');
     } catch (e: any) {
@@ -478,7 +471,7 @@ export function CrearMateriaScreen() {
       showAviso('Semanas inválidas', 'El máximo permitido es 52 semanas.');
       return;
     }
-    const bloques = expandirEventosICS(eventosICS, semanas);
+    const bloques = expandirEventosICS(eventosICS, semanas, nombresTipoDe(config));
     setVistaPreviaImport(bloques); // Punto 75: se confirma en la vista previa
     setModoImport(null);
     setEventosICS([]);
@@ -548,31 +541,38 @@ export function CrearMateriaScreen() {
         return true;
       };
 
-      const MAX_EVALS_IMPORT = 50;
-
       if (esFormatoMultiMateriaEval(parsed)) {
         // Multi-materia format: [{materia, evaluaciones}]
         const entradas = parsed as { materia: string; evaluaciones: Evaluacion[] }[];
         const actuales = useStore.getState().materias;
-        const { porMateria, procesadas } = repartirEvaluaciones(actuales, entradas.map(e => ({
+        const reparto = repartirEvaluaciones(actuales, entradas.map(e => ({
           materia: e.materia,
           evaluaciones: (Array.isArray(e.evaluaciones) ? e.evaluaciones : []).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT),
         })));
-        porMateria.forEach((nuevas, id) => {
+        reparto.porMateria.forEach((nuevas, id) => {
           const m = useStore.getState().materias.find(x => x.id === id);
           if (m) guardarMateria({ ...m, evaluaciones: [...m.evaluaciones, ...nuevas] });
         });
-        showAviso('Importar evaluaciones', `${procesadas} de ${entradas.length} materias procesadas.`);
+        const recortadas = entradas
+          .filter(e => Array.isArray(e.evaluaciones) && e.evaluaciones.filter(esEvalValida).length > MAX_EVALS_IMPORT)
+          .map(e => e.materia);
+        const resumen = resumenEvaluaciones(reparto, entradas.length, recortadas);
+        if (reparto.repetidas > 0 || recortadas.length > 0) showAlert('Importar evaluaciones', resumen);
+        else showAviso('Importar evaluaciones', resumen);
       } else {
         // Flat single-materia format: array of evaluaciones for current materia
-        const evaluaciones = normalizarEvaluacionesImportadas((parsed as unknown[]).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT));
+        const validas = (parsed as unknown[]).filter(esEvalValida);
+        // Con ids propios: el mismo archivo se puede usar en varias materias.
+        const evaluaciones = conIdsNuevos(normalizarEvaluacionesImportadas(validas.slice(0, MAX_EVALS_IMPORT)));
         if (evaluaciones.length === 0) {
           showAlert('Sin evaluaciones válidas', 'El archivo no contiene evaluaciones con formato correcto.');
           return;
         }
         showConfirm(
           'Importar evaluaciones',
-          `Se encontraron ${evaluaciones.length} evaluación${evaluaciones.length !== 1 ? 'es' : ''}. ¿Qué querés hacer?`,
+          `${validas.length > MAX_EVALS_IMPORT
+            ? `El archivo trae ${validas.length} evaluaciones y entran solo las primeras ${MAX_EVALS_IMPORT}.`
+            : evaluaciones.length === 1 ? 'Se encontró 1 evaluación.' : `Se encontraron ${evaluaciones.length} evaluaciones.`} ¿Reemplazar las de esta materia?`,
           () => setForm(f => ({ ...f, evaluaciones })),
           { labelConfirmar: 'Reemplazar', destructivo: true }
         );
@@ -587,7 +587,12 @@ export function CrearMateriaScreen() {
     setTimeout(() => setEvalRecibidas(evaluaciones), 350);
   };
 
-  const marcarCursando = () => setForm(f => empezarACursar(f, config.oportunidadesExamenDefault));
+  const marcarCursando = () => {
+    const conFaltas = calcularEstadoFinal(form, config) === 'por_cursar';
+    setForm(f => empezarACursar(f, config.oportunidadesExamenDefault, conFaltas));
+    const aviso = avisoFaltasAnteriores(empezarACursar(form, config.oportunidadesExamenDefault, conFaltas));
+    if (aviso) showAviso('Empezás sin faltas', aviso);
+  };
 
   // Punto 17: si no cumple los requisitos, se avisa qué falta y se puede marcar igual
   const handleToggleCursando = (v: boolean) => {
@@ -610,9 +615,9 @@ export function CrearMateriaScreen() {
   };
 
   const confirmarFalta = () => {
-    const fecha = parsearFecha(faltaNueva.fechaStr);
+    const fecha = fechaDeTexto(faltaNueva.fechaStr);
     if (!fecha) {
-      showAviso('Fecha inválida', 'Usá el formato DD/MM/AAAA.');
+      showAviso('Fecha inválida', 'Escribí un día que exista, como DD/MM/AAAA.');
       return;
     }
     const nueva: RegistroFalta = {

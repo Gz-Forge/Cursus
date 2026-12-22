@@ -414,9 +414,10 @@ describe('QR de carrera', () => {
       materia({ id: 'b', numero: 2, nombre: 'Cálculo II', semestre: 2, creditosQueDA: 8, creditosNecesarios: 6, previasNecesarias: [1] }),
     ];
     const leido = decodeCarrera(encodeCarrera(materiasAJson(materias))).materias;
+    const vacios = { creditos_necesarios: 0, creditos_por_tipo: [], previas: [], previas_una_de: [], previas_a_la_vez: [], tipo_formacion: '' };
     expect(leido).toEqual([
-      { nombre: 'Cálculo I', semestre: 1, numero: 1, creditos_da: 6, tipo_formacion: 'Básica' },
-      { nombre: 'Cálculo II', semestre: 2, numero: 2, creditos_da: 8, creditos_necesarios: 6, previas: ['Cálculo I'] },
+      { ...vacios, nombre: 'Cálculo I', semestre: 1, numero: 1, creditos_da: 6, tipo_formacion: 'Básica' },
+      { ...vacios, nombre: 'Cálculo II', semestre: 2, numero: 2, creditos_da: 8, creditos_necesarios: 6, previas: ['Cálculo I'] },
     ]);
   });
 });

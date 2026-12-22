@@ -6,7 +6,7 @@ import { useAlert } from '../contexts/AlertContext';
 import { Materia } from '../types';
 import { hoyIso, esIsoValida } from '../utils/calendario';
 import { proximoPeriodo } from '../utils/periodosExamen';
-import { textoOportunidades, textoUso } from '../utils/oportunidades';
+import { textoOportunidades, textoUso, totalOportunidades } from '../utils/oportunidades';
 import { estadoSinPlazo } from '../utils/calculos';
 import { aniosDePlazo, plazoAplica, fechaVencimientoPlazo, diasRestantesPlazo } from '../utils/plazoExamen';
 import { SelectorFecha } from './SelectorFecha';
@@ -23,13 +23,14 @@ interface Props {
  * Quita un uso cualquiera del historial y devuelve una oportunidad (igual que el "+" manual,
  * que quita el último). Tope de 99, como el campo de oportunidades.
  */
-export function quitarUsoEn<T extends Pick<Materia, 'oportunidadesExamen' | 'historialOportunidades'>>(m: T, indice: number): T {
+export function quitarUsoEn<T extends Pick<Materia, 'oportunidadesExamen' | 'historialOportunidades' | 'usosAnteriores'>>(m: T, indice: number): T {
   const h = m.historialOportunidades ?? [];
   if (indice < 0 || indice >= h.length) return m;
   return {
     ...m,
     oportunidadesExamen: Math.min(99, m.oportunidadesExamen + 1),
     historialOportunidades: h.filter((_, i) => i !== indice),
+    ...(m.usosAnteriores !== undefined && indice < m.usosAnteriores ? { usosAnteriores: m.usosAnteriores - 1 } : {}),
   };
 }
 
@@ -49,7 +50,7 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
   const [abierto, setAbierto] = useState(false);
   const [editandoFecha, setEditandoFecha] = useState(false);
   const restantes = materia.oportunidadesExamen;
-  const total = Math.max(config.oportunidadesExamenDefault, restantes);
+  const total = totalOportunidades(materia, config.oportunidadesExamenDefault);
   const historial = materia.historialOportunidades ?? [];
   const texto = textoOportunidades(restantes, total, proximoPeriodo(config, hoyIso()));
   const acento = tema.acentoTexto ?? tema.acento;

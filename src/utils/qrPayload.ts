@@ -47,9 +47,16 @@ function aLarga(m: MateriaCompacta): MateriaJson {
   return j;
 }
 
-/** QR de carrera: `{ t: tipos de formación, m: materias }`. */
+/** Campos que no viajan en el QR cuando están vacíos. Con `c`, al leerlo se sabe que faltan por eso. */
+const VACIOS = {
+  creditos_da: 0, creditos_necesarios: 0, creditos_por_tipo: [], previas: [], previas_una_de: [], previas_a_la_vez: [],
+  tipo_formacion: '',
+};
+
+/** QR de carrera: `{ t: tipos de formación, m: materias, c: 1 si trae todos los campos }`. */
 export function encodeCarrera(materias: MateriaJson[], tipos: string[] = []): string {
-  return LZString.compressToBase64(JSON.stringify({ t: tipos, m: materias.map(aCompacta) }));
+  const completa = materias.every(m => Object.keys(VACIOS).every(k => m[k as keyof MateriaJson] !== undefined));
+  return LZString.compressToBase64(JSON.stringify({ t: tipos, m: materias.map(aCompacta), ...(completa ? { c: 1 } : {}) }));
 }
 
 /** Acepta el formato nuevo `{t, m}` y el viejo (array de materias, sin tipos). */
@@ -59,7 +66,8 @@ export function decodeCarrera(encoded: string): { materias: MateriaJson[]; tipos
   const datos = JSON.parse(json);
   if (Array.isArray(datos)) return { materias: (datos as MateriaCompacta[]).map(aLarga), tipos: [] };
   if (datos && typeof datos === 'object' && Array.isArray(datos.m)) {
-    return { materias: (datos.m as MateriaCompacta[]).map(aLarga), tipos: sanitizarTipos(datos.t) };
+    const materias = (datos.m as MateriaCompacta[]).map(aLarga);
+    return { materias: datos.c === 1 ? materias.map(m => ({ ...VACIOS, ...m })) : materias, tipos: sanitizarTipos(datos.t) };
   }
   throw new Error('Payload QR inválido o corrupto');
 }

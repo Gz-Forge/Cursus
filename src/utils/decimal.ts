@@ -46,5 +46,11 @@ export function textoEditableDecimal(texto: string, maxDecimales = 2): string {
   return (entera === '' ? '0' : entera) + ',' + dec;
 }
 
+/** Como `textoEditableDecimal`, pero lo que pasa de `tope` queda en el tope: el campo no muestra algo que no se guarda. */
+export function textoConTope(texto: string, maxDecimales: number, tope: number): string {
+  const limpio = textoEditableDecimal(texto, maxDecimales);
+  return (parsearDecimal(limpio) ?? 0) > tope ? formatearDecimal(tope, maxDecimales) : limpio;
+}
+
 /** Quita el ruido de sumar decimales (7,1 + 7,1 + 7,1 da 21,299999999999997). */
 export const sinRuido = (n: number): number => Math.round(n * 1e6) / 1e6;

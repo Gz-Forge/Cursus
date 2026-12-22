@@ -45,6 +45,34 @@ export function fechaCercana(dia: number, mes: number, referencia: string): stri
     .sort((a, b) => distancia(a) - distancia(b))[0] ?? null;
 }
 
+/** "DD/MM/AAAA" -> ISO; null si está incompleta o ese día no existe. */
+export function fechaDeTexto(texto: string): string | null {
+  const m = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+  return esIsoValida(iso) ? iso : null;
+}
+
+/**
+ * Límites de un filtro escrito como "DD/MM", con el año de `hoy`. Si el final cae antes que el inicio,
+ * el rango cruza fin de año: el que está en curso o el próximo. null = sin límite de ese lado.
+ */
+export function rangoDeTexto(desde: string, hasta: string, hoy: string): { desde: string | null; hasta: string | null } {
+  const leer = (s: string) => {
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null;
+    return `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  };
+  const d = leer(desde);
+  const h = leer(hasta);
+  const anio = parseInt(hoy.slice(0, 4), 10);
+  const cruza = d !== null && h !== null && h < d;
+  const enCurso = cruza && hoy <= `${anio}-${h}`;
+  return {
+    desde: d && `${enCurso ? anio - 1 : anio}-${d}`,
+    hasta: h && `${cruza && !enCurso ? anio + 1 : anio}-${h}`,
+  };
+}
+
 export function sumarDias(iso: string, n: number): string {
   const f = isoAFecha(iso);
   f.setDate(f.getDate() + n);

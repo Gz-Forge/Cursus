@@ -104,14 +104,22 @@ export function tituloFaltantes(faltantes: string[]): string {
   return titulo ? `${titulo}. Revisá ${rev}` : `Revisá ${rev}`;
 }
 
+/** Campos que se comparan con el formulario recién abierto, porque pueden venir ya completados. */
+const CAMPOS_SUELTOS = [
+  'semestre', 'creditosQueDA', 'creditosNecesarios', 'oportunidadesExamen', 'tipoFormacion', 'cursando',
+  'usarNotaManual', 'notaManual', 'esNotaExamen',
+  'faltasMaxTeorica', 'faltasMaxPractica', 'asistenciaMinTeorica', 'asistenciaMinPractica',
+] as const;
+
 /**
  * Qué hacer al salir de Crear materia sin tocar "Crear materia":
  * nada si no se cargó nada, avisar lo que falta, o preguntar si se guarda cuando ya está completa.
  */
-export function salidaDeCrear(form: Materia, faltantes: string[]): 'salir' | 'faltan' | 'preguntar' {
+export function salidaDeCrear(form: Materia, faltantes: string[], inicial?: Materia): 'salir' | 'faltan' | 'preguntar' {
   const tocada = !!form.nombre.trim() || (form.bloques ?? []).length > 0 || form.evaluaciones.length > 0
     || form.previasNecesarias.length > 0 || (form.previasOpciones ?? []).length > 0 || (form.creditosPorTipo ?? []).length > 0
-    || (form.faltas ?? []).length > 0;
+    || (form.faltas ?? []).length > 0
+    || (inicial !== undefined && CAMPOS_SUELTOS.some(k => (form[k] ?? null) !== (inicial[k] ?? null)));
   if (!tocada) return 'salir';
   return faltantes.length > 0 ? 'faltan' : 'preguntar';
 }

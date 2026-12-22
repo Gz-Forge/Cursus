@@ -1,4 +1,5 @@
 import { Config, PeriodoExamen } from '../types';
+import { esIsoValida } from './calendario';
 
 /**
  * Períodos de examen por rango (2.0.0). Funciones puras.
@@ -39,6 +40,23 @@ export function finVigente(p: PeriodoExamen, ciclo: boolean, hoyIso: string): st
   const anio = parseInt(hoyIso.slice(0, 4), 10);
   const enCurso = cruzaAnio(p, ciclo) && hoyIso >= inicioAIso(p.inicio, ciclo, anio);
   return finAIso(p.fin, ciclo, enCurso ? anio + 1 : anio);
+}
+
+/**
+ * Un período anual pasado a fechas con año: el que está en curso o el próximo. Con el año actual a secas,
+ * uno de febrero que viene volvía al febrero pasado y descontaba una oportunidad.
+ */
+export function periodoSinCiclo(p: PeriodoExamen, hoyIso: string): PeriodoExamen {
+  if (!RE_DDMM.test(p.inicio) || !RE_DDMM.test(p.fin)) return p;
+  const anio = parseInt(hoyIso.slice(0, 4), 10);
+  const conAnio = (f: string, a: number) => {
+    const iso = fechaPeriodoAIso(f, true, a);
+    const existe: boolean = esIsoValida(iso);
+    return existe ? iso : iso.replace(/29$/, '28'); // 29/02 en un año no bisiesto
+  };
+  const cruza = cruzaAnio(p, true) ? 1 : 0;
+  const en = (a: number) => ({ inicio: conAnio(p.inicio, a), fin: conAnio(p.fin, a + cruza) });
+  return [anio - 1, anio].map(en).find(x => x.fin >= hoyIso) ?? en(anio + 1);
 }
 
 /** Copia ordenada por inicio (y por fin si empatan), en orden de calendario. */

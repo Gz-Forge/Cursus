@@ -20,7 +20,7 @@ import { obtenerNotaFinal, creditosAcumulados, calcularEstadoFinal, creditosObte
 import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
-import {
+import { promedioPonderado,
   barrasNotasObtenidas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
 } from '../utils/metricas';
 import { fmtNum } from '../utils/ayudas';
@@ -156,13 +156,9 @@ export function MetricsScreen() {
 
   // ── Promedio ponderado por créditos ───────────────────────────────────────
   const materiasConNota = materias.filter(m => obtenerNotaFinal(m, config) !== null);
-  const creditosSumados = materiasConNota.reduce((a, m) => a + m.creditosQueDA, 0);
-  const promedioGeneral: number | null = (() => {
-    if (materiasConNota.length === 0) return null;
-    if (creditosSumados === 0)
-      return materiasConNota.reduce((a, m) => a + obtenerNotaFinal(m, config)!, 0) / materiasConNota.length;
-    return materiasConNota.reduce((a, m) => a + obtenerNotaFinal(m, config)! * m.creditosQueDA, 0) / creditosSumados;
-  })();
+  const promedioGeneral = promedioPonderado(
+    materiasConNota.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })),
+  );
   const promedioEnEscala = promedioGeneral !== null
     ? parseFloat(((promedioGeneral / 100) * config.notaMaxima).toFixed(2))
     : null;
@@ -224,7 +220,8 @@ export function MetricsScreen() {
   const datosLinea = semestres.map(sem => {
     const mats = materias.filter(m => m.semestre === sem && obtenerNotaFinal(m, config) !== null);
     if (mats.length === 0) return null;
-    const avg = mats.reduce((a, m) => a + obtenerNotaFinal(m, config)!, 0) / mats.length;
+    // Ponderado por créditos, igual que el promedio general.
+    const avg = promedioPonderado(mats.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })))!;
     return { value: parseFloat(((avg / 100) * config.notaMaxima).toFixed(2)), label: `${sem}°` };
   }).filter(Boolean) as { value: number; label: string }[];
   const { maxValue: lineMax, noOfSections: lineSections } = yAxisNota(config.notaMaxima);

@@ -95,8 +95,8 @@ export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'nu
               paso={5}
               placeholder="Ej: 75"
               onTexto={v => {
-                setTextoPct(v);
                 const n = parseInt(v, 10);
+                setTextoPct(n > 100 ? '100' : v);
                 if (v.trim() === '') onCambiarAsistenciaMin(undefined);
                 else if (!isNaN(n)) onCambiarAsistenciaMin(Math.max(0, Math.min(100, n)));
               }}

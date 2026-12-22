@@ -303,8 +303,25 @@ export function sanitizarConfigImportada(raw: unknown): ConfigImportada {
   }
 
   // Las fechas de examen deben coincidir con el modo "repetir cada año" que queda vigente.
+  // Si el archivo no lo dice, se deduce: las fechas sin año solo pueden repetirse.
+  const fechas = [
+    ...((config.periodosExamen ?? []) as { inicio: string; fin: string }[]).flatMap(p => [p.inicio, p.fin]),
+    ...((config.fechasLimiteExamen ?? []) as string[]),
+  ];
+  if (config.examenRepetirCiclo === undefined && fechas.length > 0 && fechas.every(f => RE_DDMM.test(f))) {
+    config.examenRepetirCiclo = true;
+  }
   const ciclo = config.examenRepetirCiclo === true;
   const formatoOk = (f: string) => (ciclo ? RE_DDMM.test(f) : RE_ISO.test(f));
+  if (fechas.some(f => !formatoOk(f))) {
+    ignorados.push('periodosExamen');
+    // Si no sirve ninguna, quedan los períodos que ya había en vez de una lista vacía.
+    if (!fechas.some(formatoOk)) {
+      delete config.fechasLimiteExamen;
+      delete config.periodosExamen;
+      delete config.examenRepetirCiclo;
+    }
+  }
   if (Array.isArray(config.fechasLimiteExamen)) {
     config.fechasLimiteExamen = (config.fechasLimiteExamen as string[]).filter(formatoOk);
   }

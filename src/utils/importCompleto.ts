@@ -1,6 +1,7 @@
 import { BloqueHorario, Config, Materia } from '../types';
 import { generarIdUnico, jsonAMaterias, normalizarTipo, normalizarEvaluacionesImportadas, sanitizarHistorialOportunidades, sanitizarCamposMateriaV21 } from './importExport';
 import type { MateriaJson } from './importExport';
+import { sinPreviasInexistentes } from './previas';
 import { limpiarMinimos } from './minimosTipo';
 import { aNumero, repararMaterias } from './repararMaterias';
 import { leerBloque } from './bloques';
@@ -93,7 +94,7 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
 
   if ('cursando' in primera && 'id' in primera && 'evaluaciones' in primera) {
     // Formato actual: Materia[] completa
-    return sinNumerosRepetidos((repararMaterias(lista, oportunidades) ?? []).map(limitarNumeros).map(m => sanitizarCamposMateriaV21({
+    return sinPreviasInexistentes(sinNumerosRepetidos((repararMaterias(lista, oportunidades) ?? []).map(limitarNumeros).map(m => sanitizarCamposMateriaV21({
       ...m,
       previasNecesarias: listaDeNumeros(m.previasNecesarias),
       ...(m.previasOpciones !== undefined ? { previasOpciones: limpiarOpciones(m.previasOpciones) } : {}),
@@ -107,7 +108,7 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
       ...(m.historialOportunidades !== undefined
         ? { historialOportunidades: sanitizarHistorialOportunidades(m.historialOportunidades) }
         : {}),
-    })));
+    }))));
   }
 
   // Formato viejo: materias en formato carrera (MateriaJson)

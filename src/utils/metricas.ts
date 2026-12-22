@@ -51,6 +51,15 @@ export function barrasNotasObtenidas<T>(
   return claves.map(k => ({ clave: k, label: etiqueta(k), cantidad: mapa.get(k)?.length ?? 0, items: mapa.get(k) ?? [] }));
 }
 
+/** Promedio ponderado por créditos. Si ninguna suma créditos, el promedio común. null sin notas. */
+export function promedioPonderado(notas: { nota: number; creditos: number }[]): number | null {
+  if (notas.length === 0) return null;
+  const creditos = notas.reduce((a, x) => a + x.creditos, 0);
+  return creditos > 0
+    ? notas.reduce((a, x) => a + x.nota * x.creditos, 0) / creditos
+    : notas.reduce((a, x) => a + x.nota, 0) / notas.length;
+}
+
 export type ZonaNota = 'exonerado' | 'aprobado' | 'debajo';
 
 /**

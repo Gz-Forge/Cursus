@@ -77,6 +77,10 @@ export function limpiarMateriaParaExportar(
     delete out.modoFaltasPractica;
     delete out.asistenciaMinTeorica;
     delete out.asistenciaMinPractica;
+    if (out.antesDeCursar) {
+      const { faltas: _faltas, ...antes } = out.antesDeCursar;
+      out.antesDeCursar = antes;
+    }
   }
 
   if (opts.inclEvaluaciones && opts.inclNotas) {
@@ -103,6 +107,7 @@ export function limpiarMateriaParaExportar(
   if (!opts.inclNotas) {
     // Los exámenes ya rendidos también cuentan cómo le fue.
     delete out.historialOportunidades;
+    delete out.usosAnteriores;
     delete out.fechaInicioPlazo;
     if (config) out.oportunidadesExamen = config.oportunidadesExamenDefault;
   }

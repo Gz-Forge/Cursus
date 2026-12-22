@@ -39,6 +39,13 @@ export function moverFin(inicio: number, fin: number, delta: number): { inicio: 
   return { inicio, fin: limitar(redondear15(fin + delta), inicio + DURACION_MIN, FIN_DIA) };
 }
 
+/** Suma minutos exactos al inicio, al fin o a los dos, sin redondear: 08:50 sigue siendo 08:50. */
+export function correr(inicio: number, fin: number | null, dInicio: number, dFin: number): { inicio: number; fin: number | null } {
+  if (fin === null) return { inicio: limitar(inicio + dInicio, 0, FIN_DIA - DURACION_MIN), fin: null };
+  if (dInicio !== 0) return { inicio: limitar(inicio + dInicio, 0, Math.max(0, fin - DURACION_MIN)), fin };
+  return { inicio, fin: limitar(fin + dFin, Math.min(FIN_DIA, inicio + DURACION_MIN), FIN_DIA) };
+}
+
 /** Rango visible de la línea: 7 a 23 h, ampliado a la hora entera si el horario cae afuera. */
 export function rangoLinea(inicio: number, fin: number | null): { desde: number; hasta: number } {
   const finReal = fin ?? inicio;

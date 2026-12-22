@@ -101,7 +101,7 @@ describe('archivos y QR', () => {
 
   it('rechaza el campo mal escrito y limpia las copias', () => {
     expect(() => mergeImportar([], [{ nombre: 'A', semestre: 1, previas_a_la_vez: 'B' as any }], 'reemplazar', 3)).toThrow('previas_a_la_vez');
-    const leer = (previasSimultaneas: any) => reconstruirMaterias({ materias: [{ ...plan()[2], previasSimultaneas }] }, 3)[0].previasSimultaneas;
+    const leer = (previasSimultaneas: any) => reconstruirMaterias({ materias: [plan()[0], plan()[1], { ...plan()[2], previasSimultaneas }] }, 3)[2].previasSimultaneas;
     expect([leer([2, 'x']), leer('roto')]).toEqual([[2], undefined]);
   });
 });

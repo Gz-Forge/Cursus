@@ -28,6 +28,15 @@ function mesDe(f: string): number | null {
   return n >= 0 && n <= 11 ? n : null;
 }
 
+/** Oportunidades en total: las que quedan más las usadas en esta cursada, o las de Ajustes si son más. */
+export function totalOportunidades(
+  m: Pick<Materia, 'oportunidadesExamen' | 'historialOportunidades' | 'usosAnteriores'>,
+  porDefecto: number,
+): number {
+  const usadas = Math.max(0, (m.historialOportunidades ?? []).length - (m.usosAnteriores ?? 0));
+  return Math.max(porDefecto, m.oportunidadesExamen + usadas);
+}
+
 /** "2 de 3 · próximo período: julio" (sin próximo período: "2 de 3"). */
 export function textoOportunidades(
   restantes: number,

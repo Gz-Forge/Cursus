@@ -102,7 +102,7 @@ describe('archivos y QR', () => {
     expect([m[3].previasNecesarias, m[3].previasOpciones]).toEqual([[1], [[2, 3]]]);
     const salida = carreraAJson(m, []).materias;
     expect(salida[3]).toMatchObject({ previas: ['A'], previas_una_de: [['B', 'C']] });
-    expect(salida[0].previas_una_de).toBeUndefined();
+    expect(salida[0].previas_una_de).toEqual([]);
     expect(decodeCarrera(encodeCarrera(salida)).materias[3].previas_una_de).toEqual([['B', 'C']]);
   });
 

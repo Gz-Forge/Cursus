@@ -281,7 +281,7 @@ export function ConfigScreen() {
     if (calcularEstadoFinal(m, config) !== 'cursando') return false;
     const tieneBloques = (m.bloques ?? []).length > 0;
     const tieneEvalsEnHorario = config.horarioMostrarEvaluaciones &&
-      m.evaluaciones.some(ev => ev.tipo === 'simple' && !!(ev as EvaluacionSimple).fecha);
+      m.evaluaciones.some(ev => (ev.tipo === 'grupo' ? ev.subEvaluaciones.some(s => !!s.fecha) : !!ev.fecha));
     return tieneBloques || tieneEvalsEnHorario;
   });
 

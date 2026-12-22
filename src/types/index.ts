@@ -21,6 +21,7 @@ export interface EvaluacionSimple {
   tipoNota: TipoNota;
   nota: number | null;
   notaMaxima: number;      // ej: 50 puntos o 100%
+  maximoNumero?: number;   // 2.2.1: en porcentaje, el máximo que tenía como número
   fecha?: string;          // 'YYYY-MM-DD' — si está, aparece en el horario
   hora?: number;           // minutos desde 00:00, ej: 480 = 08:00
   horaFin?: number;        // minutos desde 00:00, duración opcional
@@ -36,6 +37,7 @@ export interface SubEvaluacion {
   tipoNota: TipoNota;
   nota: number | null;
   notaMaxima: number;
+  maximoNumero?: number;   // 2.2.1: en porcentaje, el máximo que tenía como número
   fecha?: string;          // 'YYYY-MM-DD' — si está, aparece en el horario
   hora?: number;           // minutos desde 00:00
   horaFin?: number;        // minutos desde 00:00
@@ -125,7 +127,12 @@ export interface Materia {
   faltas?: RegistroFalta[];
   historialOportunidades?: UsoOportunidad[]; // 2.0.0: usos de oportunidades de examen (más viejo primero)
   /** 2.2.1: lo que había al marcar "Cursando", para reponerlo si se desmarca sin notas nuevas. */
-  antesDeCursar?: { oportunidades: number; repuestas: number; notas: string; fechaInicioPlazo?: string };
+  antesDeCursar?: {
+    oportunidades: number; repuestas: number; notas: string; fechaInicioPlazo?: string;
+    faltas?: RegistroFalta[]; usosAnteriores?: number;
+  };
+  /** 2.2.1: cuántos usos del historial son de cursadas anteriores (al recursar se reponen las oportunidades). */
+  usosAnteriores?: number;
 }
 
 export type ModoFaltas = 'numero' | 'porcentaje';

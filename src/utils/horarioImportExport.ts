@@ -242,14 +242,49 @@ function tipoDesSummary(summary: string): TipoBloque {
   return 'otro';
 }
 
-/** Regla de repetición de un calendario (RRULE), solo diaria o semanal. */
+/** Nombres de los tipos de clase según Ajustes. */
+type NombresTipo = Partial<Record<TipoBloque, string>>;
+
+function tipoPorNombre(texto: string, nombres: NombresTipo): TipoBloque | null {
+  const n = normTxt(texto);
+  const propio = (Object.keys(nombres) as TipoBloque[]).find(t => normTxt(nombres[t] ?? '') === n);
+  if (propio) return propio;
+  const tipo = tipoDesSummary(texto);
+  return tipo !== 'otro' || n === 'otro' ? tipo : null;
+}
+
+/**
+ * Tipo de un evento. Los que exportó la app lo dicen en la descripción o al final del título: mirar primero
+ * el título entero hacía teórica a la práctica de "Teoría de números".
+ */
+function tipoDeEvento(ev: EventoICS, nombres: NombresTipo): TipoBloque {
+  if (ev.tipo !== undefined) return tipoPorNombre(ev.tipo, nombres) ?? 'otro';
+  const partes = ev.summary.split(' · ');
+  return (partes.length > 1 ? tipoPorNombre(partes[partes.length - 1], nombres) : null) ?? tipoDesSummary(ev.summary);
+}
+
+/** Lo que dice la descripción que escribe la app ("Materia: …", "Tipo: …"); undefined si es de otro calendario. */
+function tipoEscrito(descripcion: string | null): string | undefined {
+  if (!descripcion) return undefined;
+  if (descripcion.startsWith('Evaluación de ')) return 'Parcial';
+  if (!descripcion.startsWith('Materia: ')) return undefined;
+  const linea = descripcion.split(/\\n/i).find(l => l.startsWith('Tipo: '));
+  return linea?.slice(6).replace(/\\(.)/g, '$1');
+}
+
+/** Regla de repetición de un calendario (RRULE): diaria, semanal o mensual. */
 interface ReglaICS {
-  frecuencia: 'DAILY' | 'WEEKLY';
+  frecuencia: 'DAILY' | 'WEEKLY' | 'MONTHLY';
   intervalo: number;
   /** 0 = lunes. Vacío = el mismo día de la semana que la primera. */
   dias: number[];
   veces?: number;
   hasta?: Date;
+  /** Solo mensual: "2TU" (segundo martes, -1 = el último, 0 = todos) y días del mes (-1 = el último). */
+  ordinales?: { n: number; dia: number }[];
+  diasMes?: number[];
+  /** Solo mensual: días que se corrió la fecha al pasarla a la hora local. */
+  corrimiento?: number;
 }
 
 export interface EventoICS {
@@ -257,6 +292,8 @@ export interface EventoICS {
   dtend: Date;
   summary: string;
   esRecurrente: boolean;
+  /** Tipo de clase, si el calendario lo exportó la app. */
+  tipo?: string;
   regla?: ReglaICS;
   /** Días (desde 1970) en los que la clase no se da o se movió. */
   excluidos?: number[];
@@ -266,15 +303,23 @@ function leerRegla(rrule: string | null, corrimiento: number): ReglaICS | undefi
   if (!rrule) return undefined;
   const partes = new Map(rrule.toUpperCase().split(';').map(p => p.split('=') as [string, string]));
   const frecuencia = partes.get('FREQ');
-  if (frecuencia !== 'DAILY' && frecuencia !== 'WEEKLY') return undefined;
+  if (frecuencia !== 'DAILY' && frecuencia !== 'WEEKLY' && frecuencia !== 'MONTHLY') return undefined;
+  const porDia = (partes.get('BYDAY') ?? '').split(',')
+    .map(d => ({ n: parseInt(d, 10) || 0, dia: DIAS_ICS.indexOf(d.slice(-2)) })).filter(d => d.dia >= 0);
+  const mensual = frecuencia === 'MONTHLY';
+  if (mensual && partes.has('BYSETPOS')) return undefined;
   const entero = (k: string) => { const n = parseInt(partes.get(k) ?? '', 10); return n > 0 ? n : undefined; };
   const limite = parsearFechaICS(partes.get('UNTIL') ?? '');
   return {
     frecuencia,
     intervalo: entero('INTERVAL') ?? 1,
     // Con hora universal el día también puede cambiar: jueves 01:00Z es miércoles en Uruguay.
-    dias: (partes.get('BYDAY') ?? '').split(',').map(d => DIAS_ICS.indexOf(d.slice(-2))).filter(d => d >= 0)
-      .map(d => (d + corrimiento + 7) % 7),
+    dias: mensual ? [] : porDia.map(d => (d.dia + corrimiento + 7) % 7),
+    ...(mensual ? {
+      ordinales: porDia,
+      diasMes: (partes.get('BYMONTHDAY') ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n !== 0),
+      corrimiento,
+    } : {}),
     veces: entero('COUNT'),
     ...(limite ? { hasta: limite.soloDia ? new Date(limite.fecha.getTime() + MS_DIA - 1) : limite.fecha } : {}),
   };
@@ -289,6 +334,13 @@ function leerDuracion(v: string | null): number | null {
 }
 
 export function extraerEventosICS(texto: string): EventoICS[] {
+  return leerICS(texto).eventos;
+}
+
+/** Eventos de un calendario que sirven como clases, y qué quedó afuera o entró a medias. */
+export function leerICS(texto: string): { eventos: EventoICS[]; avisos: string[] } {
+  let sinHorario = 0;
+  let sinRepetir = 0;
   const eventos: (EventoICS & { uid: string | null })[] = [];
   /** Clases movidas o canceladas: reemplazan a ese día de la serie con el mismo UID. */
   const cambios: { uid: string; dia: number }[] = [];
@@ -309,24 +361,56 @@ export function extraerEventosICS(texto: string): EventoICS[] {
     const inicio = parsearFechaICS(getVal('DTSTART') ?? '');
     if (!inicio) continue;
     const dtstart = inicio.fecha;
-    // Sin hora de fin ni duración: todo el día, o una hora si tiene hora de inicio.
-    const minutos = leerDuracion(getVal('DURATION')) ?? (inicio.soloDia ? 24 * 60 : 60);
+    // Un feriado o un congreso de varios días no es una clase: ocuparía el día entero en el horario.
+    if (inicio.soloDia) { sinHorario++; continue; }
+    // Sin hora de fin ni duración: una hora.
+    const minutos = leerDuracion(getVal('DURATION')) ?? 60;
     const dtend = parsearFechaICS(getVal('DTEND') ?? '')?.fecha ?? new Date(dtstart.getTime() + minutos * 60000);
     if (dtend.getTime() <= dtstart.getTime()) continue;
+    if (dtend.getTime() - dtstart.getTime() > MS_DIA) { sinHorario++; continue; }
 
     const regla = leerRegla(getVal('RRULE'), inicio.corrimiento);
+    if (!regla && getVal('RRULE')) sinRepetir++;
+    const tipo = tipoEscrito(getVal('DESCRIPTION'));
     const excluidos = valores('EXDATE').flatMap(v => v.split(','))
       .map(v => parsearFechaICS(v)).filter(f => f !== null).map(f => diaDe(f.fecha));
     eventos.push({
       uid, dtstart, dtend, summary: getVal('SUMMARY') ?? '', esRecurrente: regla !== undefined,
+      ...(tipo !== undefined ? { tipo } : {}),
       ...(regla ? { regla } : {}),
       ...(excluidos.length > 0 ? { excluidos } : {}),
     });
   }
-  return eventos.map(({ uid, ...ev }) => {
-    const movidos = ev.regla ? cambios.filter(c => c.uid === uid).map(c => c.dia) : [];
-    return movidos.length > 0 ? { ...ev, excluidos: [...(ev.excluidos ?? []), ...movidos] } : ev;
-  });
+  const avisos: string[] = [];
+  if (sinHorario > 0) avisos.push(sinHorario === 1
+    ? '1 evento de todo el día o de varios días no se importó: no es una clase con horario.'
+    : `${sinHorario} eventos de todo el día o de varios días no se importaron: no son clases con horario.`);
+  if (sinRepetir > 0) avisos.push(sinRepetir === 1
+    ? '1 evento se repite de una forma que la app no lee: entra solo la primera vez.'
+    : `${sinRepetir} eventos se repiten de una forma que la app no lee: entra solo la primera vez de cada uno.`);
+  return {
+    eventos: eventos.map(({ uid, ...ev }) => {
+      const movidos = ev.regla ? cambios.filter(c => c.uid === uid).map(c => c.dia) : [];
+      return movidos.length > 0 ? { ...ev, excluidos: [...(ev.excluidos ?? []), ...movidos] } : ev;
+    }),
+    avisos,
+  };
+}
+
+const mesDeDia = (dia: number) => { const f = new Date(dia * MS_DIA); return f.getUTCFullYear() * 12 + f.getUTCMonth(); };
+
+/** Si una regla mensual cae ese día. `dia` y `primero` van en la hora del calendario, sin correr. */
+function caeEnElMes(regla: ReglaICS, dia: number, primero: number): boolean {
+  const f = new Date(dia * MS_DIA);
+  const d = f.getUTCDate();
+  const ultimo = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 0)).getUTCDate();
+  const { ordinales = [], diasMes = [] } = regla;
+  if (diasMes.length > 0 && !diasMes.some(n => (n > 0 ? n : ultimo + 1 + n) === d)) return false;
+  if (ordinales.length > 0) {
+    return ordinales.some(o => o.dia === diaSemana(dia)
+      && (o.n === 0 || (o.n > 0 ? Math.ceil(d / 7) === o.n : Math.ceil((ultimo + 1 - d) / 7) === -o.n)));
+  }
+  return diasMes.length > 0 || d === new Date(primero * MS_DIA).getUTCDate();
 }
 
 /** Días en los que cae un evento, hasta `semanas` semanas desde el primero. */
@@ -340,9 +424,12 @@ function diasDeEvento(ev: EventoICS, semanas: number): number[] {
   let veces = 0;
   for (let dia = primero; dia < primero + semanas * 7; dia++) {
     if (regla.hasta && ev.dtstart.getTime() + (dia - primero) * MS_DIA > regla.hasta.getTime()) break;
-    const pasos = regla.frecuencia === 'WEEKLY' ? Math.floor((dia - lunes) / 7) : dia - primero;
+    const corrido = regla.corrimiento ?? 0;
+    const pasos = regla.frecuencia === 'WEEKLY' ? Math.floor((dia - lunes) / 7)
+      : regla.frecuencia === 'MONTHLY' ? mesDeDia(dia - corrido) - mesDeDia(primero - corrido) : dia - primero;
     // La primera cuenta siempre, aunque no caiga en los días de la regla.
-    if (dia !== primero && (pasos % regla.intervalo !== 0 || (dias && !dias.includes(diaSemana(dia))))) continue;
+    if (dia !== primero && (pasos % regla.intervalo !== 0 || (dias && !dias.includes(diaSemana(dia)))
+      || (regla.frecuencia === 'MONTHLY' && !caeEnElMes(regla, dia - corrido, primero - corrido)))) continue;
     if (regla.veces !== undefined && veces >= regla.veces) break;
     veces++;
     if (!ev.excluidos?.includes(dia)) out.push(dia);
@@ -350,19 +437,24 @@ function diasDeEvento(ev: EventoICS, semanas: number): number[] {
   return out;
 }
 
-export function expandirEventosICS(eventos: EventoICS[], semanas: number): BloqueHorario[] {
+export function expandirEventosICS(eventos: EventoICS[], semanas: number, nombres: NombresTipo = {}): BloqueHorario[] {
   const bloques: BloqueHorario[] = [];
   for (const ev of eventos) {
     const horaInicio = ev.dtstart.getUTCHours() * 60 + ev.dtstart.getUTCMinutes();
     const duracion = Math.round((ev.dtend.getTime() - ev.dtstart.getTime()) / 60000);
+    const tipo = tipoDeEvento(ev, nombres);
+    const agregar = (dia: number, desde: number, hasta: number) => bloques.push({
+      id: `${Date.now()}_${bloques.length}`,
+      fecha: isoFromDate(new Date(dia * MS_DIA)),
+      horaInicio: desde,
+      horaFin: hasta,
+      tipo,
+    });
     for (const dia of diasDeEvento(ev, semanas)) {
-      bloques.push({
-        id: `${Date.now()}_${bloques.length}`,
-        fecha: isoFromDate(new Date(dia * MS_DIA)),
-        horaInicio,
-        horaFin: Math.min(MINUTOS_DIA, horaInicio + duracion),
-        tipo: tipoDesSummary(ev.summary),
-      });
+      const fin = horaInicio + duracion;
+      agregar(dia, horaInicio, Math.min(MINUTOS_DIA, fin));
+      // Si pasa la medianoche, lo que queda va en el día siguiente.
+      if (fin > MINUTOS_DIA) agregar(dia + 1, 0, fin - MINUTOS_DIA);
     }
   }
   return bloques;
@@ -381,6 +473,8 @@ export function exportarJSONMultiMateria(materias: Materia[]): string {
   return JSON.stringify({
     materias: materias.map(m => ({
       nombre: m.nombre,
+      // Desempata al importar si hay dos materias con el mismo nombre.
+      numero: m.numero,
       bloques: (m.bloques ?? []).map(({ id: _id, ...b }) => b),
     })),
   }, null, 2);

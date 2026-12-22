@@ -374,7 +374,8 @@ export function renumerarMaterias(materias: Materia[], guardada: Materia): Mater
   const remapped = sorted.map((m, i) => ({
     ...m,
     numero: i + 1,
-    ...cambiarPrevias(m, n => mapaNumeros.get(n) ?? n),
+    // Un número que no es de nadie se quita: si no, la próxima materia que lo reciba pasaría a ser previa.
+    ...cambiarPrevias(m, n => mapaNumeros.get(n)),
     esPreviaDe: [] as number[],
   }));
 

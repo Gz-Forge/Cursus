@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, PanResponder } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import {
-  normalizarRango, moverRango, moverInicio, moverFin, rangoLinea, fmtMin, fmtDuracion,
+  correr, moverRango, moverInicio, moverFin, rangoLinea, fmtMin, fmtDuracion,
   seSuperpone, unirConY, redondear15, FIN_DIA, HorarioSugerido,
 } from '../utils/horarioSelector';
 
@@ -43,10 +43,9 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
   const actual = useRef({ inicio, fin, desde, pxMin, sinFin, onCambiar });
   actual.current = { inicio, fin, desde, pxMin, sinFin, onCambiar };
 
-  const emitir = (v: { inicio: number; fin: number | null }) => {
-    if (v.fin === null) actual.current.onCambiar({ inicio: Math.max(0, Math.min(FIN_DIA - 15, redondear15(v.inicio))), fin: null });
-    else actual.current.onCambiar(normalizarRango(v.inicio, v.fin));
-  };
+  // No redondea: al mover un borde, el otro queda como estaba (08:50 no pasa a 08:45).
+  const emitir = (v: { inicio: number; fin: number | null }) => actual.current.onCambiar(v);
+  const sinFinEn = (m: number) => ({ inicio: Math.max(0, Math.min(FIN_DIA - 15, redondear15(m))), fin: null });
 
   const responder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -68,7 +67,7 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
         // Tocar afuera del bloque lo lleva ahí (centrado), manteniendo la duración
         const dur = finA - a.inicio;
         const nuevo = moverRango(a.inicio, finA, minToque - dur / 2 - a.inicio);
-        emitir(a.sinFin ? { inicio: redondear15(minToque), fin: null } : nuevo);
+        emitir(a.sinFin ? sinFinEn(minToque) : nuevo);
         arrastre.current = { zona: 'cuerpo', inicio: a.sinFin ? redondear15(minToque) : nuevo.inicio, fin: a.sinFin ? redondear15(minToque) : nuevo.fin };
         return;
       }
@@ -79,7 +78,7 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
       const d = arrastre.current;
       if (!d || !a.pxMin) return;
       const delta = g.dx / a.pxMin;
-      if (a.sinFin) { emitir({ inicio: d.inicio + delta, fin: null }); return; }
+      if (a.sinFin) { emitir(sinFinEn(d.inicio + delta)); return; }
       if (d.zona === 'inicio') emitir(moverInicio(d.inicio, d.fin, delta));
       else if (d.zona === 'fin') emitir(moverFin(d.inicio, d.fin, delta));
       else emitir(moverRango(d.inicio, d.fin, delta));
@@ -91,7 +90,8 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
   const resumen = sinFin
     ? `${fmtMin(inicio)} · sin hora de fin`
     : `${fmtMin(inicio)} → ${fmtMin(fin!)} · ${fmtDuracion(fin! - inicio)}`;
-  const superpone = !sinFin && seSuperpone(inicio, fin!, ocupados);
+  // Sin fin ocupa una hora, igual que en la grilla.
+  const superpone = seSuperpone(inicio, fin ?? Math.min(FIN_DIA, inicio + 60), ocupados);
 
   const ajuste = (label: string, onMenos: () => void, onMas: () => void, etiqueta: string) => (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -218,12 +218,12 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
           {/* Ajuste fino */}
           <View style={{ flexDirection: 'row', marginTop: 10, gap: 8 }}>
             {ajuste('Inicio',
-              () => emitir(sinFin ? { inicio: inicio - 15, fin: null } : moverInicio(inicio, fin!, -15)),
-              () => emitir(sinFin ? { inicio: inicio + 15, fin: null } : moverInicio(inicio, fin!, 15)),
+              () => emitir(correr(inicio, fin, -15, 0)),
+              () => emitir(correr(inicio, fin, 15, 0)),
               'el inicio')}
             {!sinFin && ajuste('Fin',
-              () => emitir(moverFin(inicio, fin!, -15)),
-              () => emitir(moverFin(inicio, fin!, 15)),
+              () => emitir(correr(inicio, fin, 0, -15)),
+              () => emitir(correr(inicio, fin, 0, 15)),
               'el fin')}
           </View>
 

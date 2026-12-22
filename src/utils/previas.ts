@@ -155,6 +155,14 @@ export function materiasInalcanzables<T extends ConPrevias & Pick<Materia, 'nume
   }
 }
 
+/** Quita las previas a números que no son de ninguna materia. Las que están bien conservan la referencia. */
+export function sinPreviasInexistentes(materias: Materia[]): Materia[] {
+  const existe = new Set(materias.map(m => m.numero));
+  const sobra = (m: Materia) => [...todasLasPrevias(m), ...(m.previasSimultaneas ?? [])].some(n => !existe.has(n));
+  if (!materias.some(sobra)) return materias;
+  return materias.map(m => (sobra(m) ? { ...m, ...cambiarPrevias(m, n => (existe.has(n) ? n : undefined)) } : m));
+}
+
 /** Todas las materias que menciona: previas comunes y opciones, sin repetidos. */
 export function todasLasPrevias(m: ConPrevias): number[] {
   return [...new Set([...m.previasNecesarias, ...(m.previasOpciones ?? []).flat()])];

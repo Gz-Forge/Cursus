@@ -191,7 +191,11 @@ function NotaInput({ value, onChange, onFin, style, placeholder, placeholderText
       keyboardType="decimal-pad"
       placeholder={placeholder}
       placeholderTextColor={placeholderTextColor}
-      onBlur={onFin && (() => setStr(formatearDecimal(onFin(parsearDecimal(str)), 2)))}
+      // Al salir se muestra lo que quedó guardado: "125" sobre 12 se guarda como 12 sin que cambie el valor.
+      onBlur={() => {
+        const final = onFin ? onFin(parsearDecimal(str)) : value;
+        setStr(final !== null ? formatearDecimal(final, 2) : '');
+      }}
       onChangeText={v => {
         const normalized = textoEditableDecimal(v, 2);
         setStr(normalized);
@@ -243,20 +247,16 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
 
   // Al cambiar el tipo de nota, convierte el valor ya ingresado para que la
   // contribución no salte de golpe, y fija/libera el máximo (100 en porcentaje).
-  // Último máximo numérico editado por id (simple o sub-evaluación): al volver a Número se restaura
-  const maximosPrevios = useRef<Record<string, number>>({});
-
   const cambiarTipoNotaSimple = (nuevoTipo: TipoNota) => {
     const simple = evaluacion as EvaluacionSimple;
     if (nuevoTipo === simple.tipoNota) return;
     if (nuevoTipo === 'porcentaje') {
-      if (simple.tipoNota === 'numero' && simple.notaMaxima > 0) maximosPrevios.current[simple.id] = simple.notaMaxima;
       const convertida = simple.nota !== null
         ? Math.round((simple.nota / simple.notaMaxima) * 10000) / 100
         : null;
-      actualizarSimple({ tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100 });
+      actualizarSimple({ tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100, maximoNumero: simple.notaMaxima });
     } else {
-      const nuevoMax = maximosPrevios.current[simple.id] ?? 10;
+      const nuevoMax = simple.maximoNumero ?? maximoSugerido ?? 10;
       const convertida = simple.nota !== null
         ? Math.round((simple.nota / 100) * nuevoMax * 100) / 100
         : null;
@@ -269,13 +269,12 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
     const sub = grupo.subEvaluaciones[idx];
     if (nuevoTipo === sub.tipoNota) return;
     if (nuevoTipo === 'porcentaje') {
-      if (sub.tipoNota === 'numero' && sub.notaMaxima > 0) maximosPrevios.current[sub.id] = sub.notaMaxima;
       const convertida = sub.nota !== null
         ? Math.round((sub.nota / sub.notaMaxima) * 10000) / 100
         : null;
-      actualizarSub(idx, { tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100 });
+      actualizarSub(idx, { tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100, maximoNumero: sub.notaMaxima });
     } else {
-      const nuevoMax = maximosPrevios.current[sub.id] ?? 10;
+      const nuevoMax = sub.maximoNumero ?? maximoSugerido ?? 10;
       const convertida = sub.nota !== null
         ? Math.round((sub.nota / 100) * nuevoMax * 100) / 100
         : null;

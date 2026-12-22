@@ -27,7 +27,7 @@ import { importarCarreraJson, combinarTipos } from '../utils/importExport';
 import { importarCarrera, CarreraImportada } from '../utils/importExportNative';
 import { EstadoMateria, Materia, Logro, VistaMapa } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
-import { empezarACursar, dejarDeCursar } from '../utils/cursando';
+import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { Avance, actualizarLogros, anioDe, avanceDe, logrosDeshechos, logrosGanados } from '../utils/logros';
 import { contarMateriasPorTipo } from '../utils/formulario';
 import { normalizarTipo } from '../utils/minimosTipo';
@@ -349,8 +349,14 @@ export function CarreraScreen() {
 
   // Punto 17: aviso con las previas faltantes y opción de marcar igual
   const [avisoRequisitos, setAvisoRequisitos] = useState<{ materia: Materia; faltantes: RequisitosFaltantes } | null>(null);
-  const marcarCursandoCard = (materia: Materia) =>
-    guardarMateria(empezarACursar(materia, config.oportunidadesExamenDefault));
+  const marcarCursandoCard = (materia: Materia) => {
+    const nueva = empezarACursar(
+      materia, config.oportunidadesExamenDefault, calcularEstadoFinal(materia, config) === 'por_cursar',
+    );
+    guardarMateria(nueva);
+    const aviso = avisoFaltasAnteriores(nueva);
+    if (aviso) showAviso('Empezás sin faltas', aviso);
+  };
 
   const handleToggleCursandoCard = (materia: Materia, v: boolean) => {
     if (!v) {

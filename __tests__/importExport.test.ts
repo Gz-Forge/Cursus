@@ -96,11 +96,11 @@ describe('materiasAJson', () => {
     expect(exportado[0].tipo_formacion).toBe('Básica');
   });
 
-  it('no exporta tipo_formacion si no está asignado', () => {
+  it('exporta tipo_formacion vacío si no está asignado, para que al actualizar se quite', () => {
     const datos = [{ nombre: 'A', semestre: 1 }];
     const materias = jsonAMaterias(datos, 3);
     const exportado = materiasAJson(materias);
-    expect(exportado[0]).not.toHaveProperty('tipo_formacion');
+    expect(exportado[0].tipo_formacion).toBe('');
   });
 });
 

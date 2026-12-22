@@ -49,6 +49,15 @@ export function construirItems(evaluaciones: Evaluacion[]): ItemsConstruidos {
           tipoNota: sub.tipoNota, notaMaxima: sub.notaMaxima, nota: sub.nota, fecha: sub.fecha, hora: sub.hora,
         });
       }
+      // La parte del grupo que todavía no tiene pruebas también se puede sacar.
+      const resto = ev.pesoEnMateria - ev.subEvaluaciones.reduce((a, s) => a + pesoSubEvaluacion(ev, s), 0);
+      if (resto > 0.01) {
+        const nombre = ev.nombre.trim() || 'Grupo sin nombre';
+        items.push({
+          id: `${ev.id}_resto`, nombre: ev.subEvaluaciones.length > 0 ? `${nombre} · lo que falta cargar` : nombre,
+          peso: resto, tipoNota: 'porcentaje', notaMaxima: 100, nota: null,
+        });
+      }
     }
   }
   return { items, hayOpcionales };

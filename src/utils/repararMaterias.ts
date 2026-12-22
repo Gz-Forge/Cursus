@@ -41,28 +41,34 @@ export function repararEvaluaciones(evaluaciones: unknown): Evaluacion[] {
 }
 
 /**
- * Las importaciones de horarios viejas dejaban el mismo id de bloque en varias materias, y al editar una
- * clase se abría la de otra. El primero conserva el id y los demás reciben uno propio, siempre el mismo.
+ * Las importaciones viejas dejaban el mismo id de clase o de evaluación en varias materias, y al editar o
+ * borrar una se tocaba la de otra. El primero conserva el id y los demás reciben uno propio, siempre el mismo.
  */
-function sinIdsDeBloqueRepetidos(materias: any[]): any[] {
+function sinIdsRepetidos(materias: any[]): any[] {
   const usados = new Set<string>();
   return mapear(materias, m => {
-    if (!Array.isArray(m.bloques)) return m;
-    const bloques = mapear(m.bloques, b => {
-      if (!esObjeto(b)) return null;
-      let id = b.id;
-      for (let n = 1; usados.has(id); n++) id = `${b.id}_${m.id}${n > 1 ? `_${n}` : ''}`;
+    const propio = (x: any) => {
+      if (!esObjeto(x)) return null;
+      let id = x.id;
+      for (let n = 1; usados.has(id); n++) id = `${x.id}_${m.id}${n > 1 ? `_${n}` : ''}`;
       usados.add(id);
-      return id === b.id ? b : { ...b, id };
+      return id === x.id ? x : { ...x, id };
+    };
+    const bloques = Array.isArray(m.bloques) ? mapear(m.bloques, propio) : m.bloques;
+    const evaluaciones = mapear(m.evaluaciones, e => {
+      const ev = propio(e);
+      if (ev?.tipo !== 'grupo') return ev;
+      const subs = mapear(ev.subEvaluaciones, propio);
+      return subs === ev.subEvaluaciones ? ev : { ...ev, subEvaluaciones: subs };
     });
-    return bloques === m.bloques ? m : { ...m, bloques };
+    return bloques === m.bloques && evaluaciones === m.evaluaciones ? m : { ...m, bloques, evaluaciones };
   });
 }
 
 /** null si alguna materia ni siquiera es un objeto: ahí no se puede reparar sin perder datos. */
 export function repararMaterias(materias: unknown[], oportunidades = 3): Materia[] | null {
   if (!materias.every(esObjeto)) return null;
-  return sinIdsDeBloqueRepetidos(mapear(materias as any[], m => {
+  return sinIdsRepetidos(mapear(materias as any[], m => {
     const cambios: Record<string, any> = {};
     const evaluaciones = repararEvaluaciones(m.evaluaciones);
     if (evaluaciones !== m.evaluaciones) cambios.evaluaciones = evaluaciones;
