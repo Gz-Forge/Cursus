@@ -402,11 +402,11 @@ describe('finAIso / inicioAIso / ordenarPeriodos', () => {
 });
 
 describe('periodosTerminadosPendientes', () => {
-  // Lógica vieja con fechas sueltas, copiada como referencia.
+  // Lógica con fechas sueltas, como referencia. Desde la 2.2.1 el último día todavía cuenta como período.
   const pendientesViejo = (fechas: string[], ejecutadas: string[], ciclo: boolean, hoy: string) => {
     const year = hoy.slice(0, 4);
     const toISO = (f: string) => (ciclo ? `${year}-${f.slice(3, 5)}-${f.slice(0, 2)}` : f);
-    return fechas.filter(f => { const iso = toISO(f); return iso <= hoy && !ejecutadas.includes(iso); }).map(toISO);
+    return fechas.filter(f => { const iso = toISO(f); return iso < hoy && !ejecutadas.includes(iso); }).map(toISO);
   };
   const desdeFechas = (fechas: string[]) => fechas.map(f => ({ inicio: f, fin: f }));
 
@@ -426,13 +426,14 @@ describe('periodosTerminadosPendientes', () => {
     expect(periodosTerminadosPendientes(cfg, '2026-08-01')).toEqual(['2026-07-15']);
     expect(periodosTerminadosPendientes(cfg, '2026-08-01')).toEqual(pendientesViejo(fechas, cfg.fechasEjecutadas, true, '2026-08-01'));
     expect(periodosTerminadosPendientes({ ...cfg, fechasEjecutadas: ['2026-07-15'] }, '2026-08-01')).toEqual([]);
-    expect(periodosTerminadosPendientes(cfg, '2026-12-10')).toEqual(['2026-07-15', '2026-12-10']);
+    expect(periodosTerminadosPendientes(cfg, '2026-12-11')).toEqual(['2026-07-15', '2026-12-10']);
   });
 
   it('usa el fin del período, no el inicio', () => {
     const cfg: Config = { ...CFG, periodosExamen: [{ inicio: '2026-07-01', fin: '2026-07-15' }], fechasEjecutadas: [] };
     expect(periodosTerminadosPendientes(cfg, '2026-07-10')).toEqual([]);
-    expect(periodosTerminadosPendientes(cfg, '2026-07-15')).toEqual(['2026-07-15']);
+    expect(periodosTerminadosPendientes(cfg, '2026-07-15')).toEqual([]);
+    expect(periodosTerminadosPendientes(cfg, '2026-07-16')).toEqual(['2026-07-15']);
   });
 
   it('sin períodos o sin definir -> []', () => {

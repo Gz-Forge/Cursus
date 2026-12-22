@@ -13,15 +13,28 @@ export function pasoNumero(actual: number, delta: number, min: number, max?: num
 
 // ── Punto 3: umbrales ───────────────────────────────────────────────────────
 
-/** % del umbral → nota en la escala de la carrera, con un decimal. */
+/** % del umbral → nota en la escala de la carrera, con dos decimales. */
 export function pctANota(pct: number, notaMaxima: number): number {
-  return Math.round((pct / 100) * notaMaxima * 10) / 10;
+  return Math.round((pct / 100) * notaMaxima * 100) / 100;
 }
 
-/** Nota → % del umbral, redondeado a entero. */
+/** Nota → % del umbral, con dos decimales y hacia abajo: con un entero, un 8 de 12 pedía 8,04 y no alcanzaba. */
 export function notaAPct(nota: number, notaMaxima: number): number {
   if (notaMaxima <= 0) return 0;
-  return Math.round((nota / notaMaxima) * 100);
+  return Math.floor((nota / notaMaxima) * 10000 + 1e-6) / 100;
+}
+
+/**
+ * Nota final para mostrar, con un decimal: "7,2/12" o "60,0%". Si redondear la hiciera ver como que
+ * llega a un umbral al que no llega (59,96% → "60,0%"), usa dos decimales sin redondear.
+ */
+export function textoNotaFinal(pct: number, tipo: 'numero' | 'porcentaje', notaMaxima: number, umbrales: number[]): string {
+  const escala = tipo === 'porcentaje' ? 100 : notaMaxima;
+  const valor = (pct / 100) * escala;
+  const visto = Math.round(valor * 10) / 10;
+  const parecePasar = umbrales.some(u => pct < u - 1e-3 && visto >= (u / 100) * escala - 1e-9);
+  const texto = parecePasar ? String(Math.floor(valor * 100 + 1e-6) / 100) : valor.toFixed(1);
+  return `${texto.replace('.', ',')}${tipo === 'porcentaje' ? '%' : `/${String(notaMaxima).replace('.', ',')}`}`;
 }
 
 export interface Umbrales {

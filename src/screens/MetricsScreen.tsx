@@ -155,7 +155,9 @@ export function MetricsScreen() {
   const creditosTotal = sinRuido(materias.reduce((a, m) => a + m.creditosQueDA, 0));
 
   // ── Promedio ponderado por créditos ───────────────────────────────────────
-  const materiasConNota = materias.filter(m => obtenerNotaFinal(m, config) !== null);
+  // Si se está cursando de nuevo, la nota que tiene es la de antes: no entra en los promedios.
+  const cuentaEnPromedio = (m: Materia) => !m.cursando && obtenerNotaFinal(m, config) !== null;
+  const materiasConNota = materias.filter(cuentaEnPromedio);
   const promedioGeneral = promedioPonderado(
     materiasConNota.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })),
   );
@@ -167,11 +169,11 @@ export function MetricsScreen() {
   const años = [...new Set(materias.map(m => Math.ceil(m.semestre / 2)))].sort((a, b) => a - b);
   const avancesPorAño = años.map(año => {
     const mats = materias.filter(m => Math.ceil(m.semestre / 2) === año);
-    const crTotal = mats.reduce((a, m) => a + m.creditosQueDA, 0);
-    const crObt = mats.reduce((a, m) => {
+    const crTotal = sinRuido(mats.reduce((a, m) => a + m.creditosQueDA, 0));
+    const crObt = sinRuido(mats.reduce((a, m) => {
       const e = calcularEstadoFinal(m, config);
       return (e === 'aprobado' || e === 'exonerado') ? a + m.creditosQueDA : a;
-    }, 0);
+    }, 0));
     const pct = porcentajeAvance(crObt, crTotal);
     const conteoMats: Record<EstadoMateria, number> = { aprobado: 0, exonerado: 0, cursando: 0, por_cursar: 0, reprobado: 0, recursar: 0 };
     mats.forEach(m => conteoMats[calcularEstadoFinal(m, config)]++);
@@ -201,7 +203,7 @@ export function MetricsScreen() {
 
   // ── Promedio acumulado ────────────────────────────────────────────────────
   const promedioAcumuladoData = semestres.map(sem => {
-    const matsHastaSem = materias.filter(m => m.semestre <= sem && obtenerNotaFinal(m, config) !== null);
+    const matsHastaSem = materias.filter(m => m.semestre <= sem && cuentaEnPromedio(m));
     if (matsHastaSem.length === 0) return null;
     const crTot = matsHastaSem.reduce((a, m) => a + m.creditosQueDA, 0);
     const avg = crTot > 0
@@ -218,7 +220,7 @@ export function MetricsScreen() {
 
   // ── Gráfico 1: Promedio por semestre (línea) ─────────────────────────────
   const datosLinea = semestres.map(sem => {
-    const mats = materias.filter(m => m.semestre === sem && obtenerNotaFinal(m, config) !== null);
+    const mats = materias.filter(m => m.semestre === sem && cuentaEnPromedio(m));
     if (mats.length === 0) return null;
     // Ponderado por créditos, igual que el promedio general.
     const avg = promedioPonderado(mats.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })))!;
@@ -814,10 +816,10 @@ export function MetricsScreen() {
                         />
                       </View>
                       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
-                        {cifra(String(creditos), `de ${creditosTotal} créditos`, true)}
+                        {cifra(fmtNum(creditos), `de ${fmtNum(creditosTotal)} créditos`, true)}
                         {cifra(String(conteo.exonerado), `${getLabel('exonerado').toLowerCase()} de ${materias.length}`)}
                         {cifra(promedioEnEscala !== null ? fmtNum(promedioEnEscala, 2) : '—', `promedio / ${config.notaMaxima}`)}
-                        {cifra(String(Math.max(0, sinRuido(creditosTotal - creditos))), 'créditos que faltan')}
+                        {cifra(fmtNum(Math.max(0, creditosTotal - creditos)), 'créditos que faltan')}
                       </View>
                     </View>
                   </View>
@@ -831,7 +833,7 @@ export function MetricsScreen() {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Créditos obtenidos</Text>
                       <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>
-                        {creditos} / {creditosTotal}
+                        {fmtNum(creditos)} / {fmtNum(creditosTotal)}
                         {creditosTotal > 0 && (
                           <Text style={{ color: tema.textoSecundario }}> ({porcentajeAvance(creditos, creditosTotal)}%)</Text>
                         )}
@@ -845,7 +847,7 @@ export function MetricsScreen() {
                     )}
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Créditos restantes</Text>
-                      <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>{sinRuido(creditosTotal - creditos)}</Text>
+                      <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>{fmtNum(creditosTotal - creditos)}</Text>
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{getLabel('exonerado')}</Text>
@@ -855,7 +857,7 @@ export function MetricsScreen() {
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                         <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Promedio ponderado</Text>
                         <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700' }}>
-                          {promedioEnEscala} / {config.notaMaxima}
+                          {fmtNum(promedioEnEscala)} / {fmtNum(config.notaMaxima)}
                         </Text>
                       </View>
                     )}
@@ -877,7 +879,7 @@ export function MetricsScreen() {
                           <Text style={{ color: tema.texto, fontWeight: '600' }}>Año {año}</Text>
                           <Text style={{ color: pct === 100 ? '#4CAF50' : (tema.acentoTexto ?? tema.acento), fontWeight: '700' }}>
                             {pct}%  <Text style={{ color: tema.textoSecundario, fontWeight: '400', fontSize: 12 }}>
-                              ({crObt}/{crTotal} cr)
+                              ({fmtNum(crObt)}/{fmtNum(crTotal)} cr)
                             </Text>
                           </Text>
                         </View>
@@ -941,11 +943,11 @@ export function MetricsScreen() {
                       const mats = materias.filter(m => m.semestre === sem);
                       const cr = creditosObtenidos(mats, config);
                       const crTotal = cr.total;
-                      const crObt = modoCred === 'exonerados' ? cr.exonerados : cr.exonerados + cr.aprobados;
+                      const crObt = modoCred === 'exonerados' ? cr.exonerados : sinRuido(cr.exonerados + cr.aprobados);
                       const icono = crObt === crTotal && crTotal > 0 ? '✅' : crObt > 0 ? '🔵' : '⬜';
                       const textoCr = modoCred === 'ambos'
-                        ? `${cr.exonerados} + ${cr.aprobados} / ${crTotal}`
-                        : `${crObt} / ${crTotal}`;
+                        ? `${fmtNum(cr.exonerados)} + ${fmtNum(cr.aprobados)} / ${fmtNum(crTotal)}`
+                        : `${fmtNum(crObt)} / ${fmtNum(crTotal)}`;
                       return (
                         <View key={sem} style={{ marginBottom: 6 }}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

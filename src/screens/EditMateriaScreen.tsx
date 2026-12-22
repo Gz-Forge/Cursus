@@ -43,7 +43,7 @@ import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
 import { esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
-import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
+import { MAX_SEMESTRE, formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { faltasMaxEfectivas } from '../utils/asistencia';
 import { registrarUso, quitarUltimoUso } from '../utils/oportunidades';
 import { horariosSugeridos, horariosOcupados } from '../utils/horarioSelector';
@@ -816,6 +816,23 @@ export function EditMateriaScreen() {
       showAviso('Fecha inválida', 'Escribí un día que exista, como DD/MM/AAAA.');
       return;
     }
+    if (fecha > fechaIsoLocal(new Date())) {
+      showAviso('Fecha que no llegó', 'Las faltas se registran el día de la clase o después.');
+      return;
+    }
+    const agregar = () => agregarFalta(fecha);
+    if ((form.faltas ?? []).some(f => f.fecha === fecha && f.tipo === faltaNueva.tipo)) {
+      showConfirm(
+        'Ya hay una falta ese día',
+        `Ya registraste una falta ${faltaNueva.tipo === 'teorica' ? 'teórica' : 'práctica'} en esa fecha. Agregá otra solo si faltaste a dos clases.`,
+        agregar, { labelConfirmar: 'Agregar otra' },
+      );
+      return;
+    }
+    agregar();
+  };
+
+  const agregarFalta = (fecha: string) => {
     const nueva: RegistroFalta = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       fecha,
@@ -890,8 +907,10 @@ export function EditMateriaScreen() {
             label="Semestre"
             texto={semestreStr}
             min={1}
+            max={MAX_SEMESTRE}
             error={camposError.semestre}
-            onTexto={v => {
+            onTexto={t => {
+              const v = textoConTope(t, 0, MAX_SEMESTRE);
               setSemestreStr(v);
               const n = parseInt(v, 10);
               if (!isNaN(n) && n >= 1) {

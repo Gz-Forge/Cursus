@@ -10,14 +10,15 @@ import { partirCoincidencia } from '../utils/busqueda';
 import { hexOpacity } from '../utils/useFondoPantalla';
 import { creditosPorTipo, evaluarMinimos, textoFaltan, textoTipos } from '../utils/minimosTipo';
 import { fmtNum } from '../utils/ayudas';
+import { textoNotaFinal } from '../utils/numerosNotas';
 import { cumpleALaVez, esALaVez, grupoCumplido, leerGrupos, previaCumplida, textoGrupo } from '../utils/previas';
 
 
 function badgeCreditos(materia: Materia, config: Config): string {
   const badge = config.tarjetaCreditosBadge ?? 'da';
   const orden = config.tarjetaBadgeOrden ?? 'da_primero';
-  const da = `${materia.creditosQueDA}cr`;
-  const nec = `${materia.creditosNecesarios}cr`;
+  const da = `${fmtNum(materia.creditosQueDA)}cr`;
+  const nec = `${fmtNum(materia.creditosNecesarios)}cr`;
   if (badge === 'da') return da;
   if (badge === 'necesita') return nec;
   return orden === 'da_primero' ? `${da} | ${nec}` : `${nec} | ${da}`;
@@ -26,8 +27,8 @@ function badgeCreditos(materia: Materia, config: Config): string {
 function notaDisplayTarjeta(notaPct: number | null, config: Config): string {
   if (notaPct === null) return '—';
   const tipo = config.tarjetaNota ?? config.mostrarNotaComo ?? 'numero';
-  if (tipo === 'porcentaje') return `${notaPct.toFixed(1)}%`;
-  return `${((notaPct / 100) * config.notaMaxima).toFixed(1)}/${config.notaMaxima}`;
+  return textoNotaFinal(notaPct, tipo, config.notaMaxima,
+    [config.umbralExoneracion, config.umbralAprobacion, config.umbralPorExamen, config.umbralExamenExoneracion]);
 }
 
 /** Un requisito de la tarjeta: una previa, o un grupo "A o B" del que alcanza con una. */
@@ -200,7 +201,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
         )}
 
         {(config.tarjetaAvisoCreditos ?? true) && mostrarAvisoCreditos && (
-          <Text style={s.advertencia}>⚠️ Faltan {creditosFaltantes} créditos para cursarla</Text>
+          <Text style={s.advertencia}>⚠️ Faltan {fmtNum(creditosFaltantes)} créditos para cursarla</Text>
         )}
 
         {(config.tarjetaAvisoCreditos ?? true) && minimosPendientes.map((m, i) => (
@@ -211,7 +212,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
         <TouchableOpacity activeOpacity={1} onPress={() => {}}>
         <View style={s.detalle}>
           {(config.tarjetaAvisoCreditosExtendida ?? true) && mostrarAvisoCreditos && (
-            <Text style={[s.advertencia, { marginBottom: 6 }]}>⚠️ Faltan {creditosFaltantes} créditos para cursarla</Text>
+            <Text style={[s.advertencia, { marginBottom: 6 }]}>⚠️ Faltan {fmtNum(creditosFaltantes)} créditos para cursarla</Text>
           )}
 
           {(config.tarjetaMostrarNota ?? true) && (
@@ -233,10 +234,10 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
             return (
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
                 {(modo === 'da' || modo === 'ambos') && (
-                  <Text style={s.label}>Créditos que da: <Text style={s.valor}>{materia.creditosQueDA}</Text></Text>
+                  <Text style={s.label}>Créditos que da: <Text style={s.valor}>{fmtNum(materia.creditosQueDA)}</Text></Text>
                 )}
                 {(modo === 'necesita' || modo === 'ambos') && materia.creditosNecesarios > 0 && (
-                  <Text style={s.label}>Necesita: <Text style={s.valor}>{materia.creditosNecesarios}</Text></Text>
+                  <Text style={s.label}>Necesita: <Text style={s.valor}>{fmtNum(materia.creditosNecesarios)}</Text></Text>
                 )}
               </View>
             );

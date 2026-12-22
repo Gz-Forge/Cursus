@@ -3,6 +3,7 @@
  * "52/120 cr · modificado hoy".
  */
 import { AppState } from '../types';
+import { fmtNum } from './ayudas';
 import { calcularEstadoFinal } from './calculos';
 
 const MS_DIA = 24 * 60 * 60 * 1000;
@@ -42,7 +43,7 @@ export function creditosPerfil(estado: Pick<AppState, 'materias' | 'config'>): {
 export function textoResumenPerfil(estado: AppState, ahora: number = Date.now()): string {
   const { obtenidos, total } = creditosPerfil(estado);
   const partes = [
-    (estado.materias ?? []).length === 0 ? 'Sin materias' : `${obtenidos}/${total} cr`,
+    (estado.materias ?? []).length === 0 ? 'Sin materias' : `${fmtNum(obtenidos)}/${fmtNum(total)} cr`,
   ];
   if (estado.modificadoEn) partes.push(textoModificado(estado.modificadoEn, ahora));
   return partes.join(' · ');

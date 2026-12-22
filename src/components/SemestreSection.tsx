@@ -5,6 +5,7 @@ import { useTema } from '../theme/ThemeContext';
 import { MateriaCard } from './MateriaCard';
 import { AnilloProgreso } from './AnilloProgreso';
 import { resumenSemestre } from '../utils/calculos';
+import { fmtNum } from '../utils/ayudas';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoMateria } from '../types';
 
@@ -23,7 +24,7 @@ export function ResumenEncabezado({ materias, totalMaterias, config, colorAcento
   const { getColor, getIcono } = useEstadoEstilo();
   const estilo = config.encabezadoSemestreEstilo ?? 'materias';
   const r = resumenSemestre(materias, config);
-  const sufijoCred = config.encabezadoSemestreCreditos ? ` · ${r.creditos} cr` : '';
+  const sufijoCred = config.encabezadoSemestreCreditos ? ` · ${fmtNum(r.creditos)} cr` : '';
   const estados = ORDEN_ESTADOS.filter(e => (e !== 'aprobado' || config.usarEstadoAprobado) && r.conteo[e] > 0);
   const txt = { color: tema.textoSecundario, fontSize: 13 };
 

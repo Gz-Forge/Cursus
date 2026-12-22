@@ -5,6 +5,7 @@ import { useTema } from '../theme/ThemeContext';
 import { Materia } from '../types';
 import { gruposDuplicados, tituloGrupo, conservarElegidas, conservarTodas } from '../utils/duplicados';
 import { esALaVez, leerGrupos, textoGrupo } from '../utils/previas';
+import { fmtNum } from '../utils/ayudas';
 
 interface Props {
   visible: boolean;
@@ -90,7 +91,7 @@ export function DuplicadosModal({ visible, materias, onAplicar, onCancel }: Prop
                             {m.numero} · {m.nombre}
                           </Text>
                           <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>
-                            Semestre {m.semestre} · {m.creditosQueDA} cr · previas: {previas}
+                            Semestre {m.semestre} · {fmtNum(m.creditosQueDA)} cr · previas: {previas}
                           </Text>
                         </View>
                       </TouchableOpacity>

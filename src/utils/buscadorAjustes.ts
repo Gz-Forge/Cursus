@@ -72,12 +72,13 @@ function normalizar(s: string): string {
 
 /**
  * Sin mayúsculas ni acentos; busca en texto y claves; ordena primero los que empiezan con lo buscado
- * (luego los que lo tienen al inicio de una palabra o dentro del texto, y al final los que solo lo
- * tienen en una clave). Máximo `max` resultados (default 8). Texto vacío devuelve [].
+ * (luego los que lo tienen al inicio de una palabra o dentro del texto, los que lo tienen en una clave, y al
+ * final los que tienen todas las palabras en cualquier orden). Máximo `max` resultados (default 8). Texto vacío devuelve [].
  */
 export function buscarAjustes(texto: string, max: number = 8): AjusteIndexado[] {
   const q = normalizar(texto);
   if (!q || max <= 0) return [];
+  const palabras = q.split(/\s+/);
   const puntuados: { a: AjusteIndexado; puntos: number; orden: number }[] = [];
   INDICE_AJUSTES.forEach((a, orden) => {
     const t = normalizar(a.texto);
@@ -86,6 +87,7 @@ export function buscarAjustes(texto: string, max: number = 8): AjusteIndexado[] 
     else if (t.split(/\s+/).some(p => p.startsWith(q))) puntos = 3;
     else if (t.includes(q)) puntos = 2;
     else if (a.claves.some(c => normalizar(c).includes(q))) puntos = 1;
+    else if (palabras.every(p => t.includes(p) || a.claves.some(c => normalizar(c).includes(p)))) puntos = 0.5;
     if (puntos > 0) puntuados.push({ a, puntos, orden });
   });
   puntuados.sort((x, y) => y.puntos - x.puntos || x.orden - y.orden);

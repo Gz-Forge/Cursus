@@ -1,6 +1,7 @@
 import { useStore } from '../store/useStore';
 import { estadoColores } from '../theme/colors';
 import { EstadoMateria } from '../types';
+import { recortarIcono } from '../utils/iconoEstado';
 
 export const ICONOS_DEFAULT: Record<EstadoMateria, string> = {
   aprobado:  '✅',
@@ -37,7 +38,7 @@ export function useEstadoEstilo() {
     config.estadoColoresPersonalizados?.[estado] ?? estadoColores[estado];
 
   const getIcono = (estado: EstadoMateria): string =>
-    config.estadoIconosPersonalizados?.[estado] ?? ICONOS_DEFAULT[estado];
+    recortarIcono(config.estadoIconosPersonalizados?.[estado] ?? ICONOS_DEFAULT[estado]);
 
   /** Devuelve solo el nombre del estado, ej: "Aprobadas" */
   const getLabel = (estado: EstadoMateria): string =>

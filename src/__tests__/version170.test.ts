@@ -24,7 +24,7 @@ describe('umbrales (3)', () => {
     expect(pctANota(60, 10)).toBe(6);
     expect(pctANota(45, 100)).toBe(45);
     expect(notaAPct(7.2, 12)).toBe(60);
-    expect(notaAPct(7, 12)).toBe(58);   // 58,33 → 58
+    expect(notaAPct(7, 12)).toBe(58.33); // con 58 pasaba quien tenía menos de 7
     expect(notaAPct(5, 0)).toBe(0);
   });
 

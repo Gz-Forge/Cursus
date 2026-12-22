@@ -48,7 +48,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
   const enCurso = materias.filter(m => calcularEstadoFinal(m, config) === 'cursando');
   const clases = clasesPorDia(enCurso, config.horarioFiltroOcultos ?? []);
   const evaluaciones = config.horarioMostrarEvaluaciones && !config.horarioFiltroOcultarEvaluaciones
-    ? evaluacionesPorDia(enCurso)
+    ? evaluacionesPorDia(materias) // también las de materias para examen, como en la vista Mes
     : new Map();
 
   type Item = { id: string; inicio: number; fin: number; fondo: string; color: string; titulo: string; detalle: string; salon: string };
@@ -56,7 +56,8 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
   for (const fecha of fechas) {
     const items: Item[] = [];
     for (const c of clases.get(fecha) ?? []) {
-      const { fondo, texto } = colorDeMateria({ id: c.materiaId, numero: c.materiaNumero }, config, c.tipo);
+      const { fondo, texto } = colorDeMateria(
+        enCurso.find(m => m.id === c.materiaId) ?? { id: c.materiaId, numero: c.materiaNumero }, config, c.tipo);
       items.push({
         id: c.bloqueId, inicio: c.horaInicio, fin: c.horaFin, fondo, color: texto,
         titulo: c.materiaNombre, detalle: '', salon: c.salon ?? '',

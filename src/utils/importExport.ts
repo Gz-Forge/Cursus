@@ -1,3 +1,4 @@
+import { MAX_SEMESTRE } from './decimal';
 import { aNumero, repararEvaluaciones } from './repararMaterias';
 import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, MinimoTipo, TopeOpcional, UsoOportunidad } from '../types';
 import { generarPromptHorario } from './horarioImportExport';
@@ -657,8 +658,8 @@ export function validarItemsMateriaJson(datos: MateriaJson[]): void {
     if (!d || typeof d !== 'object' || typeof d.nombre !== 'string' || !d.nombre.trim()) {
       throw new Error(`Materia ${i + 1}: el campo "nombre" es obligatorio y debe ser texto.`);
     }
-    if (!Number.isInteger(d.semestre) || d.semestre < 1) {
-      throw new Error(`Materia "${d.nombre}": "semestre" debe ser un número entero mayor a 0.`);
+    if (!Number.isInteger(d.semestre) || d.semestre < 1 || d.semestre > MAX_SEMESTRE) {
+      throw new Error(`Materia "${d.nombre}": "semestre" debe ser un número entero de 1 a ${MAX_SEMESTRE}.`);
     }
     if (d.creditos_da !== undefined && (typeof d.creditos_da !== 'number' || !isFinite(d.creditos_da) || d.creditos_da < 0)) {
       throw new Error(`Materia "${d.nombre}": "creditos_da" debe ser un número >= 0.`);

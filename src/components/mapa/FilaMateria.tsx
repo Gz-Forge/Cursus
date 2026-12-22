@@ -5,6 +5,7 @@ import { useTema } from '../../theme/ThemeContext';
 import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../../utils/calculos';
 import { buscarPrevias } from '../../utils/previas';
+import { fmtNum } from '../../utils/ayudas';
 
 /** Una materia en una lista del Mapa, con su estado. Al tocarla pasa a ser la elegida. */
 export function FilaMateria({ materia, config, onPress, nota }: { materia: Materia; config: Config; onPress: () => void; nota?: string }) {
@@ -73,7 +74,7 @@ export function MateriaCentral({ materia, config, detalle }: { materia: Materia;
   const { getLabelSingular } = useEstadoEstilo();
   const datos = [
     `${materia.semestre}° semestre`,
-    materia.creditosQueDA > 0 ? `${materia.creditosQueDA} créditos` : '',
+    materia.creditosQueDA > 0 ? `${fmtNum(materia.creditosQueDA)} créditos` : '',
     getLabelSingular(calcularEstadoFinal(materia, config)),
   ].filter(Boolean).join(' · ');
   return (

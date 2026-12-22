@@ -111,6 +111,8 @@ export interface Materia {
   tipoNotaManual: TipoNota;
   evaluaciones: Evaluacion[];
   oportunidadesExamen: number;
+  /** 2.2.1: número con el que se elige el color por defecto; se guarda al renumerar para que no cambie. */
+  colorBase?: number;
   esNotaExamen?: boolean;          // true = nota de examen (usa umbralExamenExoneracion); omitido/false = nota de cursada normal
   tipoFormacion?: string;
   bloques?: BloqueHorario[];

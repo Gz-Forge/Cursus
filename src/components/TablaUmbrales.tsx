@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { fmtNum } from '../utils/ayudas';
 import { pctANota, notaAPct, validarUmbrales, tramosUmbrales, Umbrales } from '../utils/numerosNotas';
+import { useGuardarAlSalir } from '../hooks/useGuardarAlSalir';
 import { EstadoMateria } from '../types';
 
 type ClaveUmbral = keyof Umbrales;
@@ -13,6 +14,7 @@ type ClaveUmbral = keyof Umbrales;
  * Punto 3: umbrales de estado como barra de 0 a 100% (solo lectura) y tabla
  * editable con "desde %" y "nota" por estado. Un valor que rompe el orden
  * (Exoneración > Aprobación > Examen > 0, Exoneración ≤ 100) no se guarda.
+ * Se guarda al terminar de escribir, no en cada tecla.
  */
 export function TablaUmbrales() {
   const { config, actualizarConfig } = useStore();
@@ -29,7 +31,7 @@ export function TablaUmbrales() {
 
   // Texto de cada campo (para poder escribir libremente) y el error de validación
   const textos = (u: Umbrales) => Object.fromEntries(
-    (Object.keys(u) as ClaveUmbral[]).flatMap(k => [[`${k}:pct`, String(u[k])], [`${k}:nota`, fmtNum(pctANota(u[k], max), 1)]]),
+    (Object.keys(u) as ClaveUmbral[]).flatMap(k => [[`${k}:pct`, fmtNum(u[k])], [`${k}:nota`, fmtNum(pctANota(u[k], max))]]),
   ) as Record<string, string>;
   const [campos, setCampos] = useState<Record<string, string>>(() => textos(actuales));
   const [error, setError] = useState<string | null>(null);
@@ -41,28 +43,38 @@ export function TablaUmbrales() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.umbralExoneracion, config.umbralAprobacion, config.umbralPorExamen, max, usarAprobado]);
 
-  const intentar = (clave: ClaveUmbral, pct: number) => {
+  const pendiente = useRef<{ clave: ClaveUmbral; pct: number } | null>(null);
+  const guardar = () => {
+    if (!pendiente.current) {
+      if (!error) setCampos(textos(actuales)); // quedó vacío o a medias: vuelve el valor guardado
+      return;
+    }
+    const { clave, pct } = pendiente.current;
+    pendiente.current = null;
     const candidato = { ...actuales, [clave]: pct };
     const problema = validarUmbrales(candidato, usarAprobado);
     setError(problema);
-    if (!problema) actualizarConfig({ [clave]: pct });
+    if (problema) return;
+    if (pct === actuales[clave]) setCampos(textos(actuales));
+    else actualizarConfig({ [clave]: pct });
   };
+  useGuardarAlSalir(() => { if (pendiente.current) guardar(); });
 
   const onPct = (clave: ClaveUmbral, txt: string) => {
     setCampos(c => ({ ...c, [`${clave}:pct`]: txt }));
     const n = parseFloat(txt.replace(',', '.'));
+    pendiente.current = isNaN(n) ? null : { clave, pct: n };
     if (isNaN(n)) return;
-    setCampos(c => ({ ...c, [`${clave}:nota`]: fmtNum(pctANota(n, max), 1) }));
-    intentar(clave, n);
+    setCampos(c => ({ ...c, [`${clave}:nota`]: fmtNum(pctANota(n, max)) }));
   };
 
   const onNota = (clave: ClaveUmbral, txt: string) => {
     setCampos(c => ({ ...c, [`${clave}:nota`]: txt }));
     const n = parseFloat(txt.replace(',', '.'));
-    if (isNaN(n)) return;
     const pct = notaAPct(n, max);
-    setCampos(c => ({ ...c, [`${clave}:pct`]: String(pct) }));
-    intentar(clave, pct);
+    pendiente.current = isNaN(n) ? null : { clave, pct };
+    if (isNaN(n)) return;
+    setCampos(c => ({ ...c, [`${clave}:pct`]: fmtNum(pct) }));
   };
 
   const filas: { estado: EstadoMateria; clave: ClaveUmbral }[] = [
@@ -77,6 +89,7 @@ export function TablaUmbrales() {
     <TextInput
       value={valor}
       onChangeText={onChange}
+      onBlur={guardar}
       keyboardType="decimal-pad"
       accessibilityLabel={label}
       selectTextOnFocus
@@ -93,7 +106,7 @@ export function TablaUmbrales() {
       {/* Barra de 0 a 100% con los tramos de cada estado (no se arrastra) */}
       <View
         style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', marginBottom: 4 }}
-        accessibilityLabel={`Umbrales: ${tramos.map(t => `${getLabelSingular(t.estado)} desde ${t.desde}%`).join(', ')}`}
+        accessibilityLabel={`Umbrales: ${tramos.map(t => `${getLabelSingular(t.estado)} desde ${fmtNum(t.desde)}%`).join(', ')}`}
       >
         {tramos.map(t => (
           <View key={t.estado} style={{ flex: t.hasta - t.desde, backgroundColor: getColor(t.estado) }} />
@@ -102,8 +115,8 @@ export function TablaUmbrales() {
       <View style={{ height: 30, marginBottom: 8 }}>
         {cortes.map(c => (
           <View key={c} style={{ position: 'absolute', left: `${c}%`, width: 60, marginLeft: -30, alignItems: 'center' }}>
-            <Text style={{ color: tema.textoSecundario, fontSize: 10, lineHeight: 12 }}>▲{c}%</Text>
-            <Text style={{ color: tema.texto, fontSize: 10, fontWeight: '700', lineHeight: 12 }}>{fmtNum(pctANota(c, max), 1)}</Text>
+            <Text style={{ color: tema.textoSecundario, fontSize: 10, lineHeight: 12 }}>▲{fmtNum(c, 1)}%</Text>
+            <Text style={{ color: tema.texto, fontSize: 10, fontWeight: '700', lineHeight: 12 }}>{fmtNum(pctANota(c, max))}</Text>
           </View>
         ))}
       </View>
@@ -133,7 +146,7 @@ export function TablaUmbrales() {
           <Text style={{ color: tema.texto, fontSize: 13 }}>
             {getIcono('recursar')} {getLabelSingular('recursar')}
             <Text style={{ color: tema.textoSecundario }}>
-              {' '}· menos de {config.umbralPorExamen}% ({fmtNum(pctANota(config.umbralPorExamen, max), 1)})
+              {' '}· menos de {fmtNum(config.umbralPorExamen)}% ({fmtNum(pctANota(config.umbralPorExamen, max))})
             </Text>
           </Text>
         </View>

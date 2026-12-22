@@ -46,13 +46,13 @@ export function faltasMaxEfectivas(
 
 /**
  * Verde si queda más de la mitad, naranja si queda la mitad o menos,
- * rojo si queda 1 o se pasó, gris si no hay límite. Un máximo de 0 (posible con porcentaje) es un
+ * rojo si queda 1 (y ya se faltó alguna vez) o se pasó, gris si no hay límite. Un máximo de 0 (posible con porcentaje) es un
  * límite real: no se puede faltar nunca.
  */
 export function estadoAsistencia(faltas: number, max: number | undefined | null): EstadoAsistencia {
   if (max === undefined || max === null || max < 0) return { restantes: null, porcentaje: 0, color: 'gris', sinFaltasRestantes: false };
   const restantes = max - faltas;
   const porcentaje = max === 0 ? (faltas > 0 ? 1 : 0) : Math.max(0, Math.min(1, faltas / max));
-  const color: ColorAsistencia = restantes <= 1 ? 'rojo' : restantes <= max / 2 ? 'naranja' : 'verde';
+  const color: ColorAsistencia = restantes <= 0 || (restantes <= 1 && faltas > 0) ? 'rojo' : restantes <= max / 2 ? 'naranja' : 'verde';
   return { restantes, porcentaje, color, sinFaltasRestantes: restantes <= 0 };
 }

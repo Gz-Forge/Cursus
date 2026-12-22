@@ -1,50 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { fmtNum } from '../utils/ayudas';
 import { pctANota, notaAPct } from '../utils/numerosNotas';
+import { useGuardarAlSalir } from '../hooks/useGuardarAlSalir';
 
 interface Props {
   label: string;
   clave: 'umbralExoneracion' | 'umbralAprobacion' | 'umbralPorExamen' | 'umbralExamenExoneracion';
 }
 
-/** Umbral editable en % o en nota (misma mecánica que la tabla de umbrales). Se guarda siempre en %. */
+/**
+ * Umbral editable en % o en nota (misma mecánica que la tabla de umbrales). Se guarda siempre en %, y al
+ * terminar de escribir: guardando cada tecla, el "6" de "60" ya cambiaba el estado de las materias.
+ */
 export function CampoUmbralExamen({ label, clave }: Props) {
   const { config, actualizarConfig } = useStore();
   const tema = useTema();
   const max = config.notaMaxima;
   const val = config[clave] as number;
-  const [pct, setPct] = useState(String(val));
-  const [nota, setNota] = useState(fmtNum(pctANota(val, max), 1));
+  const [pct, setPct] = useState(fmtNum(val));
+  const [nota, setNota] = useState(fmtNum(pctANota(val, max)));
 
   useEffect(() => {
-    setPct(String(val));
-    setNota(fmtNum(pctANota(val, max), 1));
+    setPct(fmtNum(val));
+    setNota(fmtNum(pctANota(val, max)));
   }, [val, max]);
 
-  const guardar = (n: number) => actualizarConfig({ [clave]: Math.max(0, Math.min(100, n)) });
+  const pendiente = useRef<number | null>(null);
+  const guardar = () => {
+    const n = pendiente.current;
+    pendiente.current = null;
+    if (n !== null && n !== val) actualizarConfig({ [clave]: n });
+    else { setPct(fmtNum(val)); setNota(fmtNum(pctANota(val, max))); }
+  };
+  useGuardarAlSalir(() => { if (pendiente.current !== null) guardar(); });
   const onPct = (t: string) => {
     setPct(t);
     const n = parseFloat(t.replace(',', '.'));
-    if (isNaN(n)) return;
-    setNota(fmtNum(pctANota(Math.max(0, Math.min(100, n)), max), 1));
-    guardar(n);
+    pendiente.current = isNaN(n) ? null : Math.max(0, Math.min(100, n));
+    if (pendiente.current !== null) setNota(fmtNum(pctANota(pendiente.current, max)));
   };
   const onNota = (t: string) => {
     setNota(t);
     const n = parseFloat(t.replace(',', '.'));
-    if (isNaN(n)) return;
-    const p = Math.max(0, Math.min(100, notaAPct(n, max)));
-    setPct(String(p));
-    guardar(p);
+    pendiente.current = isNaN(n) ? null : Math.max(0, Math.min(100, notaAPct(n, max)));
+    if (pendiente.current !== null) setPct(fmtNum(pendiente.current));
   };
 
   const input = (valor: string, onChange: (t: string) => void, etiqueta: string) => (
     <TextInput
       value={valor}
       onChangeText={onChange}
+      onBlur={guardar}
       keyboardType="decimal-pad"
       accessibilityLabel={`${label} ${etiqueta}`}
       selectTextOnFocus

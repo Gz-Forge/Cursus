@@ -17,7 +17,7 @@ import { useTema } from '../theme/ThemeContext';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
 import { BloqueHorario, EvaluacionSimple, GrupoEvaluacion, Materia, SubEvaluacion, TipoBloque, TipoNota } from '../types';
-import { calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
+import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
 import {
   exportarJSONMultiMateria, generarEjemploJSON, compartirArchivo,
   parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques,
@@ -25,9 +25,11 @@ import {
   generarEjemploCSV, generarEjemploTexto,
   type FilaParseada,
 } from '../utils/horarioImportExport';
-import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
+import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
 import { esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
+import { fmtNum } from '../utils/ayudas';
+import { focoEnBoton, hayVentanaAbierta } from '../utils/teclado';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
 import { formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { ajustarNota } from '../utils/numerosNotas';
@@ -283,6 +285,7 @@ export function HorarioScreen() {
   const [cmbGrupoId, setCmbGrupoId] = useState<string | null>(null);
   const [cmbNombreGrupo, setCmbNombreGrupo] = useState('');
   const [cmbPesoGrupo, setCmbPesoGrupo] = useState('');
+  const [cmbError, setCmbError] = useState<string | null>(null);
   const [cmbNombrePrimeraSubEval, setCmbNombrePrimeraSubEval] = useState('');
   const [cmbPaso, setCmbPaso] = useState(1);
   const lastTapRef = React.useRef<{ fecha: string; t: number } | null>(null);
@@ -362,8 +365,8 @@ export function HorarioScreen() {
     if (Platform.OS !== 'web' || !isFocused) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (cardEnEdicion !== null) return; // no interferir con edición de bloques
-      // Con una ventana abierta (edición rápida, crear bloque) los atajos no aplican
-      if (modalAbiertaRef.current || modalCrearAbiertaRef.current) return;
+      // Con una ventana abierta los atajos no aplican
+      if (modalAbiertaRef.current || modalCrearAbiertaRef.current || hayVentanaAbierta()) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const activo = document.activeElement as HTMLElement | null;
       const tag = activo?.tagName?.toLowerCase();
@@ -372,7 +375,7 @@ export function HorarioScreen() {
         if (vista === 'mes') setMesIso(m => sumarMeses(m, -1)); else setWeekOffset(w => w - 1);
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         if (vista === 'mes') setMesIso(m => sumarMeses(m, 1)); else setWeekOffset(w => w + 1);
-      } else if (e.key === ' ') {
+      } else if (e.key === ' ' && !focoEnBoton()) {
         e.preventDefault();
         if (vista === 'mes') irAHoyMesRef.current?.(); else setWeekOffset(0);
       }
@@ -483,10 +486,10 @@ export function HorarioScreen() {
         if (origin && dragStart) {
           const dy = e.clientY - dragStart.y;
           const ghostTopY = origin.y + dy;
-          const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(e.clientX, ghostTopY);
           const draft = draftBloqueRef.current;
           if (draft) {
             const duracion = draft.horaFin - draft.horaInicio;
+            const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(e.clientX, ghostTopY, duracion);
             const bloqueActualizado: BloqueHorario = {
               ...draft, fecha: destFecha,
               horaInicio: nuevoInicio, horaFin: nuevoInicio + duracion,
@@ -621,8 +624,9 @@ export function HorarioScreen() {
       if (mode === 'drag' && origin && dragStart) {
         const dy = e.clientY - dragStart.y;
         const ghostTopY = origin.y + dy;
-        const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(e.clientX, ghostTopY);
         const data = evalDragDataRef.current;
+        const { fecha: destFecha, horaInicio: nuevoInicio } =
+          calcularDestino(e.clientX, ghostTopY, data?.tieneHoraFin ? data.duracion : 0);
         if (data && persistirEvalRef.current) {
           const nuevaHoraFin = data.tieneHoraFin ? nuevoInicio + data.duracion : undefined;
           persistirEvalRef.current(destFecha, nuevoInicio, nuevaHoraFin);
@@ -770,14 +774,14 @@ export function HorarioScreen() {
     (config.horarioFiltroOcultos ?? []).length > 0 ||
     config.horarioFiltroOcultarEvaluaciones;
 
-  // Evaluaciones con fecha de materias en curso
+  // Evaluaciones con fecha de todas las materias: un examen puede ser de una que ya no se cursa (igual que en Mes)
   type MateriaRef = typeof todosLosBloques[0]['materia'];
   type EvalSimpleConMateria = EvaluacionSimple & { materia: MateriaRef; esGrupal?: false; grupoNombre?: undefined };
   type EvalGrupalConMateria = SubEvaluacion & { materia: MateriaRef; esGrupal: true; grupoNombre: string; grupoId: string };
   type EvalConMateria = EvalSimpleConMateria | EvalGrupalConMateria;
 
   const evaluacionesConFecha: EvalConMateria[] = config.horarioMostrarEvaluaciones
-    ? materiasEnCurso.flatMap(m => {
+    ? materias.flatMap(m => {
         const simples: EvalConMateria[] = m.evaluaciones
           .filter((ev): ev is EvaluacionSimple =>
             ev.tipo === 'simple' && !!ev.fecha
@@ -818,14 +822,14 @@ export function HorarioScreen() {
       b.fecha >= fechasSemana[0] && b.fecha <= fechasSemana[6] &&
       !(config.horarioFiltroOcultos ?? []).includes(b.tipo)
     ),
-    [todosLosBloques.map(b => `${b.id}:${b.fecha}:${b.horaInicio}:${b.horaFin}:${b.tipo}:${b.salon ?? ''}:${b.descripcion ?? ''}`).join('|'), fechasSemana[0], fechasSemana[6], (config.horarioFiltroOcultos ?? []).join(',')]
+    [todosLosBloques.map(b => `${b.id}:${b.fecha}:${b.horaInicio}:${b.horaFin}:${b.tipo}:${b.salon ?? ''}:${b.descripcion ?? ''}:${b.materia.colorBase ?? b.materia.numero}:${b.materia.nombre}`).join('|'), fechasSemana[0], fechasSemana[6], (config.horarioFiltroOcultos ?? []).join(',')]
   );
 
   const evaluacionesEstaSemana = React.useMemo(
     () => config.horarioFiltroOcultarEvaluaciones
       ? []
       : todasLasEvaluaciones.filter(ev => ev.fecha! >= fechasSemana[0] && ev.fecha! <= fechasSemana[6]),
-    [todasLasEvaluaciones.map(ev => `${ev.id}:${ev.fecha}:${ev.hora}:${ev.horaFin}:${ev.salon ?? ''}`).join('|'), fechasSemana[0], fechasSemana[6], config.horarioFiltroOcultarEvaluaciones]
+    [todasLasEvaluaciones.map(ev => `${ev.id}:${ev.fecha}:${ev.hora}:${ev.horaFin}:${ev.salon ?? ''}:${ev.nombre}:${ev.grupoNombre ?? ''}:${!!ev.ocultarCuentaRegresiva}:${ev.materia.numero}:${ev.materia.nombre}`).join('|'), fechasSemana[0], fechasSemana[6], config.horarioFiltroOcultarEvaluaciones]
   );
 
   const MARGEN_RANGO_MIN = 2 * 60;
@@ -957,7 +961,7 @@ export function HorarioScreen() {
     const configurado = config.coloresHorario?.[materiaId]?.[tipo];
     if (configurado) return configurado;
     const mat = materias.find(m => m.id === materiaId);
-    const fondo = COLORES_MATERIA_DEFAULT[(mat?.numero ?? 0) % COLORES_MATERIA_DEFAULT.length];
+    const fondo = COLORES_MATERIA_DEFAULT[(mat?.colorBase ?? mat?.numero ?? 0) % COLORES_MATERIA_DEFAULT.length];
     return { fondo, texto: '#ffffff' };
   };
   const sigla = (tipo: BloqueHorario['tipo']): string => {
@@ -989,7 +993,7 @@ export function HorarioScreen() {
     [isMovible, scrollAnim],
   );
 
-  function calcularDestino(ghostScreenX: number, ghostScreenY: number): { fecha: string; horaInicio: number } {
+  function calcularDestino(ghostScreenX: number, ghostScreenY: number, duracion: number): { fecha: string; horaInicio: number } {
     // Usar refs para evitar stale closures (RNGH puede no re-adjuntar handlers en cada render)
     const fechas    = fechasSemanaDisplayRef.current;
     const colWidths = dayColWidthsRef.current;
@@ -1014,7 +1018,8 @@ export function HorarioScreen() {
 
     return {
       fecha: fechas[Math.max(0, Math.min(diaIdx, fechas.length - 1))],
-      horaInicio: Math.max(hInicio, Math.min(nuevaHoraInicio, hFin - DURACION_MIN_BLOQUE)),
+      // Tiene que terminar antes de la medianoche: no hay lugar para lo que sigue al otro día.
+      horaInicio: inicioQueEntra(Math.max(hInicio, Math.min(nuevaHoraInicio, hFin - DURACION_MIN_BLOQUE)), duracion),
     };
   }
 
@@ -1023,7 +1028,7 @@ export function HorarioScreen() {
     setCmbPaso(1); setCmbMateriaId(''); setCmbTipoBloque(null); setCmbSubTipo('teorica');
     setCmbSalon(''); setCmbDescripcion(''); setCmbEsGrupal(null); setCmbNombreEval('');
     setCmbPesoEval(''); setCmbGrupoId(null); setCmbNombreGrupo('');
-    setCmbPesoGrupo(''); setCmbNombrePrimeraSubEval('');
+    setCmbPesoGrupo(''); setCmbNombrePrimeraSubEval(''); setCmbError(null);
   }
 
   function snap30(mins: number): number {
@@ -1785,12 +1790,9 @@ export function HorarioScreen() {
                                       }
                                       const ne = e.nativeEvent as unknown as PanGestureHandlerEventPayload;
                                       const ghostTopY = ghostOriginRef.current!.y + ne.translationY;
-                                      const { fecha, horaInicio: nuevoInicio } = calcularDestino(
-                                        ne.absoluteX,
-                                        ghostTopY,
-                                      );
                                       const draft = draftBloqueRef.current!;
                                       const duracion = draft.horaFin - draft.horaInicio;
+                                      const { fecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, duracion);
                                       const bloqueActualizado: BloqueHorario = {
                                         ...draft,
                                         fecha,
@@ -1909,7 +1911,7 @@ export function HorarioScreen() {
                         // Persistencia al soltar una evaluación arrastrada
                         const persistirEval = (nuevoFecha: string, nuevaHora: number, nuevaHoraFin: number | undefined) => {
                           const { guardarMateria: gm } = useStore.getState();
-                          const materia = materiasEnCurso.find(m => m.id === ev.materia.id);
+                          const materia = materias.find(m => m.id === ev.materia.id);
                           if (!materia) return;
                           if (ev.esGrupal) {
                             // actualizar sub-evaluación dentro del grupo
@@ -2124,7 +2126,7 @@ export function HorarioScreen() {
                                     onEnded={(e) => {
                                       const ne = e.nativeEvent as unknown as PanGestureHandlerEventPayload;
                                       const ghostTopY = (ghostOriginRef.current?.y ?? 0) + ne.translationY;
-                                      const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY);
+                                      const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, ev.horaFin !== undefined ? duracion : 0);
                                       persistirEval(destFecha, nuevoInicio, ev.horaFin !== undefined ? nuevoInicio + duracion : undefined);
                                       ghostOriginRef.current   = null;
                                       evalDragDataRef.current  = null;
@@ -3472,7 +3474,7 @@ export function HorarioScreen() {
                           return (
                             <TouchableOpacity
                               key={String(esGrupal)}
-                              onPress={() => { setCmbEsGrupal(esGrupal); setCmbGrupoId(null); }}
+                              onPress={() => { setCmbEsGrupal(esGrupal); setCmbGrupoId(null); setCmbError(null); }}
                               style={{
                                 flex: 1, paddingVertical: 16, borderRadius: 14, alignItems: 'center', gap: 6,
                                 backgroundColor: sel ? ac : tema.fondo,
@@ -3563,6 +3565,33 @@ export function HorarioScreen() {
                               </>
                             )}
 
+                            {/* Datos de la prueba en un grupo que ya existe */}
+                            {grupos.some(g => g.id === cmbGrupoId) && (
+                              <>
+                                <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>NOMBRE (opcional)</Text>
+                                <TextInput
+                                  style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
+                                  value={cmbNombreEval}
+                                  onChangeText={setCmbNombreEval}
+                                  placeholder="Ej: TP 2"
+                                  placeholderTextColor={tema.textoSecundario}
+                                />
+                                {grupos.find(g => g.id === cmbGrupoId)?.reparto === 'individual' && (
+                                  <>
+                                    <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>PESO EN % (obligatorio)</Text>
+                                    <TextInput
+                                      style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14 }}
+                                      value={cmbPesoEval}
+                                      onChangeText={v => setCmbPesoEval(textoConTope(v, 4, 100))}
+                                      placeholder="Ej: 10"
+                                      placeholderTextColor={tema.textoSecundario}
+                                      keyboardType="numeric"
+                                    />
+                                  </>
+                                )}
+                              </>
+                            )}
+
                             {/* Formulario grupo nuevo */}
                             {(cmbGrupoId === 'nuevo' || grupos.length === 0) && (
                               <>
@@ -3602,9 +3631,13 @@ export function HorarioScreen() {
 
                 {/* Footer P2 */}
                 <View style={{ padding: 16, paddingBottom: 16 + safeBottomModal, borderTopWidth: 1, borderTopColor: tema.fondo }}>
+                  {cmbError && (
+                    <Text style={{ color: '#F44336', fontSize: 13, marginBottom: 10 }} accessibilityLiveRegion="polite">{cmbError}</Text>
+                  )}
                   <TouchableOpacity
                     style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: tema.acentoFondo ?? tema.acento }}
                     onPress={() => {
+                      setCmbError(null);
                       if (!modalCrearBloque || !cmbMateriaId || !cmbTipoBloque) return;
                       const { guardarMateria } = useStore.getState();
                       const materia = materiasEnCurso.find(m => m.id === cmbMateriaId);
@@ -3621,7 +3654,7 @@ export function HorarioScreen() {
                         };
                         guardarMateria({ ...materia, bloques: [...(materia.bloques ?? []), nuevoBloque] });
                       } else if (cmbEsGrupal === false) {
-                        if (!cmbPesoEval) return;
+                        if (!parsearDecimal(cmbPesoEval)) return setCmbError('Falta el peso de la evaluación.');
                         const nuevaEval: EvaluacionSimple = {
                           id: newId(), tipo: 'simple', nombre: cmbNombreEval.trim(),
                           pesoEnMateria: parsearDecimal(cmbPesoEval) ?? 0,
@@ -3632,8 +3665,21 @@ export function HorarioScreen() {
                       } else if (cmbEsGrupal === true) {
                         const grupos = materia.evaluaciones.filter((ev): ev is GrupoEvaluacion => ev.tipo === 'grupo');
                         if (cmbGrupoId && cmbGrupoId !== 'nuevo') {
+                          const grupo = grupos.find(g => g.id === cmbGrupoId);
+                          if (!grupo) return;
+                          const individual = grupo.reparto === 'individual';
+                          const peso = parsearDecimal(cmbPesoEval) ?? 0;
+                          if (grupo.subEvaluaciones.length >= 50) return setCmbError('Máximo 50 pruebas por grupo.');
+                          if (individual && !peso) return setCmbError('Falta el peso de la prueba: en este grupo cada una tiene el suyo.');
+                          if (individual && asignadoGrupo(grupo).asignado + peso > grupo.pesoEnMateria + 0.01) {
+                            const libre = Math.max(0, grupo.pesoEnMateria - asignadoGrupo(grupo).asignado);
+                            return setCmbError(libre > 0
+                              ? `Al grupo solo le queda ${fmtNum(libre)}% para repartir.`
+                              : 'El grupo ya tiene repartido todo su %. Cambialo en Editar materia.');
+                          }
                           const nuevoSub: SubEvaluacion = {
-                            id: newId(), nombre: '', tipoNota: 'numero', nota: null,
+                            id: newId(), nombre: cmbNombreEval.trim(), tipoNota: 'numero', nota: null,
+                            ...(individual ? { peso } : {}),
                             notaMaxima: config.notaMaxima,
                             fecha: modalCrearBloque.fecha, hora: modalCrearBloque.horaInicio, horaFin: modalCrearBloque.horaFin ?? undefined,
                           };
@@ -3646,7 +3692,9 @@ export function HorarioScreen() {
                             ),
                           });
                         } else if (cmbGrupoId === 'nuevo' || grupos.length === 0) {
-                          if (!cmbNombreGrupo.trim() || !cmbPesoGrupo || !cmbNombrePrimeraSubEval.trim()) return;
+                          if (!cmbNombreGrupo.trim()) return setCmbError('Falta el nombre del grupo.');
+                          if (!parsearDecimal(cmbPesoGrupo)) return setCmbError('Falta el peso del grupo.');
+                          if (!cmbNombrePrimeraSubEval.trim()) return setCmbError('Falta el nombre de la primera evaluación.');
                           const primeraSub: SubEvaluacion = {
                             id: newId(), nombre: cmbNombrePrimeraSubEval.trim(),
                             tipoNota: 'numero', nota: null, notaMaxima: config.notaMaxima,
@@ -3658,10 +3706,15 @@ export function HorarioScreen() {
                             subEvaluaciones: [primeraSub],
                           };
                           guardarMateria({ ...materia, evaluaciones: [...materia.evaluaciones, nuevoGrupo] });
-                        } else return;
-                      } else return;
+                        } else return setCmbError('Elegí un grupo o creá uno nuevo.');
+                      } else return setCmbError('Elegí si es individual o grupal.');
 
                       setModalCrearBloque(null);
+                      const guardada = useStore.getState().materias.find(m => m.id === materia.id);
+                      const sobra = cmbTipoBloque === 'evaluacion' && guardada ? avisoPeso(guardada.evaluaciones) : null;
+                      if (sobra?.startsWith('Sobran')) {
+                        showAviso('Revisá los porcentajes', `Se guardó, pero las evaluaciones de "${materia.nombre}" pasan del 100%. ${sobra}.`);
+                      }
                     }}
                   >
                     <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Guardar</Text>

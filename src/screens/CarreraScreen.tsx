@@ -19,6 +19,7 @@ import { AgregarMateriaModal } from '../components/AgregarMateriaModal';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
 import { creditosPorTipo, minimosCumplidos } from '../utils/minimosTipo';
+import { sinRuido } from '../utils/decimal';
 import { creditosAcumulados, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo, renumerarMaterias } from '../utils/calculos';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { showAviso } from '../utils/avisos';
@@ -40,6 +41,7 @@ import {
   FRASE_UN_ANIO_RESTANTE, FRASE_DOS_SEMESTRES_RESTANTES,
   FRASE_UN_SEMESTRE_RESTANTE, FRASE_CARRERA_COMPLETA,
 } from '../utils/frases';
+import { hayVentanaAbierta } from '../utils/teclado';
 import { Mostrar, coincideMateria, placeholderBusqueda } from '../utils/busqueda';
 import { FiltrosBusqueda } from '../components/FiltrosBusqueda';
 import { alternarEnLista, contarPorEstado, pasaFiltrosVista, materiasRelacionadas, estadoCuentaComoDisponible, RelacionPrevias } from '../utils/busquedaFiltros';
@@ -49,6 +51,7 @@ import { CadenaPrevias } from '../components/mapa/CadenaPrevias';
 import { CaminoMateria } from '../components/mapa/CaminoMateria';
 import { cadenaDe } from '../utils/mapaPrevias';
 import { periodosTerminadosPendientes, vecesADescontar } from '../utils/periodosExamen';
+import { fmtNum } from '../utils/ayudas';
 
 type Vista = 'carrera' | 'mapa' | 'busqueda';
 const VISTA_LABELS: Record<Vista, string> = {
@@ -68,7 +71,9 @@ export function CarreraScreen() {
   const [vista, setVista] = useState<Vista>('carrera');
   const [semestreActual, setSemestreActual] = useState(1);
   const [filtroEstados, setFiltroEstados] = useState<EstadoMateria[]>([]);
-  const [filtroTipos, setFiltroTipos] = useState<string[]>([]);
+  const [tiposElegidos, setFiltroTipos] = useState<string[]>([]);
+  // Un tipo que se renombró o se borró ya no se puede destildar: deja de filtrar.
+  const filtroTipos = tiposElegidos.filter(t => materias.some(m => normalizarTipo(m.tipoFormacion ?? '') === normalizarTipo(t)));
   const [mostrar, setMostrar] = useState<Mostrar>('todas');
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const [relacionPrevias, setRelacionPrevias] = useState<RelacionPrevias>('previa_de');
@@ -77,6 +82,8 @@ export function CarreraScreen() {
   const chipsSemLayout = React.useRef<Record<number, { x: number; w: number }>>({});
   const [chipsSemAncho, setChipsSemAncho] = useState(0);
   const [materiaPinned, setMateriaPinned] = useState<typeof materias[0] | null>(null);
+  // Lo elegido en Búsqueda es de este perfil: en otro, los números y los tipos son de otras materias.
+  useEffect(() => { setMateriaPinned(null); setFiltroTipos([]); setFiltroEstados([]); }, [perfilActivoId]);
   const { getColor, getLabel, getLabelSingular, getIcono } = useEstadoEstilo();
   const [mostrarQrShare, setMostrarQrShare] = useState(false);
   const [mostrarQrScanner, setMostrarQrScanner] = useState(false);
@@ -93,6 +100,7 @@ export function CarreraScreen() {
 
   const [colaFelicitaciones, setColaFelicitaciones] = useState<{ titulo: string; frase: string }[]>([]);
   const avanceRef = React.useRef<Avance | null>(null);
+  const reglasRef = React.useRef('');
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const scrollRef = React.useRef<any>(null);
@@ -145,7 +153,7 @@ export function CarreraScreen() {
       return false;
     })
     .sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
-  const creditos = listaCreditosMostrados.reduce((acc, m) => acc + m.creditosQueDA, 0);
+  const creditos = sinRuido(listaCreditosMostrados.reduce((acc, m) => acc + m.creditosQueDA, 0));
 
   const exoneradas = materias.filter(m => calcularEstadoFinal(m, config) === 'exonerado').length;
 
@@ -180,8 +188,8 @@ export function CarreraScreen() {
         onToggleCursando={(v) => handleToggleCursandoCard(m, v)}
         resaltar={opciones?.resaltar}
         {...(opciones?.fijable ? {
-          onMarcar: () => { setMateriaPinned(prev => prev?.numero === m.numero ? null : m); avisarTutorial('marcada'); },
-          pinned: materiaPinned?.numero === m.numero,
+          onMarcar: () => { setMateriaPinned(prev => prev?.id === m.id ? null : m); avisarTutorial('marcada'); },
+          pinned: materiaPinned?.id === m.id,
         } : {})}
       />
     );
@@ -211,7 +219,7 @@ export function CarreraScreen() {
     if (Platform.OS !== 'web' || !isFocused || !enSemestre) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea') return;
+      if (tag === 'input' || tag === 'textarea' || hayVentanaAbierta()) return;
       const sems = semestresRef.current;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         setSemestreActual(s => {
@@ -257,7 +265,7 @@ export function CarreraScreen() {
     todas: 'Todas', cursando: getLabel('cursando'), para_cursar: 'Cursar', para_examen: 'Examen',
   };
   const etiquetaRelacion: Record<RelacionPrevias, string> = { previa_de: 'Previa de', sus_previas: 'Sus previas' };
-  const pinnedActual = materiaPinned ? materias.find(x => x.numero === materiaPinned.numero) ?? null : null;
+  const pinnedActual = materiaPinned ? materias.find(x => x.id === materiaPinned.id) ?? null : null;
 
   type SeccionBusqueda = { titulo?: string; lista: Materia[] };
   const resultadoBusqueda = ((): { secciones: SeccionBusqueda[]; total: number; vacio: string; resumen?: string; avisoRelacion?: string } => {
@@ -408,8 +416,12 @@ export function CarreraScreen() {
     })));
     const antes = avanceRef.current;
     avanceRef.current = ahora;
+    // Cambiar las reglas (umbrales) no es exonerar ni dejar de exonerar una materia.
+    const reglas = [config.umbralExoneracion, config.umbralAprobacion, config.umbralPorExamen, config.umbralExamenExoneracion].join('|');
+    const mismasReglas = reglasRef.current === reglas;
+    reglasRef.current = reglas;
     // Primera vez: solo queda anotado, no se muestra nada
-    if (!antes) return;
+    if (!antes || !mismasReglas) return;
 
     const ganados = logrosGanados(antes, ahora);
     const deshechos = logrosDeshechos(antes, ahora);
@@ -586,7 +598,7 @@ export function CarreraScreen() {
 
       {/* Resumen */}
       {(() => {
-        const metaCreditos = materias.reduce((acc, m) => acc + m.creditosQueDA, 0);
+        const metaCreditos = sinRuido(materias.reduce((acc, m) => acc + m.creditosQueDA, 0));
         return (
           <CifrasCarrera
             estilo={config.carreraCifrasEstilo ?? 'simple'}
@@ -1112,7 +1124,7 @@ export function CarreraScreen() {
               Créditos obtenidos
             </Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 10 }}>
-              {listaCreditosMostrados.length} materia{listaCreditosMostrados.length !== 1 ? 's' : ''} · {creditos} créditos
+              {listaCreditosMostrados.length} materia{listaCreditosMostrados.length !== 1 ? 's' : ''} · {fmtNum(creditos)} créditos
             </Text>
 
             {config.usarEstadoAprobado && (
@@ -1164,7 +1176,7 @@ export function CarreraScreen() {
                         {mat.nombre}
                       </Text>
                       <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>
-                        {mat.creditosQueDA} cr
+                        {fmtNum(mat.creditosQueDA)} cr
                       </Text>
                     </View>
                   );
@@ -1173,7 +1185,7 @@ export function CarreraScreen() {
                   return agruparPorTipo(listaCreditosMostrados).map((g, gi) => (
                     <View key={g.tipo ?? '__sin_tipo__'} style={{ marginTop: gi === 0 ? 0 : 10 }}>
                       <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11, fontWeight: '700', marginBottom: 2 }}>
-                        {`${g.tipo ? g.tipo.toUpperCase() : 'SIN TIPO'} · ${g.creditos} cr`}
+                        {`${g.tipo ? g.tipo.toUpperCase() : 'SIN TIPO'} · ${fmtNum(g.creditos)} cr`}
                       </Text>
                       {g.materias.map((mat, idx) => filaCredito(mat, idx, g.materias.length))}
                     </View>

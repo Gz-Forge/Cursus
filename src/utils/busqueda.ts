@@ -14,10 +14,11 @@ export interface Parte {
 /** Sin tildes y en minúsculas, para comparar lo que se escribe con lo guardado. */
 const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** La materia tiene lo buscado en el nombre (sin distinguir tildes ni mayúsculas) o en el número. */
+/** La materia tiene lo buscado en el nombre (sin distinguir tildes, mayúsculas ni el orden de las palabras) o en el número. */
 export function coincideMateria(m: { nombre: string; numero: number }, consulta: string): boolean {
   const q = simple(consulta).trim().replace(/\s+/g, ' ');
-  return simple(m.nombre).replace(/\s+/g, ' ').includes(q) || String(m.numero).includes(q);
+  const nombre = simple(m.nombre);
+  return String(m.numero).includes(q) || q.split(' ').every(p => nombre.includes(p));
 }
 
 /**
@@ -26,7 +27,9 @@ export function coincideMateria(m: { nombre: string; numero: number }, consulta:
  * Consulta vacía → un solo tramo sin resaltar.
  */
 export function partirCoincidencia(texto: string, consulta: string): Parte[] {
-  const q = simple(consulta).trim().replace(/\s+/g, ' ');
+  let q = simple(consulta).trim().replace(/\s+/g, ' ');
+  // Con las palabras en otro orden no está la frase: se resalta la más larga.
+  if (!simple(texto).includes(q)) q = q.split(' ').sort((a, b) => b.length - a.length)[0];
   if (!q) return [{ texto, coincide: false }];
   // Al simplificar puede cambiar el largo: se anota de qué letra del original sale cada una.
   let bajo = '';

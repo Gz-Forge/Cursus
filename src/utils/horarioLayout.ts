@@ -50,6 +50,11 @@ export const PASO_GRILLA_MIN = 15;
 /** Duración mínima de un bloque o evaluación al estirarlo. */
 export const DURACION_MIN_BLOQUE = 15;
 
+/** Inicio más tarde posible para que algo de `duracion` minutos termine a las 24:00 como mucho. */
+export function inicioQueEntra(inicio: number, duracion: number): number {
+  return Math.max(0, Math.min(inicio, 24 * 60 - duracion));
+}
+
 /** Redondea minutos al paso más cercano: 08:07 → 08:00, 08:08 → 08:15. */
 export function ajustarAPaso(minutos: number, paso: number = PASO_GRILLA_MIN): number {
   return Math.round(minutos / paso) * paso;

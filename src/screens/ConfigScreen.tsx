@@ -7,6 +7,8 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
 import { useStore } from '../store/useStore';
 import { showAviso } from '../utils/avisos';
+import { TextoAlSalir } from '../components/TextoAlSalir';
+import { recortarIcono } from '../utils/iconoEstado';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { useTema } from '../theme/ThemeContext';
@@ -650,16 +652,14 @@ export function ConfigScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                         <Text style={{ color: tema.textoSecundario, fontSize: 12, width: 52 }}>Nombre</Text>
                         <View style={{ flex: 1 }}>
-                          <TextInput
+                          <TextoAlSalir
                             style={{
                               flex: 1, backgroundColor: tema.superficie,
                               color: tema.texto, padding: 8, borderRadius: 6,
                               fontSize: 14, borderWidth: 1, borderColor: tema.borde,
                             }}
-                            value={config.estadoNombresPersonalizados?.[estado] ?? ESTADO_NOMBRES[estado]}
-                            onChangeText={v => {
-                              const trimmed = v.trim();
-                              if (!trimmed) return;
+                            valor={config.estadoNombresPersonalizados?.[estado] ?? ESTADO_NOMBRES[estado]}
+                            onValor={trimmed => {
                               actualizarConfig({
                                 estadoNombresPersonalizados: {
                                   ...config.estadoNombresPersonalizados,
@@ -701,7 +701,7 @@ export function ConfigScreen() {
                           }}
                           value={config.estadoIconosPersonalizados?.[estado] ?? ICONOS_DEFAULT[estado]}
                           onChangeText={v => {
-                            const trimmed = v.trim();
+                            const trimmed = recortarIcono(v);
                             actualizarConfig({
                               estadoIconosPersonalizados: {
                                 ...config.estadoIconosPersonalizados,
@@ -1012,8 +1012,16 @@ export function ConfigScreen() {
                 onPress={() => {
                   const t = nuevoTipo.trim();
                   if (!t) return;
-                  const yaExiste = config.tiposFormacion.some(e => normalizarTipo(e) === normalizarTipo(t));
-                  if (!yaExiste) actualizarConfig({ tiposFormacion: [...config.tiposFormacion, t] });
+                  const yaExiste = config.tiposFormacion.find(e => normalizarTipo(e) === normalizarTipo(t));
+                  if (yaExiste) {
+                    showAviso('Ese tipo ya está', `"${yaExiste}" ya está en la lista.`);
+                    return;
+                  }
+                  if (config.tiposFormacion.length >= 50) {
+                    showAviso('Límite alcanzado', 'Máximo 50 tipos de formación.');
+                    return;
+                  }
+                  actualizarConfig({ tiposFormacion: [...config.tiposFormacion, t] });
                   setNuevoTipo('');
                 }}
                 style={{ backgroundColor: tema.acentoFondo ?? tema.acento, padding: 8, borderRadius: 8, justifyContent: 'center' }}

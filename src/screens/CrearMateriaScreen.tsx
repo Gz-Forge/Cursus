@@ -42,7 +42,7 @@ import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
 import { esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
-import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
+import { MAX_SEMESTRE, formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { faltasMaxEfectivas } from '../utils/asistencia';
 import { registrarUso, quitarUltimoUso } from '../utils/oportunidades';
 import { horariosSugeridos, horariosOcupados } from '../utils/horarioSelector';
@@ -695,8 +695,10 @@ export function CrearMateriaScreen() {
             label="Semestre"
             texto={semestreStr}
             min={1}
+            max={MAX_SEMESTRE}
             error={camposError.semestre}
-            onTexto={v => {
+            onTexto={t => {
+              const v = textoConTope(t, 0, MAX_SEMESTRE);
               setSemestreStr(v);
               const n = parseInt(v, 10);
               if (!isNaN(n) && n >= 1) {

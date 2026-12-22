@@ -88,6 +88,7 @@ export function restaurarMateria(actuales: Materia[], antes: Materia[], borrada:
   const vuelta: Materia = {
     ...borrada,
     numero,
+    colorBase: borrada.colorBase ?? borrada.numero,
     ...cambiarPrevias(borrada, n => numeroDe.get(idDe.get(n) ?? '')),
   };
   const mismas = (a: Pick<Materia, 'previasNecesarias' | 'previasOpciones' | 'previasSimultaneas'>, b: typeof a) => {

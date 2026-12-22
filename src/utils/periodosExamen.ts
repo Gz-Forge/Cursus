@@ -14,9 +14,11 @@ export function claveFecha(f: string): string {
   return RE_DDMM.test(f) ? `${f.slice(3, 5)}-${f.slice(0, 2)}` : f;
 }
 
-/** Fecha ISO de una fecha de período. Con ciclo, 'DD-MM' + año => 'YYYY-MM-DD'. */
+/** Fecha ISO de una fecha de período. Con ciclo, 'DD-MM' + año => 'YYYY-MM-DD' (29/02 pasa a 28/02 si el año no lo tiene). */
 export function fechaPeriodoAIso(f: string, ciclo: boolean, anio: number | string): string {
-  return ciclo && RE_DDMM.test(f) ? `${anio}-${f.slice(3, 5)}-${f.slice(0, 2)}` : f;
+  if (!ciclo || !RE_DDMM.test(f)) return f;
+  const iso = `${anio}-${f.slice(3, 5)}-${f.slice(0, 2)}`;
+  return f === '29-02' && !esIsoValida(iso) ? `${anio}-02-28` : iso;
 }
 
 export function finAIso(fin: string, ciclo: boolean, anio: number | string): string {
@@ -49,11 +51,7 @@ export function finVigente(p: PeriodoExamen, ciclo: boolean, hoyIso: string): st
 export function periodoSinCiclo(p: PeriodoExamen, hoyIso: string): PeriodoExamen {
   if (!RE_DDMM.test(p.inicio) || !RE_DDMM.test(p.fin)) return p;
   const anio = parseInt(hoyIso.slice(0, 4), 10);
-  const conAnio = (f: string, a: number) => {
-    const iso = fechaPeriodoAIso(f, true, a);
-    const existe: boolean = esIsoValida(iso);
-    return existe ? iso : iso.replace(/29$/, '28'); // 29/02 en un año no bisiesto
-  };
+  const conAnio = (f: string, a: number) => fechaPeriodoAIso(f, true, a);
   const cruza = cruzaAnio(p, true) ? 1 : 0;
   const en = (a: number) => ({ inicio: conAnio(p.inicio, a), fin: conAnio(p.fin, a + cruza) });
   return [anio - 1, anio].map(en).find(x => x.fin >= hoyIso) ?? en(anio + 1);
@@ -82,9 +80,9 @@ export function migrarPeriodosExamen(config: Config): Partial<Config> | null {
 }
 
 /**
- * ISO del `fin` de cada período ya terminado (fin <= hoy) que todavía no está en `fechasEjecutadas`.
+ * ISO del `fin` de cada período ya terminado (fin < hoy: el último día todavía se puede dar examen) que todavía no está en `fechasEjecutadas`.
  * Con ciclo se usa el año de `hoyIso` y, si se sabe hasta cuándo se revisó, también los que terminaron
- * después de ese día aunque sean de otro año. Sin repetidos, en el orden de la configuración.
+ * ese día o después aunque sean de otro año. Sin repetidos, en el orden de la configuración.
  */
 export function periodosTerminadosPendientes(config: Config, hoyIso: string): string[] {
   const ciclo = config.examenRepetirCiclo ?? false;
@@ -92,13 +90,16 @@ export function periodosTerminadosPendientes(config: Config, hoyIso: string): st
   const desde = config.examenRevisadoHasta;
   const out: string[] = [];
   const agregar = (iso: string) => {
-    if (iso <= hoyIso && !ejecutadas.includes(iso) && !out.includes(iso)) out.push(iso);
+    // Antes el fin 29/02 se anotaba así aunque el año no lo tuviera.
+    const yaDescontado = ejecutadas.includes(iso) || (iso.endsWith('-02-28') && ejecutadas.includes(iso.replace(/28$/, '29')));
+    if (iso < hoyIso && !yaDescontado && !out.includes(iso)) out.push(iso);
   };
   for (const p of config.periodosExamen ?? []) {
     if (ciclo && desde) {
       for (let a = parseInt(desde.slice(0, 4), 10); a <= parseInt(hoyIso.slice(0, 4), 10); a++) {
         const iso = finAIso(p.fin, ciclo, a);
-        if (iso > desde) agregar(iso);
+        // El que terminaba el mismo día de la revisión estaba en curso: recién cuenta ahora.
+        if (iso >= desde) agregar(iso);
       }
     }
     agregar(finVigente(p, ciclo, hoyIso));
@@ -113,7 +114,7 @@ export function periodosTerminadosPendientes(config: Config, hoyIso: string): st
 export function vecesADescontar(config: Config, pendientes: string[]): number {
   if (pendientes.length === 0) return 0;
   const desde = config.examenRevisadoHasta;
-  return Math.max(1, desde ? pendientes.filter(f => f > desde).length : 0);
+  return Math.max(1, desde ? pendientes.filter(f => f >= desde).length : 0);
 }
 
 /**

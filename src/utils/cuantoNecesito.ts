@@ -166,7 +166,9 @@ export const porcentajeNecesario = (frac: number): number => haciaArriba(frac * 
 /** Nota mínima en la escala propia de la evaluación: "73%" o "36,7 / 50". */
 export function enEscala(frac: number, item: Pick<ItemNota, 'tipoNota' | 'notaMaxima'>): string {
   if (item.tipoNota === 'porcentaje') return `${porcentajeNecesario(frac)}%`;
-  return `${fmtNum(haciaArriba(frac * item.notaMaxima, 1), 1)} / ${fmtNum(item.notaMaxima, 1)}`;
+  // Nunca más que el máximo: con 7,25 pedía "7,3 / 7,3".
+  const nota = Math.min(item.notaMaxima, haciaArriba(frac * item.notaMaxima, 1));
+  return `${fmtNum(nota)} / ${fmtNum(item.notaMaxima)}`;
 }
 
 /** Paso del deslizador: 1 para porcentaje; 0,5 con escala numérica hasta 20; 1 si es mayor. */
@@ -210,7 +212,8 @@ export function completarLoJusto(U: number, obtenido: number, filas: FilaSimulad
   const n = pesoLibre > 0 ? (U - base) / pesoLibre : (U - base <= 0 ? 0 : Infinity);
   const clamp = Math.max(0, Math.min(1, n));
   const valores = filas.map(f => (f.fijo ? f.valor : redondearArriba(clamp, f.item)));
-  if (n > 1) return { valores, estado: 'noSeLlega', maximo: base + pesoLibre };
-  if (n <= 0) return { valores, estado: 'yaLlega' };
+  // Con tolerancia: 1,0000000001 es el ruido de los decimales, no que falte nota.
+  if (n > 1 + 1e-9) return { valores, estado: 'noSeLlega', maximo: base + pesoLibre };
+  if (n <= 1e-9) return { valores, estado: 'yaLlega' };
   return { valores, estado: 'ok' };
 }

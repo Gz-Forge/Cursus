@@ -1,5 +1,6 @@
 import { BloqueHorario, Config, Materia, TipoBloque } from '../types';
 import { sumarDias } from './calendario';
+import { nombreEvaluacion } from './vistaMes';
 
 /**
  * Exportación a calendario (.ics, RFC 5545) — 2.0.5. Funciones puras.
@@ -130,10 +131,10 @@ function eventosDeMateria(m: Materia, { incluirEvaluaciones, nombresTipo }: Opci
   if (incluirEvaluaciones) {
     for (const ev of m.evaluaciones ?? []) {
       if (ev.tipo === 'simple') {
-        if (ev.fecha) out.push(eventoDeEvaluacion(m, ev.id, ev.nombre, ev.fecha, ev.hora, ev.horaFin, ev.salon));
+        if (ev.fecha) out.push(eventoDeEvaluacion(m, ev.id, nombreEvaluacion(ev.nombre), ev.fecha, ev.hora, ev.horaFin, ev.salon));
       } else {
         for (const s of ev.subEvaluaciones ?? []) {
-          if (s.fecha) out.push(eventoDeEvaluacion(m, s.id, `${ev.nombre} · ${s.nombre}`, s.fecha, s.hora, s.horaFin, s.salon));
+          if (s.fecha) out.push(eventoDeEvaluacion(m, s.id, nombreEvaluacion(ev.nombre, s.nombre), s.fecha, s.hora, s.horaFin, s.salon));
         }
       }
     }

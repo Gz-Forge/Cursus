@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
+import { fmtNum } from '../utils/ayudas';
 import { AnilloProgreso } from './AnilloProgreso';
 
 export interface Cifra {
@@ -24,8 +25,8 @@ export function CifrasCarrera({ cifras, estilo, fondo }: Props) {
 
   const numero = (valor: number, meta?: number) => (
     <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-      <Text style={{ color: tema.texto, fontSize: 24, fontWeight: '700' }}>{valor}</Text>
-      {meta !== undefined && <Text style={{ color: tema.textoSecundario, fontSize: 12, marginLeft: 2 }}>{`/${meta}`}</Text>}
+      <Text style={{ color: tema.texto, fontSize: 24, fontWeight: '700' }}>{fmtNum(valor)}</Text>
+      {meta !== undefined && <Text style={{ color: tema.textoSecundario, fontSize: 12, marginLeft: 2 }}>{`/${fmtNum(meta)}`}</Text>}
     </View>
   );
 
@@ -45,7 +46,7 @@ export function CifrasCarrera({ cifras, estilo, fondo }: Props) {
         >
           {estilo === 'anillo' && meta !== undefined ? (
             <AnilloProgreso pct={pctDe(valor, meta)} tamano={56} grosor={5} color={colAcento} colorFondo={tema.borde}>
-              <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700' }}>{valor}</Text>
+              <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700' }}>{fmtNum(valor)}</Text>
             </AnilloProgreso>
           ) : numero(valor, estilo === 'meta' ? meta : undefined)}
           {estilo === 'meta' && meta !== undefined && (

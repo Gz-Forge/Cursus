@@ -46,6 +46,9 @@ export function textoEditableDecimal(texto: string, maxDecimales = 2): string {
   return (entera === '' ? '0' : entera) + ',' + dec;
 }
 
+/** Semestre más alto que se acepta: 20 años. */
+export const MAX_SEMESTRE = 40;
+
 /** Como `textoEditableDecimal`, pero lo que pasa de `tope` queda en el tope: el campo no muestra algo que no se guarda. */
 export function textoConTope(texto: string, maxDecimales: number, tope: number): string {
   const limpio = textoEditableDecimal(texto, maxDecimales);

@@ -346,6 +346,12 @@ export function materiasDisponibles(materias: Materia[], config: Config): number
     .map(m => m.numero);
 }
 
+/** `colorBase` de una materia que pasa a tener `numero`; no hace falta guardarlo si es el mismo. */
+const colorFijo = (m: Materia, numero: number, previa: Materia | undefined): Pick<Materia, 'colorBase'> => {
+  const base = previa?.colorBase ?? m.colorBase ?? previa?.numero;
+  return { colorBase: base === numero ? undefined : base };
+};
+
 export function renumerarMaterias(materias: Materia[], guardada: Materia): Materia[] {
   const actual = materias.find(m => m.id === guardada.id);
   const esNueva = !actual;
@@ -374,6 +380,8 @@ export function renumerarMaterias(materias: Materia[], guardada: Materia): Mater
   const remapped = sorted.map((m, i) => ({
     ...m,
     numero: i + 1,
+    // El color por defecto salía del número: se queda con el que ya tenía.
+    ...colorFijo(m, i + 1, m.id === materiaGuardada.id ? actual : m),
     // Un número que no es de nadie se quita: si no, la próxima materia que lo reciba pasaría a ser previa.
     ...cambiarPrevias(m, n => mapaNumeros.get(n)),
     esPreviaDe: [] as number[],
@@ -399,6 +407,7 @@ export function renumerarMaterias(materias: Materia[], guardada: Materia): Mater
 export function conNumerosDe(form: Materia, guardada: Materia): Materia {
   const campos = (m: Materia) => ({
     numero: m.numero,
+    colorBase: m.colorBase,
     previasNecesarias: m.previasNecesarias,
     previasOpciones: m.previasOpciones,
     previasSimultaneas: m.previasSimultaneas,
@@ -442,7 +451,7 @@ export function resumenSemestre(materias: Materia[], config: Config): ResumenSem
   const creditos = cuenta === 'exonerados_aprobados' && contarAprobado
     ? creditosExo + creditosApr
     : creditosExo;
-  return { conteo, total, completadas, pct, creditos, creditosTotal };
+  return { conteo, total, completadas, pct, creditos: sinRuido(creditos), creditosTotal: sinRuido(creditosTotal) };
 }
 
 /** % de avance para mostrar. Redondea, pero solo dice 100% si no falta nada. */
@@ -483,7 +492,7 @@ export function agruparPorTipo(materias: Materia[]): GrupoTipo[] {
       mapa.set(clave, g);
     }
     g.materias.push(m);
-    g.creditos += m.creditosQueDA;
+    g.creditos = sinRuido(g.creditos + m.creditosQueDA);
   }
   const grupos = Array.from(mapa.values());
   const conTipo = grupos

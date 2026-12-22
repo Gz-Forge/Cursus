@@ -22,6 +22,10 @@ export interface EvaluacionDelDia {
 type ConfigPeriodos = Pick<Config, 'periodosExamen' | 'examenRepetirCiclo'>;
 
 /** Todas las evaluaciones con fecha (simples y pruebas de grupos), de una lista plana. */
+/** "Prácticos · TP 1". El nombre es opcional: sin él dice "Evaluación" en vez de dejar el lugar vacío. */
+export const nombreEvaluacion = (...partes: (string | undefined)[]): string =>
+  partes.map(p => p?.trim()).filter(Boolean).join(' · ') || 'Evaluación';
+
 function listarEvaluacionesConFecha(materias: Materia[]): EvaluacionDelDia[] {
   const out: EvaluacionDelDia[] = [];
   for (const m of materias) {
@@ -29,7 +33,7 @@ function listarEvaluacionesConFecha(materias: Materia[]): EvaluacionDelDia[] {
       const base = { materiaId: m.id, materiaNombre: m.nombre, materiaNumero: m.numero };
       if (ev.tipo === 'simple') {
         if (!ev.fecha) continue;
-        out.push({ ...base, evaluacionId: ev.id, nombre: ev.nombre, fecha: ev.fecha, hora: ev.hora, horaFin: ev.horaFin, salon: ev.salon });
+        out.push({ ...base, evaluacionId: ev.id, nombre: nombreEvaluacion(ev.nombre), fecha: ev.fecha, hora: ev.hora, horaFin: ev.horaFin, salon: ev.salon });
       } else {
         for (const sub of ev.subEvaluaciones ?? []) {
           if (!sub.fecha) continue;
@@ -37,7 +41,7 @@ function listarEvaluacionesConFecha(materias: Materia[]): EvaluacionDelDia[] {
             ...base,
             evaluacionId: sub.id,
             grupoId: ev.id,
-            nombre: `${ev.nombre} · ${sub.nombre}`,
+            nombre: nombreEvaluacion(ev.nombre, sub.nombre),
             fecha: sub.fecha,
             hora: sub.hora,
             horaFin: sub.horaFin,
@@ -154,7 +158,7 @@ export const COLORES_MATERIA_DEFAULT = [
  * Para evaluaciones conviene pasar 'parcial', igual que el horario.
  */
 export function colorDeMateria(
-  materia: Pick<Materia, 'id' | 'numero'>,
+  materia: Pick<Materia, 'id' | 'numero' | 'colorBase'>,
   config: Pick<Config, 'coloresHorario'>,
   tipo?: TipoBloque,
 ): ColorBloque {
@@ -167,7 +171,7 @@ export function colorDeMateria(
       }
     }
   }
-  return { fondo: COLORES_MATERIA_DEFAULT[(materia.numero ?? 0) % COLORES_MATERIA_DEFAULT.length], texto: '#ffffff' };
+  return { fondo: COLORES_MATERIA_DEFAULT[(materia.colorBase ?? materia.numero ?? 0) % COLORES_MATERIA_DEFAULT.length], texto: '#ffffff' };
 }
 
 

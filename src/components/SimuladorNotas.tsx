@@ -27,7 +27,7 @@ interface Fila { valor: number; fijo: boolean }
 type Aviso = { tipo: 'noSeLlega' | 'sinLibres' | 'yaLlega'; texto: string } | null;
 
 const valorTexto = (item: ItemNota, v: number) =>
-  item.tipoNota === 'porcentaje' ? `${Math.round(v)}%` : `${fmtNum(v, 1)} / ${fmtNum(item.notaMaxima, 1)}`;
+  item.tipoNota === 'porcentaje' ? `${Math.round(v)}%` : `${fmtNum(v)} / ${fmtNum(item.notaMaxima)}`;
 
 const unir = (nombres: string[]) =>
   nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;

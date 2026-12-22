@@ -27,6 +27,8 @@ export const perfilesALaVista = <T extends ConMarca>(ps: T[], activoId: string):
 export const hayLugarParaPerfil = (ps: ConMarca[]): boolean => perfilesPropios(ps).length < MAX_PERFILES;
 
 const KEY_META = '@tabla_cursos_perfiles_meta';
+/** Segunda copia de la lista de perfiles (nombres, activo y cuál es el del tutorial), por si se pierde la primera. */
+const KEY_META_RESPALDO = '@tabla_cursos_meta_respaldo';
 const KEY_LEGACY = '@tabla_cursos_state';
 const PREFIJO_PERFIL = '@tabla_cursos_perfil_';
 const keyPerfil = (id: string) => `${PREFIJO_PERFIL}${id}`;
@@ -66,7 +68,16 @@ function desmarcarDanado(id: string) {
 /** Guarda el texto original aparte y desbloquea el perfil. Si no se puede guardar aparte, falla y sigue bloqueado. */
 export async function apartarPerfilDanado(id: string): Promise<void> {
   const raw = danados.get(id);
-  if (raw) await storage.setItem(keyDanado(id), raw);
+  if (raw) {
+    // Si ya había uno apartado no se pisa: puede ser el que tenía todo.
+    let clave = keyDanado(id);
+    for (let n = 2; ; n++) {
+      const previo = await storage.getItem(clave);
+      if (previo === null || previo === raw) break;
+      clave = `${keyDanado(id)}_${n}`;
+    }
+    await storage.setItem(clave, raw);
+  }
   desmarcarDanado(id);
 }
 
@@ -140,7 +151,10 @@ const CONFIG_DEFAULT_PARCIAL = {
  */
 export async function migrarSiNecesario(): Promise<void> {
   const metaRaw = await storage.getItem(KEY_META);
-  if (metaRaw) return; // ya migrado, nada que hacer
+  if (metaRaw) { // ya migrado
+    if (interpretarMeta(metaRaw)) await respaldarMeta(metaRaw);
+    return;
+  }
 
   // Se perdió la lista de perfiles pero los perfiles están: reconstruirla, nunca pisarlos.
   const recuperada = await reconstruirMeta();
@@ -182,7 +196,19 @@ async function reconstruirMeta(): Promise<PerfilesMeta | null> {
     .map(k => k.slice(PREFIJO_PERFIL.length))
     .sort();
   if (ids.length === 0) return null;
-  return { activoId: ids[0], perfiles: ids.map((id, i) => ({ id, nombre: `Perfil ${i + 1}` })) };
+  // Con el respaldo vuelven los nombres, el orden, el activo y la marca del tutorial.
+  const raw = await storage.getItem(KEY_META_RESPALDO).catch(() => null);
+  const respaldo = raw ? interpretarMeta(raw) : null;
+  const conocidos = (respaldo?.perfiles ?? []).filter(p => ids.includes(p.id));
+  const nuevos = ids.filter(id => !conocidos.some(p => p.id === id));
+  const perfiles = [...conocidos, ...nuevos.map((id, i) => ({ id, nombre: `Perfil ${conocidos.length + i + 1}` }))];
+  const activoId = respaldo && ids.includes(respaldo.activoId) ? respaldo.activoId : perfiles[0].id;
+  return { ...respaldo, activoId, perfiles };
+}
+
+/** Si falla no importa: la lista principal ya se guardó. */
+async function respaldarMeta(texto: string): Promise<void> {
+  try { await storage.setItem(KEY_META_RESPALDO, texto); } catch { /* sin respaldo */ }
 }
 
 function interpretarMeta(raw: string): PerfilesMeta | null {
@@ -213,7 +239,9 @@ export async function cargarMeta(): Promise<PerfilesMeta> {
 }
 
 export async function guardarMeta(meta: PerfilesMeta): Promise<void> {
-  await storage.setItem(KEY_META, JSON.stringify(meta));
+  const texto = JSON.stringify(meta);
+  await storage.setItem(KEY_META, texto);
+  await respaldarMeta(texto);
 }
 
 /** Lee un perfil. Si está dañado o falta su contenido devuelve uno vacío, lo marca y bloquea los guardados sobre él. */

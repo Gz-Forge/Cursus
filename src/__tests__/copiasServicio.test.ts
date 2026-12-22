@@ -130,8 +130,9 @@ test.each([undefined, '{', '{"perfiles":[]}'])('lista de perfiles perdida (%p): 
   await guardador.vaciar();
   if (meta === undefined) mockMem.delete(META); else mockMem.set(META, meta);
   await useStore.getState().cargar();
-  expect(useStore.getState().perfiles).toHaveLength(2);
-  expect(nombres()).toEqual(['A']);
+  // Con el respaldo de la lista vuelven los nombres y el perfil en el que estaba.
+  expect(useStore.getState().perfiles.map(p => p.nombre)).toEqual(['Perfil 1', 'Dos']);
+  expect(nombres()).toEqual(['D']);
 });
 
 test('si falla el guardado avisa, y al recuperarse guarda lo último', async () => {
