@@ -8,6 +8,9 @@ import {
   evaluacionesPorDia, MAX_PUNTOS_MES, periodoQueContiene, textoPeriodo,
 } from '../utils/vistaMes';
 import { hexOpacity } from '../utils/useFondoPantalla';
+import { estadoA11y } from '../utils/estadoA11y';
+import { contar } from '../utils/cantidad';
+import { rielApagado, textoSobre } from '../theme/contraste';
 
 const DIAM_PUNTO = 8;
 const DIAM_TORTA = 14;
@@ -171,7 +174,8 @@ export function VistaMesHorario({
                   activeOpacity={0.7}
                   onPress={() => tocarDia(iso)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${parseInt(iso.slice(8, 10), 10)}/${iso.slice(5, 7)}, ${cantCl} clases${ocultarEvaluaciones ? '' : `, ${cantEv} evaluaciones`}. Doble toque para ver la semana.`}
+                  {...estadoA11y({ selected: esSel })}
+                  accessibilityLabel={`${parseInt(iso.slice(8, 10), 10)}/${iso.slice(5, 7)}, ${contar(cantCl, 'clase', 'clases')}${ocultarEvaluaciones ? '' : `, ${contar(cantEv, 'evaluación', 'evaluaciones')}`}. Doble toque para ver la semana.`}
                   style={{
                     flex: 1, height: ALTO_CELDA, margin: 1, borderRadius: 8, borderWidth: 1.5,
                     borderColor: esHoy ? acento : 'transparent', backgroundColor: fondo,
@@ -203,15 +207,15 @@ export function VistaMesHorario({
         <TouchableOpacity
           onPress={onTogglePeriodos}
           accessibilityRole="switch"
-          accessibilityState={{ checked: mostrarPeriodos }}
+          {...estadoA11y({ checked: mostrarPeriodos })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 4 }}
         >
           <View style={{
             width: 34, height: 20, borderRadius: 10, padding: 2,
-            backgroundColor: mostrarPeriodos ? acento : tema.borde,
+            backgroundColor: mostrarPeriodos ? acento : rielApagado(tema.borde),
             alignItems: mostrarPeriodos ? 'flex-end' : 'flex-start',
           }}>
-            <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' }} />
+            <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: mostrarPeriodos ? textoSobre(acento) : '#fff' }} />
           </View>
           <Text style={{ color: tema.texto, fontSize: 12 }}>Mostrar períodos de examen</Text>
         </TouchableOpacity>

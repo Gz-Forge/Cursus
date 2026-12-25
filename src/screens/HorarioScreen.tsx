@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { naranjaAviso, rielApagado, textoSobre } from '../theme/contraste';
+import { altoAsa } from '../utils/horarioSelector';
+import { useAtras } from '../hooks/useAtras';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Platform, Animated, TextInput, KeyboardAvoidingView } from 'react-native';
@@ -20,14 +23,14 @@ import { BloqueHorario, EvaluacionSimple, GrupoEvaluacion, Materia, SubEvaluacio
 import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
 import {
   exportarJSONMultiMateria, generarEjemploJSON, compartirArchivo,
-  parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques,
+  parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques, bloquesDeFilas,
   parsearCSV, leerICS, expandirEventosICS,
   generarEjemploCSV, generarEjemploTexto,
   type FilaParseada,
 } from '../utils/horarioImportExport';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
+import { escribirFechaFiltro, esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
 import { fmtNum } from '../utils/ayudas';
 import { focoEnBoton, hayVentanaAbierta } from '../utils/teclado';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
@@ -49,6 +52,9 @@ import {
   type TapGestureHandlerStateChangeEvent,
 } from 'react-native-gesture-handler';
 import { CampoSalon } from '../components/CampoSalon';
+import { estadoA11y } from '../utils/estadoA11y';
+import { copiarConAviso } from '../utils/copiar';
+import { contar, materiasTxt } from '../utils/cantidad';
 
 const DIAS_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -359,6 +365,17 @@ export function HorarioScreen() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [cardEnEdicion]);
 
+  // "Atrás" del teléfono: termina de editar el bloque, igual que tocar afuera
+  useAtras(cardEnEdicion !== null || evalEnDrag !== null, () => {
+    setCardEnEdicion(null);
+    setDraftBloque(null);
+    setEvalEnDrag(null);
+    setGhostPos(null);
+    ghostOriginRef.current   = null;
+    evalDragDataRef.current  = null;
+    persistirEvalRef.current = null;
+  });
+
   const irAHoyMesRef = React.useRef<(() => void) | null>(null);
   // ← → / A D para navegar entre semanas y Espacio para ir a hoy (escritorio, punto 86)
   React.useEffect(() => {
@@ -396,7 +413,6 @@ export function HorarioScreen() {
     const blockEl = cardRefs.current.get(cardEnEdicion) as unknown as HTMLElement | null;
     if (!blockEl) return;
 
-    const HANDLE_H = 16;
 
     const handleBlockPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
@@ -422,10 +438,10 @@ export function HorarioScreen() {
 
       webDragStartRef.current = { x: e.clientX, y: e.clientY };
 
-      if (relY < HANDLE_H) {
+      if (relY < altoAsa(rect.height, 'arriba')) {
         resizeStartRef.current = { horaInicio: draft.horaInicio, horaFin: draft.horaFin };
         webDragModeRef.current = 'resize-top';
-      } else if (relY > rect.height - HANDLE_H) {
+      } else if (relY > rect.height - altoAsa(rect.height, 'abajo')) {
         resizeStartRef.current = { horaInicio: draft.horaInicio, horaFin: draft.horaFin };
         webDragModeRef.current = 'resize-bottom';
       } else {
@@ -538,7 +554,6 @@ export function HorarioScreen() {
     const evalEl = cardRefs.current.get(evalEnDrag) as unknown as HTMLElement | null;
     if (!evalEl) return;
 
-    const HANDLE_H = 16;
 
     const handleEvalPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
@@ -561,11 +576,11 @@ export function HorarioScreen() {
 
       webDragStartRef.current = { x: e.clientX, y: e.clientY };
 
-      if (relY < HANDLE_H) {
+      if (relY < altoAsa(rect.height, 'arriba')) {
         const data = evalDragDataRef.current;
         if (data) resizeStartRef.current = { horaInicio: data.horaI, horaFin: data.horaI + data.duracion };
         webDragModeRef.current = 'resize-top';
-      } else if (relY > rect.height - HANDLE_H) {
+      } else if (relY > rect.height - altoAsa(rect.height, 'abajo')) {
         const data = evalDragDataRef.current;
         if (data) resizeStartRef.current = { horaInicio: data.horaI, horaFin: data.horaI + data.duracion };
         webDragModeRef.current = 'resize-bottom';
@@ -700,7 +715,7 @@ export function HorarioScreen() {
       const elegidas = materias.filter(m => seleccionadas.has(m.id));
       if (elegidas.length === 0) return;
       if (formatoExport === 'ics') {
-        await compartirArchivo('horarios.ics', generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) }), 'text/calendar');
+        await compartirArchivo('horarios.ics', generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId }), 'text/calendar');
       } else {
         await compartirArchivo('horarios.json', exportarJSONMultiMateria(elegidas), 'application/json');
       }
@@ -715,7 +730,7 @@ export function HorarioScreen() {
       const elegidas = materias.filter(m => seleccionadas.has(m.id));
       if (elegidas.length === 0) return;
       if (formatoExport === 'ics') {
-        await Clipboard.setStringAsync(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) }));
+        await Clipboard.setStringAsync(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId }));
         showAviso('Copiado', 'El calendario (.ics) fue copiado al portapapeles.');
       } else {
         await Clipboard.setStringAsync(exportarJSONMultiMateria(elegidas));
@@ -961,7 +976,7 @@ export function HorarioScreen() {
     const configurado = config.coloresHorario?.[materiaId]?.[tipo];
     if (configurado) return configurado;
     const mat = materias.find(m => m.id === materiaId);
-    const fondo = COLORES_MATERIA_DEFAULT[(mat?.colorBase ?? mat?.numero ?? 0) % COLORES_MATERIA_DEFAULT.length];
+    const fondo = COLORES_MATERIA_DEFAULT[Math.abs(Math.round(mat?.colorBase ?? mat?.numero ?? 0)) % COLORES_MATERIA_DEFAULT.length];
     return { fondo, texto: '#ffffff' };
   };
   const sigla = (tipo: BloqueHorario['tipo']): string => {
@@ -1064,8 +1079,10 @@ export function HorarioScreen() {
   ].filter(Boolean).join(' · ');
   const notaPrevia = parsearDecimal(modalNotaStr);
   const maxPrevio = modalTipoNota === 'porcentaje' ? 100 : (parsearDecimal(modalNotaMaxStr) ?? NaN);
-  const aportePrevio = evalEdicionRapida && notaPrevia !== null && maxPrevio > 0
-    ? (notaPrevia / maxPrevio) * evalEdicionRapida.peso
+  // Lo mismo que se va a guardar: una nota mayor al máximo queda en el máximo.
+  const notaAGuardar = maxPrevio > 0 ? ajustarNota(notaPrevia, maxPrevio) : null;
+  const aportePrevio = evalEdicionRapida && notaAGuardar !== null
+    ? (notaAGuardar / maxPrevio) * evalEdicionRapida.peso
     : null;
 
   const cambiarTipoNotaModal = (nuevo: TipoNota) => {
@@ -1148,11 +1165,11 @@ export function HorarioScreen() {
             ref={ancla(`ver-${v}`)}
             onPress={() => cambiarVista(v)}
             accessibilityRole="button"
-            accessibilityState={{ selected: activo }}
+            {...estadoA11y({ selected: activo })}
             accessibilityLabel={v === 'semana' ? 'Vista semana' : 'Vista mes'}
             style={{ paddingHorizontal: 12, paddingVertical: 3, backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
           >
-            <Text style={{ fontSize: 11, fontWeight: '600', color: activo ? '#fff' : tema.textoSecundario }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: activo ? tema.sobreAcento : tema.textoSecundario }}>
               {v === 'semana' ? 'Semana' : 'Mes'}
             </Text>
           </TouchableOpacity>
@@ -1222,14 +1239,14 @@ export function HorarioScreen() {
           return;
         }
         const maxParsed = parsearDecimal(modalNotaMaxStr);
-        if (modalTipoNota !== 'porcentaje' && maxParsed === 0) {
+        if (modalTipoNota !== 'porcentaje' && !maxParsed) {
           setModalTab('nota');
-          showAviso('Máximo inválido', 'El máximo tiene que ser mayor a 0.');
+          showAviso('Máximo inválido', 'Escribí sobre cuánto es la nota: un número mayor a 0.');
           return;
         }
         const maxVal = modalTipoNota === 'porcentaje'
           ? 100
-          : (maxParsed === null ? 10 : Math.min(9999, Math.max(0.01, maxParsed)));
+          : Math.min(9999, Math.max(0.01, maxParsed ?? 0));
         const camposNota = { tipoNota: modalTipoNota, nota: ajustarNota(notaVal, maxVal), notaMaxima: maxVal };
         const patchEval = (evs: typeof materia.evaluaciones): typeof materia.evaluaciones =>
           evs.map(ev => {
@@ -1260,12 +1277,13 @@ export function HorarioScreen() {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: surfaceBg, paddingHorizontal: 14, paddingVertical: 8,
         borderBottomWidth: 1, borderBottomColor: tema.borde,
-        justifyContent: Platform.OS === 'web' ? undefined : 'space-between',
+        // En la web, si no entran en un renglón, los botones pasan abajo.
+        ...(Platform.OS === 'web' ? { flexWrap: 'wrap', justifyContent: 'center', rowGap: 8 } : { justifyContent: 'space-between' }),
       }}>
         {Platform.OS === 'web' ? (
           <>
             {/* Nav: ocupa el espacio disponible y centra su contenido */}
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <View style={{ flexGrow: 1, flexBasis: 230, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={vista === 'mes' ? 'Mes anterior' : 'Semana anterior'} onPress={navAnterior}>
                 <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 22 }}>◀</Text>
               </TouchableOpacity>
@@ -1404,13 +1422,13 @@ export function HorarioScreen() {
               const esHoy = fecha === hoyIso;
               return (
                 <View key={fecha} style={{ width: dayColWidths[i], alignItems: 'center' }}>
-                  <Text style={{ color: esHoy ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontSize: 10, fontWeight: '700' }}>
-                    {Platform.OS === 'web'
+                  <Text maxFontSizeMultiplier={1.4} style={{ color: esHoy ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontSize: 10, fontWeight: '700' }}>
+                    {Platform.OS === 'web' && dayColWidths[i] >= 60
                       ? DIAS_LARGO[new Date(fecha + 'T12:00:00').getDay()]
                       : DIAS_CORTO[new Date(fecha + 'T12:00:00').getDay()]}
                   </Text>
-                  <Text style={{
-                    color: esHoy ? '#fff' : tema.textoSecundario, fontSize: 9,
+                  <Text maxFontSizeMultiplier={1.4} style={{
+                    color: esHoy ? tema.sobreAcento : tema.textoSecundario, fontSize: 9,
                     backgroundColor: esHoy ? (tema.acentoFondo ?? tema.acento) : undefined,
                     borderRadius: 8, paddingHorizontal: 3,
                   }}>
@@ -1465,7 +1483,7 @@ export function HorarioScreen() {
         >
           {horas.map(h => (
             <View key={h} style={{ height: HORA_PX, paddingTop: 2 }}>
-              <Text style={{ color: tema.textoSecundario, fontSize: 9, textAlign: 'right', paddingRight: 3 }}>
+              <Text maxFontSizeMultiplier={1.25} style={{ color: tema.textoSecundario, fontSize: 9, textAlign: 'right', paddingRight: 3 }}>
                 {h}:00
               </Text>
             </View>
@@ -1543,7 +1561,7 @@ export function HorarioScreen() {
                             backgroundColor: tema.acentoFondo ?? tema.acento,
                           }}
                         >
-                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700', lineHeight: 12 }}>
+                          <Text style={{ color: tema.sobreAcento, fontSize: 10, fontWeight: '700', lineHeight: 12 }}>
                             {fmtHora(nowMinutes)}
                           </Text>
                         </View>
@@ -1568,6 +1586,8 @@ export function HorarioScreen() {
 
                     {/* Zona de doble tap en espacio vacío — debe ir antes de los bloques para quedar detrás */}
                     <Pressable
+                      // En la web se usa con doble clic: con Tab solo sería una parada sin nombre.
+                      tabIndex={Platform.OS === 'web' ? -1 : undefined}
                       ref={(el) => { if (el) zonasVaciasRef.current.set(fecha, el as unknown as View); else zonasVaciasRef.current.delete(fecha); }}
                       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
                       onPress={(e) => {
@@ -1646,8 +1666,8 @@ export function HorarioScreen() {
                                 <>
                                   {/* Handle superior — zona de resize horaInicio */}
                                   <View style={{
-                                    height: 16, alignItems: 'center', justifyContent: 'center',
-                                    borderTopWidth: 4, borderTopColor: '#fff',
+                                    height: altoAsa(height, 'arriba'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+                                    borderTopWidth: Math.min(4, altoAsa(height, 'arriba')), borderTopColor: '#fff',
                                   }}>
                                     <View style={{ width: 24, height: 3, backgroundColor: '#fff', borderRadius: 2 }} />
                                   </View>
@@ -1667,7 +1687,7 @@ export function HorarioScreen() {
 
                                   {/* Handle inferior — zona de resize horaFin */}
                                   <View style={{
-                                    height: 16, alignItems: 'center', justifyContent: 'center',
+                                    height: altoAsa(height, 'abajo'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
                                     borderBottomWidth: 4, borderBottomColor: '#fff',
                                   }}>
                                     <View style={{ width: 24, height: 3, backgroundColor: '#fff', borderRadius: 2 }} />
@@ -1737,8 +1757,8 @@ export function HorarioScreen() {
                                     }}
                                   >
                                     <View style={{
-                                      height: 16, alignItems: 'center', justifyContent: 'center',
-                                      borderTopWidth: 4, borderTopColor: '#fff',
+                                      height: altoAsa(height, 'arriba'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+                                      borderTopWidth: Math.min(4, altoAsa(height, 'arriba')), borderTopColor: '#fff',
                                     }}>
                                       <View style={{ width: 24, height: 3, backgroundColor: '#fff', borderRadius: 2 }} />
                                     </View>
@@ -1838,7 +1858,7 @@ export function HorarioScreen() {
                                     }}
                                   >
                                     <View style={{
-                                      height: 16, alignItems: 'center', justifyContent: 'center',
+                                      height: altoAsa(height, 'abajo'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
                                       borderBottomWidth: 4, borderBottomColor: '#fff',
                                     }}>
                                       <View style={{ width: 24, height: 3, backgroundColor: '#fff', borderRadius: 2 }} />
@@ -1983,7 +2003,7 @@ export function HorarioScreen() {
                               {esEnDrag ? (
                                 // El useEffect de web maneja todos los pointer events
                                 <>
-                                  <View style={{ height: 16, alignItems: 'center', justifyContent: 'center', borderTopWidth: 4, borderTopColor: textoColor }}>
+                                  <View style={{ height: altoAsa(height, 'arriba'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderTopWidth: Math.min(4, altoAsa(height, 'arriba')), borderTopColor: textoColor }}>
                                     <View style={{ width: 24, height: 3, backgroundColor: textoColor, borderRadius: 2 }} />
                                   </View>
                                   <View style={{ flex: 1, padding: 2 }}>
@@ -1994,7 +2014,7 @@ export function HorarioScreen() {
                                       fuente={BLOCK_FONT}
                                     />
                                   </View>
-                                  <View style={{ height: 16, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4, borderBottomColor: textoColor }}>
+                                  <View style={{ height: altoAsa(height, 'abajo'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 4, borderBottomColor: textoColor }}>
                                     <View style={{ width: 24, height: 3, backgroundColor: textoColor, borderRadius: 2 }} />
                                   </View>
                                 </>
@@ -2082,7 +2102,7 @@ export function HorarioScreen() {
                                     onFailed={() => { setDraftEval(null); resizeStartRef.current = null; }}
                                     onCancelled={() => { setDraftEval(null); resizeStartRef.current = null; }}
                                   >
-                                    <View style={{ height: 16, alignItems: 'center', justifyContent: 'center', borderTopWidth: 4, borderTopColor: textoColor }}>
+                                    <View style={{ height: altoAsa(height, 'arriba'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderTopWidth: Math.min(4, altoAsa(height, 'arriba')), borderTopColor: textoColor }}>
                                       <View style={{ width: 24, height: 3, backgroundColor: textoColor, borderRadius: 2 }} />
                                     </View>
                                   </PanGestureHandler>
@@ -2171,7 +2191,7 @@ export function HorarioScreen() {
                                     onFailed={() => { setDraftEval(null); resizeStartRef.current = null; }}
                                     onCancelled={() => { setDraftEval(null); resizeStartRef.current = null; }}
                                   >
-                                    <View style={{ height: 16, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4, borderBottomColor: textoColor }}>
+                                    <View style={{ height: altoAsa(height, 'abajo'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 4, borderBottomColor: textoColor }}>
                                       <View style={{ width: 24, height: 3, backgroundColor: textoColor, borderRadius: 2 }} />
                                     </View>
                                   </PanGestureHandler>
@@ -2231,10 +2251,10 @@ export function HorarioScreen() {
                     key={f}
                     onPress={() => setFormatoExport(f)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: activo }}
+                    {...estadoA11y({ selected: activo })}
                     style={{ flex: 1, paddingVertical: 8, alignItems: 'center', backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: activo ? '#fff' : tema.textoSecundario }}>{etiqueta}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: activo ? tema.sobreAcento : tema.textoSecundario }}>{etiqueta}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -2244,15 +2264,15 @@ export function HorarioScreen() {
                 <TouchableOpacity
                   onPress={() => setIcsIncluirEvaluaciones(v => !v)}
                   accessibilityRole="switch"
-                  accessibilityState={{ checked: icsIncluirEvaluaciones }}
+                  {...estadoA11y({ checked: icsIncluirEvaluaciones })}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                 >
                   <View style={{
                     width: 34, height: 20, borderRadius: 10, padding: 2,
-                    backgroundColor: icsIncluirEvaluaciones ? (tema.acentoFondo ?? tema.acento) : tema.borde,
+                    backgroundColor: icsIncluirEvaluaciones ? (tema.acentoFondo ?? tema.acento) : rielApagado(tema.borde),
                     alignItems: icsIncluirEvaluaciones ? 'flex-end' : 'flex-start',
                   }}>
-                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' }} />
+                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: icsIncluirEvaluaciones ? textoSobre(tema.acentoFondo ?? tema.acento) : '#fff' }} />
                   </View>
                   <Text style={{ color: tema.texto, fontSize: 13 }}>Incluir evaluaciones</Text>
                 </TouchableOpacity>
@@ -2271,7 +2291,7 @@ export function HorarioScreen() {
                 backgroundColor: seleccionadas.size === materias.length ? (tema.acentoFondo ?? tema.acento) : undefined,
                 alignItems: 'center', justifyContent: 'center',
               }}>
-                {seleccionadas.size === materias.length && <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text>}
+                {seleccionadas.size === materias.length && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
               </View>
               <Text style={{ color: tema.texto, fontWeight: '600' }}>
                 {seleccionadas.size === materias.length ? 'Deseleccionar todas' : 'Seleccionar todas'}
@@ -2291,12 +2311,12 @@ export function HorarioScreen() {
                     backgroundColor: seleccionadas.has(m.id) ? (tema.acentoFondo ?? tema.acento) : undefined,
                     alignItems: 'center', justifyContent: 'center',
                   }}>
-                    {seleccionadas.has(m.id) && <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text>}
+                    {seleccionadas.has(m.id) && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: tema.texto, fontSize: 13 }}>{m.nombre}</Text>
                     <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>
-                      {(m.bloques ?? []).length} bloques
+                      {contar((m.bloques ?? []).length, 'bloque', 'bloques')}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -2310,7 +2330,7 @@ export function HorarioScreen() {
                   {(() => {
                     const elegidas = materias.filter(m => seleccionadas.has(m.id));
                     const j = formatoExport === 'ics'
-                      ? generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config) })
+                      ? generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId })
                       : exportarJSONMultiMateria(elegidas);
                     return j.length > 300 ? j.slice(0, 300) + '…' : j;
                   })()}
@@ -2341,7 +2361,7 @@ export function HorarioScreen() {
                 disabled={seleccionadas.size === 0}
                 style={{ flex: 1, padding: 10, backgroundColor: seleccionadas.size > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                   borderRadius: 8, alignItems: 'center' }}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
                   ↑ Exportar
                 </Text>
               </TouchableOpacity>
@@ -2372,7 +2392,7 @@ export function HorarioScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
                 backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 10 }}>
               <Text style={{ fontSize: 22 }}>📤</Text>
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>Exportar</Text>
                 <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>Como archivo JSON o para tu calendario (.ics)</Text>
               </View>
@@ -2440,7 +2460,7 @@ export function HorarioScreen() {
                     <TouchableOpacity key={key} onPress={() => setModoImportHorario(key)}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
                         backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 10 }}>
-                      <Text style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{emoji}</Text>
+                      <Text style={{ color: tema.texto, fontSize: 20, width: 28, textAlign: 'center' }}>{emoji}</Text>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>{label}</Text>
                         <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>{desc}</Text>
@@ -2489,7 +2509,7 @@ export function HorarioScreen() {
                         } catch (e: any) { showAlert('Error al importar', e.message); }
                       }}
                       style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: '#fff', fontWeight: '700' }}>📂 Abrir archivo</Text>
+                      <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir archivo</Text>
                     </TouchableOpacity>
                   </View>
                 </>
@@ -2518,7 +2538,7 @@ export function HorarioScreen() {
                           borderColor: importMateriasSelec.has(m.id) ? (tema.acentoLineas ?? tema.acento) : tema.borde,
                           backgroundColor: importMateriasSelec.has(m.id) ? (tema.acentoFondo ?? tema.acento) : 'transparent',
                           alignItems: 'center', justifyContent: 'center' }}>
-                          {importMateriasSelec.has(m.id) && <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text>}
+                          {importMateriasSelec.has(m.id) && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
                         </View>
                         <Text style={{ color: tema.texto, fontSize: 14 }}>{m.nombre}</Text>
                       </TouchableOpacity>
@@ -2541,7 +2561,7 @@ export function HorarioScreen() {
                       style={{ flex: 2, padding: 12,
                         backgroundColor: importMateriasSelec.size > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                         borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: '#fff', fontWeight: '700' }}>
+                      <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
                         Continuar ({importMateriasSelec.size})
                       </Text>
                     </TouchableOpacity>
@@ -2553,7 +2573,7 @@ export function HorarioScreen() {
               {modoImportHorario === 'texto' && importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Pegar texto — {importMateriasSelec.size} materia(s)
+                    Pegar texto — {materiasTxt(importMateriasSelec.size)}
                   </Text>
                   <TouchableOpacity
                     onPress={() => setImportAcordeon(v => !v)}
@@ -2575,10 +2595,10 @@ export function HorarioScreen() {
                             catch (e: any) { showAlert('Error', e.message); }
                           }}
                           style={{ flex: 1, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                          <Text style={{ color: '#fff', fontSize: 11 }}>⬇ Descargar</Text>
+                          <Text style={{ color: tema.sobreAcento, fontSize: 11 }}>⬇ Descargar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploTexto()); showAviso('Copiado'); }}
+                          onPress={() => copiarConAviso(generarEjemploTexto())}
                           style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
                             borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
                           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
@@ -2587,6 +2607,7 @@ export function HorarioScreen() {
                     </View>
                   )}
                   <TextInput
+                    accessibilityLabel="Horarios para importar"
                     style={{ backgroundColor: tema.tarjeta, color: tema.texto, borderRadius: 8,
                       padding: 10, height: 120, textAlignVertical: 'top', fontSize: 11,
                       fontFamily: 'monospace', marginBottom: 10 }}
@@ -2604,7 +2625,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {importFilas.slice(0, 5).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${f.fecha} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${f.tipo}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > 5 && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - 5} más</Text>}
@@ -2617,22 +2638,18 @@ export function HorarioScreen() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
-                        const validas = importFilas.filter(f => !f.error);
-                        if (validas.length === 0) { showAviso('Sin datos', 'Pegá texto con al menos una fila válida.'); return; }
-                        const bloques: BloqueHorario[] = validas.map(f => ({
-                          id: `${Date.now()}_${Math.random()}`,
-                          fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
-                        }));
+                        if (importFilas.every(f => f.error)) { showAviso('Sin datos', 'Pegá texto con al menos una fila válida.'); return; }
+                        const bloques = bloquesDeFilas(importFilas);
                         const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                         setModalImport(false); resetImport();
-                        showAviso('Importado', `${total} bloque(s) agregados.`);
+                        showAviso('Importado', `${contar(total, 'bloque agregado', 'bloques agregados')}.`);
                       }}
                       disabled={importFilas.filter(f => !f.error).length === 0}
                       style={{ flex: 2, padding: 12,
                         backgroundColor: importFilas.filter(f=>!f.error).length > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                         borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: '#fff', fontWeight: '700' }}>
-                        Importar {importFilas.filter(f=>!f.error).length} válidos
+                      <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
+                        Importar {contar(importFilas.filter(f=>!f.error).length, 'válido', 'válidos')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -2643,7 +2660,7 @@ export function HorarioScreen() {
               {modoImportHorario === 'csv' && importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Importar CSV — {importMateriasSelec.size} materia(s)
+                    Importar CSV — {materiasTxt(importMateriasSelec.size)}
                   </Text>
                   <TouchableOpacity
                     onPress={() => setImportAcordeon(v => !v)}
@@ -2662,10 +2679,10 @@ export function HorarioScreen() {
                         <TouchableOpacity
                           onPress={async () => { try { await compartirArchivo('ejemplo.csv', generarEjemploCSV(), 'text/csv'); } catch (e: any) { showAlert('Error', e.message); } }}
                           style={{ flex: 1, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                          <Text style={{ color: '#fff', fontSize: 11 }}>⬇ Descargar</Text>
+                          <Text style={{ color: tema.sobreAcento, fontSize: 11 }}>⬇ Descargar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={async () => { await Clipboard.setStringAsync(generarEjemploCSV()); showAviso('Copiado'); }}
+                          onPress={() => copiarConAviso(generarEjemploCSV())}
                           style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
                             borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
                           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
@@ -2677,7 +2694,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {importFilas.slice(0, 5).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${f.fecha} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${f.tipo}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > 5 && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - 5} más</Text>}
@@ -2698,26 +2715,22 @@ export function HorarioScreen() {
                           } catch (e: any) { showAlert('Error', e.message); }
                         }}
                         style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                        <Text style={{ color: '#fff', fontWeight: '700' }}>📂 Abrir CSV</Text>
+                        <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir CSV</Text>
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
                         onPress={() => {
-                          const validas = importFilas.filter(f => !f.error);
-                          const bloques: BloqueHorario[] = validas.map(f => ({
-                            id: `${Date.now()}_${Math.random()}`,
-                            fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
-                          }));
+                          const bloques = bloquesDeFilas(importFilas);
                           const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                           setModalImport(false); resetImport();
-                          showAviso('Importado', `${total} bloque(s) agregados.`);
+                          showAviso('Importado', `${contar(total, 'bloque agregado', 'bloques agregados')}.`);
                         }}
                         disabled={importFilas.filter(f => !f.error).length === 0}
                         style={{ flex: 2, padding: 12,
                           backgroundColor: importFilas.filter(f=>!f.error).length > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                           borderRadius: 8, alignItems: 'center' }}>
-                        <Text style={{ color: '#fff', fontWeight: '700' }}>
-                          Importar {importFilas.filter(f=>!f.error).length} válidos
+                        <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
+                          Importar {contar(importFilas.filter(f=>!f.error).length, 'válido', 'válidos')}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -2729,7 +2742,7 @@ export function HorarioScreen() {
               {modoImportHorario === 'ics' && importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Importar ICS — {importMateriasSelec.size} materia(s)
+                    Importar ICS — {materiasTxt(importMateriasSelec.size)}
                   </Text>
                   {importEventosICS.length === 0 ? (
                     <>
@@ -2754,17 +2767,18 @@ export function HorarioScreen() {
                             } catch (e: any) { showAlert('Error', e.message); }
                           }}
                           style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                          <Text style={{ color: '#fff', fontWeight: '700' }}>📂 Abrir ICS</Text>
+                          <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir ICS</Text>
                         </TouchableOpacity>
                       </View>
                     </>
                   ) : (
                     <>
                       <Text style={{ color: tema.texto, fontSize: 14, marginBottom: 12 }}>
-                        {importEventosICS.length} evento(s) — {importEventosICS.filter(e => e.esRecurrente).length} recurrentes
+                        {contar(importEventosICS.length, 'evento', 'eventos')} — {contar(importEventosICS.filter(e => e.esRecurrente).length, 'recurrente', 'recurrentes')}
                       </Text>
                       <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Expandir recurrentes en semanas:</Text>
                       <TextInput
+                        accessibilityLabel="Cuántas semanas expandir"
                         style={{ backgroundColor: tema.tarjeta, color: tema.texto, padding: 10, borderRadius: 8,
                           width: 80, marginBottom: 12 }}
                         keyboardType="numeric"
@@ -2784,10 +2798,10 @@ export function HorarioScreen() {
                             const bloques = expandirEventosICS(importEventosICS, semanas, nombresTipoDe(config));
                             const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
                             setModalImport(false); resetImport();
-                            showAviso('Importado', `${total} bloque(s) agregados.`);
+                            showAviso('Importado', `${contar(total, 'bloque agregado', 'bloques agregados')}.`);
                           }}
                           style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                          <Text style={{ color: '#fff', fontWeight: '700' }}>Importar</Text>
+                          <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Importar</Text>
                         </TouchableOpacity>
                       </View>
                     </>
@@ -2837,7 +2851,7 @@ export function HorarioScreen() {
                     backgroundColor: !oculto ? (tema.acentoFondo ?? tema.acento) : undefined,
                     alignItems: 'center', justifyContent: 'center',
                   }}>
-                    {!oculto && <Text style={{ color: '#fff', fontSize: 13 }}>✓</Text>}
+                    {!oculto && <Text style={{ color: tema.sobreAcento, fontSize: 13 }}>✓</Text>}
                   </View>
                   <Text style={{ color: tema.texto, fontSize: 14 }}>{labelDeTipo(tipo)}</Text>
                 </TouchableOpacity>
@@ -2855,7 +2869,7 @@ export function HorarioScreen() {
                     backgroundColor: !config.horarioFiltroOcultarEvaluaciones ? (tema.acentoFondo ?? tema.acento) : undefined,
                     alignItems: 'center', justifyContent: 'center',
                   }}>
-                    {!config.horarioFiltroOcultarEvaluaciones && <Text style={{ color: '#fff', fontSize: 13 }}>✓</Text>}
+                    {!config.horarioFiltroOcultarEvaluaciones && <Text style={{ color: tema.sobreAcento, fontSize: 13 }}>✓</Text>}
                   </View>
                   <Text style={{ color: tema.texto, fontSize: 14 }}>Evaluaciones</Text>
                 </TouchableOpacity>
@@ -2865,7 +2879,7 @@ export function HorarioScreen() {
             <TouchableOpacity
               onPress={() => setModalFiltro(false)}
               style={{ marginTop: 16, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Listo</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Listo</Text>
             </TouchableOpacity>
           </TouchableOpacity>
         </TouchableOpacity>
@@ -3015,6 +3029,7 @@ export function HorarioScreen() {
                 : [{ id: 'edicion', label: 'Edición' }, { id: 'nota', label: 'Nota' }]
               ).map(t => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: modalTab === t.id })}
                   key={t.id}
                   onPress={() => setModalTab(t.id as typeof modalTab)}
                   style={{
@@ -3022,7 +3037,7 @@ export function HorarioScreen() {
                     backgroundColor: modalTab === t.id ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                   }}
                 >
-                  <Text style={{ color: modalTab === t.id ? '#fff' : tema.textoSecundario, fontSize: 13, fontWeight: '600' }}>
+                  <Text style={{ color: modalTab === t.id ? tema.sobreAcento : tema.textoSecundario, fontSize: 13, fontWeight: '600' }}>
                     {t.label}
                   </Text>
                 </TouchableOpacity>
@@ -3033,6 +3048,7 @@ export function HorarioScreen() {
               <>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Descripción (máx. 150)</Text>
                 <TextInput
+                  accessibilityLabel="Descripción"
                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, fontSize: 14, minHeight: 96, textAlignVertical: 'top' }}
                   value={modalDescStr}
                   onChangeText={setModalDescStr}
@@ -3051,11 +3067,11 @@ export function HorarioScreen() {
               <>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Día (DD/MM)</Text>
                 <TextInput
+                  accessibilityLabel="Día (DD/MM)"
                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, marginBottom: 12, fontSize: 14 }}
                   value={modalFechaStr}
                   onChangeText={v => {
-                    const digits = v.replace(/\D/g, '').slice(0, 4);
-                    setModalFechaStr(digits.length <= 2 ? digits : `${digits.slice(0, 2)}/${digits.slice(2)}`);
+                    setModalFechaStr(escribirFechaFiltro(v).slice(0, 5));
                   }}
                   placeholder="ej: 15/06"
                   placeholderTextColor={tema.textoSecundario}
@@ -3089,7 +3105,7 @@ export function HorarioScreen() {
                           materiasEnCurso.find(m => m.id === materiaItem?.id)?.bloques ?? [],
                           t => sigla(t),
                         )}
-                        ocupados={item?.fecha ? horariosOcupados(materiasEnCurso, item.fecha, modalEdicionRapida?.bloqueId) : []}
+                        ocupados={item?.fecha ? horariosOcupados(materias, item.fecha, modalEdicionRapida?.bloqueId) : []}
                         permiteSinFin={modalEdicionRapida?.tipo !== 'regular'}
                       />
                     </View>
@@ -3102,6 +3118,7 @@ export function HorarioScreen() {
                     <View style={{ flexDirection: 'row', gap: 6, marginBottom: 4 }}>
                       {(['teorica', 'practica', 'otro'] as TipoBloque[]).map(t => (
                         <TouchableOpacity
+                          accessibilityRole="button" {...estadoA11y({ selected: modalTipoBloque === t })}
                           key={t}
                           onPress={() => setModalTipoBloque(t)}
                           style={{
@@ -3109,7 +3126,7 @@ export function HorarioScreen() {
                             backgroundColor: modalTipoBloque === t ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                           }}
                         >
-                          <Text style={{ color: modalTipoBloque === t ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+                          <Text style={{ color: modalTipoBloque === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
                             {labelDeTipo(t)}
                           </Text>
                         </TouchableOpacity>
@@ -3125,6 +3142,7 @@ export function HorarioScreen() {
                 <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
                   {(['numero', 'porcentaje'] as TipoNota[]).map(t => (
                     <TouchableOpacity
+                      accessibilityRole="button" {...estadoA11y({ selected: modalTipoNota === t })}
                       key={t}
                       onPress={() => cambiarTipoNotaModal(t)}
                       style={{
@@ -3132,7 +3150,7 @@ export function HorarioScreen() {
                         backgroundColor: modalTipoNota === t ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                       }}
                     >
-                      <Text style={{ color: modalTipoNota === t ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>
+                      <Text style={{ color: modalTipoNota === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>
                         {t === 'numero' ? 'Número' : 'Porcentaje'}
                       </Text>
                     </TouchableOpacity>
@@ -3141,6 +3159,7 @@ export function HorarioScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>Nota</Text>
                   <TextInput
+                    accessibilityLabel="Nota"
                     style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, fontSize: 14, width: 70 }}
                     value={modalNotaStr}
                     onChangeText={v => setModalNotaStr(textoEditableDecimal(v, 4))}
@@ -3152,6 +3171,7 @@ export function HorarioScreen() {
                     <>
                       <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>/ Máx</Text>
                       <TextInput
+                        accessibilityLabel="Nota máxima"
                         style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, fontSize: 14, width: 70 }}
                         value={modalNotaMaxStr}
                         onChangeText={v => setModalNotaMaxStr(textoEditableDecimal(v, 4))}
@@ -3162,6 +3182,11 @@ export function HorarioScreen() {
                     <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>%</Text>
                   )}
                 </View>
+                {notaAGuardar !== null && notaPrevia !== null && notaPrevia > notaAGuardar && (
+                  <Text style={{ color: naranjaAviso(tema.superficie), fontSize: 12, marginBottom: 4 }}>
+                    Pasa del máximo: se guarda {formatearDecimal(notaAGuardar, 4)}.
+                  </Text>
+                )}
                 {aportePrevio !== null && evalEdicionRapida && (
                   <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>
                     → Contribuye {formatearDecimal(aportePrevio, 2, 2)} de {formatearDecimal(evalEdicionRapida.peso, 2)}% a la nota final
@@ -3183,7 +3208,7 @@ export function HorarioScreen() {
                 style={{ flex: 1, padding: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
                 onPress={guardarEdicionRapida}
               >
-                <Text style={{ color: '#fff', fontWeight: '600' }}>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
                   Guardar{Platform.OS === 'web' ? <Text style={{ fontSize: 11, opacity: 0.8, fontWeight: '400' }}> · Enter</Text> : null}
                 </Text>
               </TouchableOpacity>
@@ -3313,6 +3338,7 @@ export function HorarioScreen() {
                       const ac = tema.acentoFondo ?? tema.acento;
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button" {...estadoA11y({ selected: sel })}
                           key={m.id}
                           onPress={() => { setCmbMateriaId(m.id); setCmbEsGrupal(null); setCmbGrupoId(null); }}
                           style={{
@@ -3344,6 +3370,7 @@ export function HorarioScreen() {
                       const ac = tema.acentoFondo ?? tema.acento;
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button" {...estadoA11y({ selected: sel })}
                           key={tipo}
                           onPress={() => { setCmbTipoBloque(tipo); setCmbEsGrupal(null); setCmbGrupoId(null); }}
                           style={{
@@ -3353,7 +3380,7 @@ export function HorarioScreen() {
                           }}
                         >
                           <Text style={{ fontSize: 30 }}>{tipo === 'horario' ? '📅' : '📝'}</Text>
-                          <Text style={{ color: sel ? '#fff' : tema.texto, fontWeight: '600', fontSize: 14 }}>
+                          <Text style={{ color: sel ? tema.sobreAcento : tema.texto, fontWeight: '600', fontSize: 14 }}>
                             {tipo === 'horario' ? 'Horario' : 'Evaluación'}
                           </Text>
                         </TouchableOpacity>
@@ -3376,7 +3403,7 @@ export function HorarioScreen() {
                           backgroundColor: habilitado ? ac : tema.fondo,
                         }}
                       >
-                        <Text style={{ color: habilitado ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>
+                        <Text style={{ color: habilitado ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>
                           Siguiente →
                         </Text>
                       </TouchableOpacity>
@@ -3406,7 +3433,7 @@ export function HorarioScreen() {
                           materiasEnCurso.find(m => m.id === cmbMateriaId)?.bloques ?? [],
                           t => sigla(t),
                         )}
-                        ocupados={horariosOcupados(materiasEnCurso, modalCrearBloque.fecha)}
+                        ocupados={horariosOcupados(materias, modalCrearBloque.fecha)}
                         permiteSinFin={cmbTipoBloque === 'evaluacion'}
                       />
                     </View>
@@ -3422,6 +3449,7 @@ export function HorarioScreen() {
                           const ac = tema.acentoFondo ?? tema.acento;
                           return (
                             <TouchableOpacity
+                              accessibilityRole="button" {...estadoA11y({ selected: sel })}
                               key={t}
                               onPress={() => setCmbSubTipo(t)}
                               style={{
@@ -3430,7 +3458,7 @@ export function HorarioScreen() {
                                 borderWidth: 1.5, borderColor: sel ? ac : 'transparent',
                               }}
                             >
-                              <Text style={{ color: sel ? '#fff' : tema.texto, fontSize: 14, fontWeight: sel ? '600' : '400' }}>
+                              <Text style={{ color: sel ? tema.sobreAcento : tema.texto, fontSize: 14, fontWeight: sel ? '600' : '400' }}>
                                 {t === 'teorica' ? (config.labelTeorica || 'Teórica') :
                                  t === 'practica' ? (config.labelPractica || 'Práctica') :
                                  (config.labelOtro || 'Otro')}
@@ -3449,6 +3477,7 @@ export function HorarioScreen() {
                       />
                       <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>DESCRIPCIÓN (OPCIONAL)</Text>
                       <TextInput
+                        accessibilityLabel="Descripción (opcional)"
                         style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, minHeight: 72, textAlignVertical: 'top' }}
                         value={cmbDescripcion}
                         onChangeText={setCmbDescripcion}
@@ -3473,6 +3502,7 @@ export function HorarioScreen() {
                           const ac = tema.acentoFondo ?? tema.acento;
                           return (
                             <TouchableOpacity
+                              accessibilityRole="button" {...estadoA11y({ selected: sel })}
                               key={String(esGrupal)}
                               onPress={() => { setCmbEsGrupal(esGrupal); setCmbGrupoId(null); setCmbError(null); }}
                               style={{
@@ -3482,7 +3512,7 @@ export function HorarioScreen() {
                               }}
                             >
                               <Text style={{ fontSize: 26 }}>{esGrupal ? '👥' : '👤'}</Text>
-                              <Text style={{ color: sel ? '#fff' : tema.texto, fontWeight: '600', fontSize: 14 }}>
+                              <Text style={{ color: sel ? tema.sobreAcento : tema.texto, fontWeight: '600', fontSize: 14 }}>
                                 {esGrupal ? 'Grupal' : 'Individual'}
                               </Text>
                             </TouchableOpacity>
@@ -3495,6 +3525,7 @@ export function HorarioScreen() {
                         <>
                           <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>NOMBRE (opcional)</Text>
                           <TextInput
+                            accessibilityLabel="Nombre (opcional)"
                             style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
                             value={cmbNombreEval}
                             onChangeText={setCmbNombreEval}
@@ -3503,6 +3534,7 @@ export function HorarioScreen() {
                           />
                           <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>PESO EN % (obligatorio)</Text>
                           <TextInput
+                            accessibilityLabel="Peso en %"
                             style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14 }}
                             value={cmbPesoEval}
                             onChangeText={v => setCmbPesoEval(textoConTope(v, 4, 100))}
@@ -3527,6 +3559,7 @@ export function HorarioScreen() {
                                   const sel = cmbGrupoId === g.id;
                                   return (
                                     <TouchableOpacity
+                                      accessibilityRole="button" {...estadoA11y({ selected: sel })}
                                       key={g.id}
                                       onPress={() => setCmbGrupoId(g.id)}
                                       style={{
@@ -3550,6 +3583,7 @@ export function HorarioScreen() {
                                   );
                                 })}
                                 <TouchableOpacity
+                                  accessibilityRole="button" {...estadoA11y({ selected: cmbGrupoId === 'nuevo' })}
                                   onPress={() => setCmbGrupoId('nuevo')}
                                   style={{
                                     flexDirection: 'row', alignItems: 'center',
@@ -3570,6 +3604,7 @@ export function HorarioScreen() {
                               <>
                                 <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>NOMBRE (opcional)</Text>
                                 <TextInput
+                                  accessibilityLabel="Nombre (opcional)"
                                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
                                   value={cmbNombreEval}
                                   onChangeText={setCmbNombreEval}
@@ -3580,6 +3615,7 @@ export function HorarioScreen() {
                                   <>
                                     <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>PESO EN % (obligatorio)</Text>
                                     <TextInput
+                                      accessibilityLabel="Peso en %"
                                       style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14 }}
                                       value={cmbPesoEval}
                                       onChangeText={v => setCmbPesoEval(textoConTope(v, 4, 100))}
@@ -3597,6 +3633,7 @@ export function HorarioScreen() {
                               <>
                                 <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>NOMBRE DEL GRUPO</Text>
                                 <TextInput
+                                  accessibilityLabel="Nombre del grupo"
                                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
                                   value={cmbNombreGrupo}
                                   onChangeText={setCmbNombreGrupo}
@@ -3605,6 +3642,7 @@ export function HorarioScreen() {
                                 />
                                 <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>PESO TOTAL DEL GRUPO EN %</Text>
                                 <TextInput
+                                  accessibilityLabel="Peso total del grupo en %"
                                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14, marginBottom: 18 }}
                                   value={cmbPesoGrupo}
                                   onChangeText={v => setCmbPesoGrupo(textoConTope(v, 4, 100))}
@@ -3614,6 +3652,7 @@ export function HorarioScreen() {
                                 />
                                 <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginBottom: 10 }}>NOMBRE DE LA PRIMERA EVALUACIÓN</Text>
                                 <TextInput
+                                  accessibilityLabel="Nombre de la primera evaluación"
                                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 12, borderRadius: 10, fontSize: 14 }}
                                   value={cmbNombrePrimeraSubEval}
                                   onChangeText={setCmbNombrePrimeraSubEval}
@@ -3717,7 +3756,7 @@ export function HorarioScreen() {
                       }
                     }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Guardar</Text>
+                    <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>Guardar</Text>
                   </TouchableOpacity>
                 </View>
               </>

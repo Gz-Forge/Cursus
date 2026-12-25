@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { generarPromptCombinado, ModuloIA } from '../utils/importExport';
+import { estadoA11y } from '../utils/estadoA11y';
+import { copiarConAviso } from '../utils/copiar';
 
 const TODOS_MODULOS: ModuloIA[] = ['carrera', 'horarios', 'evaluaciones', 'config', 'colores'];
 
@@ -15,7 +16,7 @@ export function PromptsIAScreen() {
   const [modoCarrera, setModoCarrera] = useState<'crear' | 'revisar'>('crear');
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
         <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 14 }}>
@@ -27,7 +28,7 @@ export function PromptsIAScreen() {
           {/* Seleccionar todo */}
           <TouchableOpacity
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: modulosSeleccionados.size === TODOS_MODULOS.length }}
+            {...estadoA11y({ checked: modulosSeleccionados.size === TODOS_MODULOS.length })}
             onPress={() => {
               if (modulosSeleccionados.size === TODOS_MODULOS.length) {
                 setModulosSeleccionados(new Set());
@@ -44,7 +45,7 @@ export function PromptsIAScreen() {
               backgroundColor: modulosSeleccionados.size === TODOS_MODULOS.length ? (tema.acentoFondo ?? tema.acento) : 'transparent',
             }}>
               {modulosSeleccionados.size === TODOS_MODULOS.length && (
-                <Text style={{ color: '#fff', fontSize: 12, lineHeight: 14 }}>✓</Text>
+                <Text allowFontScaling={false} style={{ color: tema.sobreAcento, fontSize: 12, lineHeight: 14 }}>✓</Text>
               )}
             </View>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14 }}>Seleccionar todo</Text>
@@ -61,7 +62,7 @@ export function PromptsIAScreen() {
             <View key={id}>
               <TouchableOpacity
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: modulosSeleccionados.has(id) }}
+                {...estadoA11y({ checked: modulosSeleccionados.has(id) })}
                 onPress={() => setModulosSeleccionados(prev => {
                   const next = new Set(prev);
                   if (next.has(id)) next.delete(id); else next.add(id);
@@ -76,7 +77,7 @@ export function PromptsIAScreen() {
                   backgroundColor: modulosSeleccionados.has(id) ? (tema.acentoFondo ?? tema.acento) : 'transparent',
                 }}>
                   {modulosSeleccionados.has(id) && (
-                    <Text style={{ color: '#fff', fontSize: 12, lineHeight: 14 }}>✓</Text>
+                    <Text allowFontScaling={false} style={{ color: tema.sobreAcento, fontSize: 12, lineHeight: 14 }}>✓</Text>
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -95,7 +96,7 @@ export function PromptsIAScreen() {
                     <TouchableOpacity
                       key={valor}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: modoCarrera === valor }}
+                      {...estadoA11y({ selected: modoCarrera === valor }, true)}
                       onPress={() => setModoCarrera(valor)}
                       style={{ flexDirection: 'row', alignItems: 'center' }}
                     >
@@ -130,10 +131,11 @@ export function PromptsIAScreen() {
               </Text>
             </ScrollView>
             <TouchableOpacity
-              onPress={() => Clipboard.setStringAsync(generarPromptCombinado(modulosSeleccionados, config, materias, modoCarrera))}
+              onPress={() => copiarConAviso(generarPromptCombinado(modulosSeleccionados, config, materias, modoCarrera), 'El prompt fue copiado al portapapeles.')}
+              accessibilityRole="button"
               style={{ marginTop: 10, backgroundColor: tema.acentoFondo ?? tema.acento, padding: 10, borderRadius: 8, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '600' }}>📋 Copiar prompt</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>📋 Copiar prompt</Text>
             </TouchableOpacity>
           </View>
         )}

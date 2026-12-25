@@ -1,5 +1,6 @@
 // src/components/SyncDispositivosModal.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import { View, Text, TouchableOpacity,
   KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
@@ -80,7 +81,10 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const [errorClave, setErrorClave] = useState('');
   const [encryptedBlob, setEncryptedBlob] = useState('');
 
+  /** Cambia al cancelar o cerrar: lo que quedó en camino (subir, bajar, descifrar) ya no toca la pantalla. */
+  const intento = useRef(0);
   const resetear = useCallback(() => {
+    intento.current++;
     setEstado('idle');
     setCode('');
     setExpiryTs(0);
@@ -135,6 +139,8 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   // ── EMISOR ──────────────────────────────────────────────────────────────────
 
   const iniciarEmisor = async (claveEmisor: string) => {
+    const mio = intento.current;
+    const cancelado = () => mio !== intento.current;
     setPasoEmisor(1);
     setEstado('emisor_subiendo');
     // Pausas cortas para que React pinte cada paso antes del trabajo pesado
@@ -143,19 +149,28 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       await pintar();
       const payload = await capturarSnapshot();
       const comprimido = comprimirPayload(payload);
+      if (cancelado()) return;
       setPasoEmisor(2);
       await pintar();
       const datos = await encryptPayload(comprimido, claveEmisor);
+      if (cancelado()) return;
       setPasoEmisor(3);
-      const { codigo, expira } = await crearSesionSync(datos);
+      const inicio = Date.now();
+      const { codigo } = await crearSesionSync(datos);
+      if (cancelado()) {
+        // Nadie va a ver ese código: los datos no se quedan esperando en el servidor.
+        await borrarSesionSync(codigo).catch(() => {});
+        return;
+      }
 
-      // El vencimiento real lo pone el servidor; se topea por si el reloj de este dispositivo está corrido.
-      setExpiryTs(Math.min(expira, Date.now() + EXPIRY_MS));
+      // El servidor da 10 minutos desde que recibe los datos. Se cuentan con el reloj de este dispositivo:
+      // si está corrido, compararlo con la hora del servidor daba el código por vencido al instante.
+      setExpiryTs(inicio + EXPIRY_MS);
       setAhora(Date.now());
       setCode(codigo);
       setEstado('emisor_listo');
     } catch (e: any) {
-      fallar('SYNC-01', e);
+      if (!cancelado()) fallar('SYNC-01', e);
     }
   };
 
@@ -167,9 +182,11 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       showAviso('Código inválido', 'El código debe tener exactamente 8 caracteres.');
       return;
     }
+    const mio = intento.current;
     setEstado('receptor_descargando');
     try {
       const datos = await leerSesionSync(trimmed);
+      if (mio !== intento.current) return;
       if (!datos) {
         fallar('SYNC-02', `Código ${trimmed} sin datos`);
         return;
@@ -182,11 +199,12 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       setErrorClave('');
       setEstado('receptor_ingresando_clave');
     } catch (e: any) {
-      fallar('SYNC-04', e);
+      if (mio === intento.current) fallar('SYNC-04', e);
     }
   };
 
   const aplicarClave = async () => {
+    const mio = intento.current;
     setErrorClave('');
     setEstado('receptor_desencriptando');
     // Yield al event loop para que React pinte la pantalla de carga antes de
@@ -194,10 +212,12 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     await new Promise<void>(r => setTimeout(r, 0));
     try {
       const comprimido = await decryptPayload(encryptedBlob, passphrase);
+      if (mio !== intento.current) return;
       const syncPayload = descomprimirPayload(comprimido);
       setPendingPayload(syncPayload);
       setEstado('receptor_confirmando');
     } catch (e: any) {
+      if (mio !== intento.current) return;
       setErrorClave(e?.message ?? 'Contraseña incorrecta — verificá que sea la misma que ingresó el emisor');
       setEstado('receptor_ingresando_clave');
     }
@@ -205,17 +225,23 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
 
   const aplicarPendingSync = async (target: 'nuevo' | string) => {
     if (!pendingPayload) return;
-    if (!(await hacerCopiaPrevia('sincronizar'))) return;
+    const mio = intento.current;
+    if (!(await hacerCopiaPrevia('sincronizar')) || mio !== intento.current) return;
     setEstado('receptor_aplicando');
     try {
       await aplicarPerfilSync(pendingPayload, target);
       // Si no se puede borrar, el servidor la elimina sola al vencer.
       await borrarSesionSync(pendingCode).catch(() => {});
+      if (mio !== intento.current) {
+        showAviso('Sincronización completa', 'Los datos del otro dispositivo ya están en este.');
+        return;
+      }
       setPendingPayload(null);
       setPendingCode('');
       setEstado('receptor_listo');
     } catch (e: any) {
-      fallar('SYNC-05', e);
+      if (mio === intento.current) fallar('SYNC-05', e);
+      else showAviso('No se pudieron aplicar los datos', 'Probá de nuevo desde "Pasar a otro dispositivo".');
     }
   };
 
@@ -253,7 +279,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               En el otro dispositivo elegí la opción contraria.
             </Text>
             <TouchableOpacity onPress={() => { setPassphrase(''); setShowPass(false); setEstado('emisor_ingresando_clave'); }} style={btnStyle()}>
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>📤  Enviar mis datos</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>📤  Enviar mis datos</Text>
               <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11, marginTop: 2 }}>
                 Desde este dispositivo al otro
               </Text>
@@ -282,6 +308,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, marginBottom: 16 }}>
               <TextInput
+                accessibilityLabel="Contraseña"
                 value={passphrase}
                 onChangeText={setPassphrase}
                 secureTextEntry={!showPass}
@@ -316,7 +343,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               disabled={!claveValida(passphrase)}
               style={claveValida(passphrase) ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: claveValida(passphrase) ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
+              <Text style={{ color: claveValida(passphrase) ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Continuar →</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
@@ -351,7 +378,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 onPress={() => { setCode(''); setPassphrase(''); setShowPass(false); setEstado('emisor_ingresando_clave'); }}
                 style={[btnStyle(), { alignSelf: 'stretch' }]}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Generar otro</Text>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>Generar otro</Text>
               </TouchableOpacity>
             </View>
           );
@@ -414,7 +441,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               accessibilityRole="timer"
               accessibilityLabel={`Vence en ${formatearCuentaRegresiva(restante)}`}
             >
-              <Text style={{ color: poco ? '#FF9800' : tema.textoSecundario, fontSize: 12, fontWeight: poco ? '700' : '400' }}>
+              <Text style={{ color: poco ? naranjaAviso(tema.superficie) : tema.textoSecundario, fontSize: 12, fontWeight: poco ? '700' : '400' }}>
                 Vence en {formatearCuentaRegresiva(restante)} · uso único
               </Text>
               <View style={{ width: '100%', height: 4, borderRadius: 2, backgroundColor: tema.borde, marginTop: 6, overflow: 'hidden' }}>
@@ -435,7 +462,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             {/* Escanear QR solo en móvil */}
             {Platform.OS !== 'web' && (
               <TouchableOpacity onPress={() => setMostrarScanner(true)} style={btnStyle()}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>📷  Escanear el QR</Text>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📷  Escanear el QR</Text>
               </TouchableOpacity>
             )}
 
@@ -443,11 +470,12 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               {Platform.OS !== 'web' ? 'O escribí el código:' : 'Escribí el código que muestra el otro dispositivo:'}
             </Text>
             <TextInput
+              accessibilityLabel="Código del otro dispositivo"
               value={codigoManual}
-              onChangeText={v => setCodigoManual(v.toUpperCase())}
+              // Pegado puede venir con espacios o guiones: se sacan antes de cortar a 8.
+              onChangeText={v => setCodigoManual(v.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase())}
               placeholder="Ej: AB3F9C2D"
               placeholderTextColor={tema.textoSecundario}
-              maxLength={8}
               autoCapitalize="characters"
               style={{
                 backgroundColor: tema.tarjeta, color: tema.texto,
@@ -460,7 +488,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               disabled={codigoManual.trim().length < 8}
               style={btnStyle(codigoManual.trim().length >= 8 ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Conectar</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Conectar</Text>
             </TouchableOpacity>
           </View>
         );
@@ -482,6 +510,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, marginBottom: errorClave ? 8 : 16 }}>
               <TextInput
+                accessibilityLabel="Contraseña"
                 value={passphrase}
                 onChangeText={v => { setPassphrase(v); setErrorClave(''); }}
                 secureTextEntry={!showPass}
@@ -504,7 +533,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               disabled={passphrase.length < 1}
               style={passphrase.length >= 1 ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: passphrase.length >= 1 ? '#fff' : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
+              <Text style={{ color: passphrase.length >= 1 ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700', fontSize: 15 }}>Desencriptar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={resetear} style={[btnStyle(), { backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde }]}>
               <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>

@@ -15,6 +15,8 @@ export const temaOscuro = {
   textoSecundario: '#AAAAAA',
   acento:          '#BB86FC',
   borde:           '#333333',
+  /** Texto sobre los botones del color de acento. */
+  sobreAcento:     '#FFFFFF',
   semestres: ['#1A237E','#1B5E20','#B71C1C','#E65100','#4A148C','#006064'],
 };
 
@@ -26,6 +28,7 @@ export const temaClaro = {
   textoSecundario: '#757575',
   acento:          '#7C4DFF',
   borde:           '#E0E0E0',
+  sobreAcento:     '#FFFFFF',
   semestres: ['#3F51B5','#4CAF50','#F44336','#FF9800','#9C27B0','#00BCD4'],
 };
 

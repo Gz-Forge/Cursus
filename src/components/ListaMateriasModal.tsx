@@ -55,7 +55,7 @@ export function ListaMateriasModal({ visible, titulo, subtitulo, color, materias
             onPress={onCerrar}
             style={{ marginTop: 16, paddingVertical: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
           >
-            <Text style={{ color: '#fff', fontWeight: '600' }}>Cerrar</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Cerrar</Text>
           </TouchableOpacity>
         </View>
       </View>

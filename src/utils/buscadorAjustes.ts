@@ -1,3 +1,5 @@
+import { TEMAS_PREARMADOS } from '../theme/temasPrearmados';
+
 export type PanelAjustes = 'notas' | 'horario' | 'app' | 'datos';
 
 export interface AjusteIndexado {
@@ -13,6 +15,8 @@ export const NOMBRE_PANEL: Record<PanelAjustes, string> = {
   app: 'App',
   datos: 'Datos',
 };
+
+const NOMBRES_TEMAS = TEMAS_PREARMADOS.map(t => t.nombre);
 
 // Cada `id` debe coincidir con el ancla que use ConfigScreen para llevar al ajuste.
 // `panel` es el id de la pestaña (tabActiva) donde vive el ajuste.
@@ -41,8 +45,8 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
 
   // ── App ──────────────────────────────────────────────────────────────────
   { id: 'apariencia', texto: 'Apariencia', panel: 'app', claves: ['claro', 'oscuro', 'modo', 'aspecto'] },
-  { id: 'tema', texto: 'Tema', panel: 'app', claves: ['claro', 'oscuro', 'personalizado', 'custom', 'colores'] },
-  { id: 'temas-prearmados', texto: 'Temas prearmados', panel: 'app', claves: ['tema', 'paleta', 'estilo', 'predefinidos', 'personalizar', 'custom', 'colores', 'fondo', 'imagen', 'acento'] },
+  { id: 'tema', texto: 'Tema', panel: 'app', claves: ['claro', 'oscuro', 'personalizado', 'custom', 'colores', ...NOMBRES_TEMAS] },
+  { id: 'temas-prearmados', texto: 'Temas prearmados', panel: 'app', claves: ['tema', 'paleta', 'estilo', 'predefinidos', 'personalizar', 'custom', 'colores', 'fondo', 'imagen', 'acento', ...NOMBRES_TEMAS] },
   { id: 'encabezado-semestre', texto: 'Encabezado de semestre', panel: 'app', claves: ['carrera', 'barra', 'anillo', 'iconos', 'resumen'] },
   { id: 'creditos-semestre', texto: 'Mostrar créditos del semestre', panel: 'app', claves: ['encabezado', 'obtenidos', 'carrera'] },
   { id: 'cifras-carrera', texto: 'Cifras de Carrera', panel: 'app', claves: ['numeros', 'creditos', 'meta', 'anillo', 'estilo'] },

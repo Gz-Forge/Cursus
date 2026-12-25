@@ -6,6 +6,7 @@ import {
   grillaMes, diasSemana, encabezadoDias, sumarMeses, sumarDias, tituloMes, tituloSemana,
   fechaLarga, hoyIso, mismoMes, esIsoValida, isoAFecha,
 } from '../utils/calendario';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   /** 'YYYY-MM-DD' o vacío si todavía no hay fecha. */
@@ -92,7 +93,7 @@ export function SelectorFecha({ fecha, onCambiar, diasMarcados = [], vistaInicia
                 key={dia}
                 onPress={() => onCambiar(dia)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: elegido }}
+                {...estadoA11y({ selected: elegido })}
                 accessibilityLabel={`${fechaLarga(dia)}${marcado ? ', con clase' : ''}${esHoy ? ', hoy' : ''}`}
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 3 }}
               >
@@ -102,7 +103,7 @@ export function SelectorFecha({ fecha, onCambiar, diasMarcados = [], vistaInicia
                   borderWidth: esHoy && !elegido ? 1 : 0, borderColor: tema.acentoLineas ?? tema.acento,
                 }}>
                   <Text style={{
-                    color: elegido ? '#fff' : fuera ? tema.textoSecundario : tema.texto,
+                    color: elegido ? tema.sobreAcento : fuera ? tema.textoSecundario : tema.texto,
                     opacity: fuera && !elegido ? 0.45 : 1,
                     fontSize: 13, fontWeight: elegido || esHoy ? '700' : '400',
                   }}>

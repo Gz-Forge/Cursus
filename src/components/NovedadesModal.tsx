@@ -121,7 +121,7 @@ export function NovedadesModal() {
             accessibilityRole="button"
             style={{ backgroundColor: tema.acentoFondo ?? tema.acento, padding: 13, borderRadius: 10, alignItems: 'center', marginTop: 8 }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Entendido</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Entendido</Text>
           </TouchableOpacity>
         </View>
       </View>

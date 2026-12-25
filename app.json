@@ -40,6 +40,7 @@
       "privacyPolicyUrl": "https://gz-forge.github.io/Cursus/privacidad"
     },
     "web": {
+      "lang": "es",
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",

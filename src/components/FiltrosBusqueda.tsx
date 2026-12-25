@@ -1,8 +1,10 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { materiasTxt } from '../utils/cantidad';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { textoPillFiltro } from '../utils/busquedaFiltros';
+import { estadoA11y } from '../utils/estadoA11y';
 
 export interface OpcionFiltro {
   clave: string;
@@ -72,7 +74,7 @@ export function FiltrosBusqueda({
         onPress={() => abrir(cual)}
         accessibilityRole="button"
         accessibilityLabel={`Filtrar por ${prefijo.toLowerCase()}`}
-        accessibilityState={{ selected: activo, expanded: abierto === cual }}
+        {...estadoA11y({ selected: activo, expanded: abierto === cual })}
         style={{
           flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 190,
           paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1,
@@ -129,8 +131,8 @@ export function FiltrosBusqueda({
                     key={o.clave}
                     onPress={() => alternar(o.clave)}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: marcada }}
-                    accessibilityLabel={`${o.etiqueta}, ${o.cantidad} materias`}
+                    {...estadoA11y({ checked: marcada })}
+                    accessibilityLabel={`${o.etiqueta}, ${materiasTxt(o.cantidad)}`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}
                   >
                     <View style={{
@@ -138,7 +140,7 @@ export function FiltrosBusqueda({
                       borderColor: marcada ? (o.color ?? acento) : tema.borde,
                       backgroundColor: marcada ? (o.color ?? tema.acentoFondo ?? tema.acento) : 'transparent',
                     }}>
-                      {marcada && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', lineHeight: 16 }}>✓</Text>}
+                      {marcada && <Text allowFontScaling={false} style={{ color: tema.sobreAcento, fontSize: 13, fontWeight: '700', lineHeight: 16 }}>✓</Text>}
                     </View>
                     <Text numberOfLines={1} style={{ flex: 1, color: tema.texto, fontSize: 14, fontWeight: marcada ? '600' : '400' }}>
                       {o.icono ? `${o.icono} ` : ''}{o.etiqueta}

@@ -75,7 +75,7 @@ export function CompartirImagenModal({ visible, titulo, nombreArchivo, ancho, al
     >
       {principal && ocupado
         ? <ActivityIndicator color="#fff" />
-        : <Text style={{ color: principal ? '#fff' : tema.texto, fontWeight: '700' }}>{label}</Text>}
+        : <Text style={{ color: principal ? tema.sobreAcento : tema.texto, fontWeight: '700' }}>{label}</Text>}
     </TouchableOpacity>
   );
 

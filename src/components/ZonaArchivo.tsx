@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
+import { leerTextoBlob } from '../utils/textoArchivo';
 
 interface Props {
   onArchivo: (texto: string, nombreArchivo: string) => void;
@@ -69,6 +70,10 @@ export function ZonaArchivo({
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
       const { onArchivo: cb, extensiones: exts, showAlert: alerta } = propsRef.current;
+      if (e.dataTransfer!.files.length > 1) {
+        alerta('Un archivo por vez', `Soltaste ${e.dataTransfer!.files.length}. Soltá uno solo.`);
+        return;
+      }
       const punto = file.name.lastIndexOf('.');
       const ext = punto >= 0 ? file.name.slice(punto).toLowerCase() : '';
       if (!exts.map(x => x.toLowerCase()).includes(ext)) {
@@ -80,7 +85,7 @@ export function ZonaArchivo({
         return;
       }
       try {
-        const contenido = await file.text();
+        const contenido = await leerTextoBlob(file);
         cb(contenido, file.name);
       } catch {
         alerta('No se pudo leer el archivo', 'Probá de nuevo o elegilo con el botón.');
@@ -111,8 +116,8 @@ export function ZonaArchivo({
       }}
     >
       {cargando
-        ? <ActivityIndicator color="#fff" />
-        : <Text style={{ color: estiloBoton === 'secundario' ? tema.texto : '#fff', fontWeight: estiloBoton === 'secundario' ? '400' : '700' }}>{etiquetaBoton}</Text>
+        ? <ActivityIndicator color={estiloBoton === 'secundario' ? tema.texto : tema.sobreAcento} />
+        : <Text style={{ color: estiloBoton === 'secundario' ? tema.texto : tema.sobreAcento, fontWeight: estiloBoton === 'secundario' ? '400' : '700' }}>{etiquetaBoton}</Text>
       }
     </TouchableOpacity>
   );

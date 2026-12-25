@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { materiasTxt } from '../utils/cantidad';
 import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { MateriaCard } from './MateriaCard';
@@ -8,6 +9,7 @@ import { resumenSemestre } from '../utils/calculos';
 import { fmtNum } from '../utils/ayudas';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoMateria } from '../types';
+import { estadoA11y } from '../utils/estadoA11y';
 
 const ORDEN_ESTADOS: EstadoMateria[] = ['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'];
 
@@ -52,8 +54,8 @@ export function ResumenEncabezado({ materias, totalMaterias, config, colorAcento
     );
   }
   const base = totalMaterias !== undefined && totalMaterias > materias.length
-    ? `${materias.length} de ${totalMaterias} materias`
-    : `${materias.length} materias`;
+    ? materiasTxt(totalMaterias, `${materias.length} de ${totalMaterias}`)
+    : materiasTxt(materias.length);
   return <Text style={txt}>{base + sufijoCred}</Text>;
 }
 
@@ -102,6 +104,8 @@ export function SemestreSection({ semestre, materias, totalMaterias, todasLasMat
     <View style={{ marginBottom: 8 }}>
       <View ref={encabezadoRef}>
       <TouchableOpacity
+        accessibilityRole="button"
+        {...estadoA11y({ expanded: expandido })}
         onPress={toggleExpandido}
         onLongPress={onAgregar && !esWeb ? () => onAgregar(semestre) : undefined}
         delayLongPress={3000}

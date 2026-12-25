@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, PanResponder } from 'react-nat
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTema } from '../theme/ThemeContext';
 import { PALETA_16, esHex, hexAHsv, hsvAHex, normalizarHex, Hsv } from '../utils/colores';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   value: string;
@@ -12,6 +13,8 @@ interface Props {
   fallbackColor?: string;
   /** Ancho de la etiqueta (para alinear varias filas). */
   anchoLabel?: number;
+  /** Vaciar el código quita el color (vuelve al del tema). */
+  permiteVacio?: boolean;
 }
 
 const ANCHO_CUADRO = 220;
@@ -21,7 +24,7 @@ const ALTO_CUADRO = 140;
  * Punto 29: color con paleta de 16 muestras y "Otro…", que abre un selector visual
  * (cuadro de saturación y luz + barra de tono) con el campo #RRGGBB debajo.
  */
-export function SelectorColor({ value, onChange, label, fallbackColor, anchoLabel = 64 }: Props) {
+export function SelectorColor({ value, onChange, label, fallbackColor, anchoLabel = 64, permiteVacio = false }: Props) {
   const tema = useTema();
   const [abierto, setAbierto] = useState(false);
   const [visual, setVisual] = useState(false);
@@ -97,8 +100,10 @@ export function SelectorColor({ value, onChange, label, fallbackColor, anchoLabe
             setTexto(t);
             const n = normalizarHex(t);
             if (esHex(n)) { onChange(n); setHsv(hexAHsv(n)); }
-            else if (t === '') onChange('');
+            else if (t === '' && permiteVacio) onChange('');
           }}
+          // Sin color no hay nada que mostrar: al salir vuelve el que tenía.
+          onBlur={() => { if (texto === '' && !permiteVacio) setTexto(value); }}
           placeholder={fallbackColor ?? '#RRGGBB'}
           placeholderTextColor={tema.textoSecundario}
           maxLength={7}
@@ -121,7 +126,7 @@ export function SelectorColor({ value, onChange, label, fallbackColor, anchoLabe
                   onPress={() => { onChange(c); setHsv(hexAHsv(c)); setAbierto(false); setVisual(false); }}
                   accessibilityRole="button"
                   accessibilityLabel={`Color ${c}`}
-                  accessibilityState={{ selected: activo }}
+                  {...estadoA11y({ selected: activo })}
                   style={{
                     width: 30, height: 30, borderRadius: 7, backgroundColor: c,
                     borderWidth: activo ? 3 : 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,

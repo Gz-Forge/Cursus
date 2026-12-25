@@ -1,6 +1,11 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { naranjaAviso } from '../theme/contraste';
+import { ConTeclado } from '../components/ConTeclado';
+import { notaEnTexto } from '../utils/numerosNotas';
+import { leerJson } from '../utils/json';
+import { paraArchivo } from '../utils/texto';
 import { ZonaArchivo } from '../components/ZonaArchivo';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, Switch, Platform } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform } from 'react-native';
 import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import LZString from 'lz-string';
@@ -23,13 +28,12 @@ import { calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso }
 import { fechaIsoLocal } from '../utils/plazoExamen';
 import { nombresTipoDe } from '../utils/exportarICS';
 import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
-import { ayudaNotaExamen } from '../utils/ayudas';
+import { ayudaNotaExamen, fmtNum } from '../utils/ayudas';
 import {
   FilaParseada, parsearCSV, parsearJSONMateria, leerICS, expandirEventosICS,
   exportarJSONMateria, generarEjemploCSV, generarEjemploTexto, generarEjemploJSONMateria,
-  leerArchivo, compartirArchivo,
+  leerArchivo, compartirArchivo, sumarBloques, avisoRepetidas, bloquesDeFilas,
 } from '../utils/horarioImportExport';
-import * as Clipboard from 'expo-clipboard';
 import { resumenEvaluaciones, MAX_EVALS_IMPORT, esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
 import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
@@ -40,10 +44,10 @@ import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
+import { diasSemana, escribirFechaFiltro, esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
 import { MAX_SEMESTRE, formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
-import { faltasMaxEfectivas } from '../utils/asistencia';
+import { clasesDeCursada, faltasMaxEfectivas } from '../utils/asistencia';
 import { registrarUso, quitarUltimoUso } from '../utils/oportunidades';
 import { horariosSugeridos, horariosOcupados } from '../utils/horarioSelector';
 import { SelectorDesplegable } from '../components/SelectorDesplegable';
@@ -58,6 +62,10 @@ import { CampoSalon } from '../components/CampoSalon';
 import { SalidaIncompletaModal } from '../components/SalidaIncompletaModal';
 import { GuardarAlSalirModal } from '../components/GuardarAlSalirModal';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
+import { estadoA11y } from '../utils/estadoA11y';
+import { copiarConAviso } from '../utils/copiar';
+import { contar } from '../utils/cantidad';
+import { Interruptor } from '../components/Interruptor';
 
 
 // En web, las filas Cancelar + zona de archivo van en columna: sin flex: 1 cada celda ocupa su alto natural.
@@ -79,10 +87,7 @@ function fmtFechaBloque(iso: string): string {
 
 // ── Parser individual (formulario manual) ───────────────────────────
 function autoFormatFechaBloque(prev: string, next: string): string {
-  const digits = next.replace(/\D/g, '').slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  return escribirFechaFiltro(next);
 }
 
 // ── Tab bar de crear materia ─────────────────────────────────────────
@@ -103,7 +108,7 @@ function TabBarEdit({ activa, onCambiar, tema }: { activa: TabEdit; onCambiar: (
           style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
         >
           <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-          <Text style={{
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{
             color: activa === t.id ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario,
             fontSize: 11,
             fontWeight: activa === t.id ? '700' : '400',
@@ -130,7 +135,7 @@ export function CrearMateriaScreen() {
   const { materias, config, guardarMateria, actualizarConfig } = useStore();
   const tema = useTema();
   const { showAlert, showConfirm } = useAlert();
-  const { getLabel } = useEstadoEstilo();
+  const { getLabel, getLabelSingular } = useEstadoEstilo();
 
   const [form, setForm] = useState<Materia>({
     id: Date.now().toString(), numero: 0, nombre: '', semestre: semestreInicial,
@@ -207,28 +212,17 @@ export function CrearMateriaScreen() {
   };
 
   const handleCambiarTipoNota = (nuevoTipo: TipoNota) => {
-    const valorActual = parsearDecimal(notaManualStr) ?? NaN;
-    let nuevaStr = notaManualStr;
-    if (!isNaN(valorActual)) {
-      if (nuevoTipo === 'numero' && form.tipoNotaManual === 'porcentaje') {
-        nuevaStr = formatearDecimal((valorActual / 100) * config.notaMaxima, 2);
-      } else if (nuevoTipo === 'porcentaje' && form.tipoNotaManual === 'numero') {
-        nuevaStr = formatearDecimal((valorActual / config.notaMaxima) * 100, 2);
-      }
-    }
-    setNotaManualStr(nuevaStr);
-    const numNuevo = parsearDecimal(nuevaStr) ?? NaN;
-    const pct = nuevoTipo === 'numero' ? (numNuevo / config.notaMaxima) * 100 : numNuevo;
-    setForm(f => ({
-      ...f,
-      tipoNotaManual: nuevoTipo,
-      notaManual: isNaN(pct) ? null : pct,
-    }));
+    // La nota es la misma: solo cambia cómo se escribe. Releer el texto redondeado podía exonerar.
+    const pct = form.notaManual;
+    setNotaManualStr(pct === null ? '' : formatearDecimal(nuevoTipo === 'numero' ? (pct / 100) * config.notaMaxima : pct, 2));
+    setForm(f => ({ ...f, tipoNotaManual: nuevoTipo }));
   };
 
   const tiposBloque: { key: TipoBloque; label: string }[] = [
     { key: 'teorica', label: config.labelTeorica || 'Teórica' },
     { key: 'practica', label: config.labelPractica || 'Práctica' },
+    // Solo entra por archivo: sin esto la clase quedaba sin nombre de tipo y no se podía elegir de nuevo.
+    ...((form.bloques ?? []).some(b => b.tipo === 'parcial') ? [{ key: 'parcial' as const, label: config.labelParcial || 'Parcial' }] : []),
     { key: 'otro', label: config.labelOtro || 'Otro' },
   ];
 
@@ -245,13 +239,8 @@ export function CrearMateriaScreen() {
     if (filtroFecha === 'futuros') {
       lista = lista.filter(b => b.fecha >= hoyISO);
     } else if (filtroFecha === 'semana') {
-      const lunes = new Date(hoy);
-      lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
-      const domingo = new Date(lunes);
-      domingo.setDate(lunes.getDate() + 6);
-      const desdeISO = fechaIsoLocal(lunes);
-      const hastaISO = fechaIsoLocal(domingo);
-      lista = lista.filter(b => b.fecha >= desdeISO && b.fecha <= hastaISO);
+      const dias = diasSemana(hoyISO, config.horarioPrimerDia ?? 'lunes');
+      lista = lista.filter(b => dias.includes(b.fecha));
     } else if (filtroFecha === 'mes') {
       const mesActual = hoyISO.slice(0, 7);
       lista = lista.filter(b => b.fecha.startsWith(mesActual));
@@ -261,7 +250,7 @@ export function CrearMateriaScreen() {
       if (hasta) lista = lista.filter(b => b.fecha <= hasta);
     }
     return lista;
-  }, [form.bloques, filtroTipos, filtroFecha, filtroDesde, filtroHasta]);
+  }, [form.bloques, filtroTipos, filtroFecha, filtroDesde, filtroHasta, config.horarioPrimerDia]);
 
   // Si se borra la clase que se está editando, se cierra el formulario: guardarla no haría nada.
   useEffect(() => {
@@ -297,6 +286,15 @@ export function CrearMateriaScreen() {
       if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
     }, 80);
   };
+
+  // Recargar o cerrar la pestaña no pasa por la navegación: lo pregunta el navegador.
+  const hayAlgo = salidaDeCrear(form, [], formInicial) !== 'salir';
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !hayAlgo) return;
+    const preguntar = (e: BeforeUnloadEvent) => { if (!saliendo.current) e.preventDefault(); };
+    window.addEventListener('beforeunload', preguntar);
+    return () => window.removeEventListener('beforeunload', preguntar);
+  }, [hayAlgo]);
 
   // Al salir sin guardar: si ya se cargó algo, avisar lo que falta o preguntar si se guarda.
   useEffect(() => {
@@ -417,6 +415,13 @@ export function CrearMateriaScreen() {
     }
   };
 
+  /** Suma las clases importadas que la materia todavía no tiene. */
+  const agregarImportadas = (nuevos: BloqueHorario[]) => {
+    const aviso = avisoRepetidas(form, sumarBloques(form, nuevos), nuevos.length);
+    setForm(prev => sumarBloques(prev, nuevos));
+    if (aviso) showAviso('Clases repetidas', aviso);
+  };
+
   const importarDesdeJSON = async () => {
     try {
       const texto = await leerArchivo(['application/json', '*/*']);
@@ -480,7 +485,7 @@ export function CrearMateriaScreen() {
   const exportarJSON = async () => {
     try {
       await compartirArchivo(
-        `horario_${form.nombre.replace(/\s+/g, '_')}.json`,
+        `horario_${paraArchivo(form.nombre)}.json`,
         exportarJSONMateria(form),
         'application/json',
       );
@@ -489,10 +494,7 @@ export function CrearMateriaScreen() {
     }
   };
 
-  const copiarAlPortapapeles = async (texto: string, etiqueta = 'Copiado') => {
-    await Clipboard.setStringAsync(texto);
-    showAviso(etiqueta, 'Contenido copiado al portapapeles.');
-  };
+  const copiarAlPortapapeles = (texto: string, etiqueta = 'Copiado') => copiarConAviso(texto, 'Contenido copiado al portapapeles.', etiqueta);
 
   const descargarEjemploCSV = async () => {
     try {
@@ -505,7 +507,7 @@ export function CrearMateriaScreen() {
   const exportarEvaluaciones = async () => {
     try {
       await compartirArchivo(
-        `evaluaciones_${form.nombre.replace(/\s+/g, '_') || 'materia'}.json`,
+        `evaluaciones_${paraArchivo(form.nombre)}.json`,
         JSON.stringify(form.evaluaciones, null, 2),
         'application/json',
       );
@@ -526,7 +528,7 @@ export function CrearMateriaScreen() {
 
   const procesarEvaluaciones = (texto: string) => {
     try {
-      const parsed = JSON.parse(texto);
+      const parsed = leerJson(texto);
       if (!Array.isArray(parsed)) {
         showAlert('Formato inválido', 'El archivo debe ser un array JSON de evaluaciones.');
         return;
@@ -536,7 +538,7 @@ export function CrearMateriaScreen() {
         if (!ev || typeof ev !== 'object') return false;
         const e = ev as Record<string, unknown>;
         if (e.tipo !== 'simple' && e.tipo !== 'grupo') return false;
-        if (typeof e.nombre !== 'string' || !e.nombre.trim()) return false;
+        if (typeof e.nombre !== 'string') return false;
         if (typeof e.pesoEnMateria !== 'number' || !isFinite(e.pesoEnMateria as number)) return false;
         return true;
       };
@@ -557,7 +559,7 @@ export function CrearMateriaScreen() {
           .filter(e => Array.isArray(e.evaluaciones) && e.evaluaciones.filter(esEvalValida).length > MAX_EVALS_IMPORT)
           .map(e => e.materia);
         const resumen = resumenEvaluaciones(reparto, entradas.length, recortadas);
-        if (reparto.repetidas > 0 || recortadas.length > 0) showAlert('Importar evaluaciones', resumen);
+        if (reparto.repetidas > 0 || recortadas.length > 0 || reparto.ambiguas.length > 0) showAlert('Importar evaluaciones', resumen);
         else showAviso('Importar evaluaciones', resumen);
       } else {
         // Flat single-materia format: array of evaluaciones for current materia
@@ -646,6 +648,7 @@ export function CrearMateriaScreen() {
         }}
         value={value}
         onChangeText={onChange}
+        accessibilityLabel={label}
         keyboardType={numerico ? 'numeric' : 'default'}
         maxLength={maxLength}
       />
@@ -654,7 +657,7 @@ export function CrearMateriaScreen() {
         const nivel = nivelContador(value.length, maxLength);
         return (
           <Text style={{
-            color: nivel === 'lleno' ? '#F44336' : nivel === 'cerca' ? '#FF9800' : tema.textoSecundario,
+            color: nivel === 'lleno' ? '#F44336' : nivel === 'cerca' ? naranjaAviso(tema.fondo) : tema.textoSecundario,
             fontSize: 11, textAlign: 'right', marginTop: 2, fontWeight: nivel === 'normal' ? '400' : '700',
           }}>
             {value.length}/{maxLength}
@@ -665,8 +668,9 @@ export function CrearMateriaScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16 }}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
+      <ConTeclado>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
 
         {/* ── Estado actual + Cursando (punto 61) ── */}
@@ -769,7 +773,7 @@ export function CrearMateriaScreen() {
         <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 4 }}>NOTA</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 8 }}>
           <Text style={{ color: tema.texto }}>Ingresar manualmente</Text>
-          <Switch value={form.usarNotaManual} onValueChange={v => setForm(f => ({ ...f, usarNotaManual: v }))} trackColor={{ true: tema.acento }} />
+          <Interruptor accessibilityLabel="Ingresar nota manualmente" value={form.usarNotaManual} onValueChange={v => setForm(f => ({ ...f, usarNotaManual: v }))} color={tema.acento} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 12 }}>
           <View style={{ flex: 1, marginRight: 12 }}>
@@ -778,10 +782,11 @@ export function CrearMateriaScreen() {
               {ayudaNotaExamen(!!form.esNotaExamen, config)}
             </Text>
           </View>
-          <Switch
+          <Interruptor
+            accessibilityLabel="Esta nota es de examen"
             value={form.esNotaExamen ?? false}
             onValueChange={v => setForm(f => ({ ...f, esNotaExamen: v }))}
-            trackColor={{ true: tema.acento }}
+            color={tema.acento}
           />
         </View>
 
@@ -791,15 +796,16 @@ export function CrearMateriaScreen() {
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
               {(['porcentaje', 'numero'] as TipoNota[]).map(t => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: form.tipoNotaManual === t })}
                   key={t}
                   onPress={() => handleCambiarTipoNota(t)}
                   style={{
                     flex: 1, padding: 8, borderRadius: 8, alignItems: 'center',
-                    backgroundColor: form.tipoNotaManual === t ? tema.acento : tema.tarjeta,
+                    backgroundColor: form.tipoNotaManual === t ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                   }}
                 >
-                  <Text style={{ color: form.tipoNotaManual === t ? '#fff' : tema.textoSecundario, fontSize: 13 }}>
-                    {t === 'porcentaje' ? '% Porcentaje' : `# Número (0–${config.notaMaxima})`}
+                  <Text style={{ color: form.tipoNotaManual === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 13 }}>
+                    {t === 'porcentaje' ? '% Porcentaje' : `# Número (0–${fmtNum(config.notaMaxima)})`}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -807,14 +813,14 @@ export function CrearMateriaScreen() {
             {/* Punto 21: − / + de a 0,5 (número) o de a 1 (porcentaje); tocar el número permite escribirlo */}
             <View style={{ flexDirection: 'row' }}>
               <CampoNumerico
-                label={form.tipoNotaManual === 'porcentaje' ? 'Nota (0–100%)' : `Nota (0–${config.notaMaxima})`}
+                label={form.tipoNotaManual === 'porcentaje' ? 'Nota (0–100%)' : `Nota (0–${fmtNum(config.notaMaxima)})`}
                 texto={notaManualStr}
                 onTexto={handleNotaManualChange}
                 min={0}
                 max={form.tipoNotaManual === 'porcentaje' ? 100 : config.notaMaxima}
                 paso={form.tipoNotaManual === 'porcentaje' ? 1 : 0.5}
                 decimal
-                placeholder={form.tipoNotaManual === 'porcentaje' ? '0 – 100' : `0 – ${config.notaMaxima}`}
+                placeholder={form.tipoNotaManual === 'porcentaje' ? '0 – 100' : `0 – ${fmtNum(config.notaMaxima)}`}
               />
             </View>
           </View>
@@ -827,7 +833,7 @@ export function CrearMateriaScreen() {
               oportunidadesExamen={form.oportunidadesExamen}
             />
             {avisoPeso(form.evaluaciones) && (
-              <Text style={{ color: '#FF9800', fontSize: 12, marginBottom: 8 }}>{avisoPeso(form.evaluaciones)}</Text>
+              <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 12, marginBottom: 8 }}>{avisoPeso(form.evaluaciones)}</Text>
             )}
             {form.evaluaciones.map((ev, i) => (
               <EvaluacionItem
@@ -895,9 +901,9 @@ export function CrearMateriaScreen() {
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>Nota calculada</Text>
             <Text style={{ color: tema.acento, fontSize: 20, fontWeight: '700', marginTop: 4 }}>
-              {formatearDecimal(notaPct, 1)}% → {formatearDecimal((notaPct / 100) * config.notaMaxima, 1)}/{formatearDecimal(config.notaMaxima, 2)}
+              {notaEnTexto(notaPct, 'porcentaje', config)} → {notaEnTexto(notaPct, 'numero', config)}
             </Text>
-            <Text style={{ color: tema.textoSecundario, marginTop: 4 }}>Estado: {estado}</Text>
+            <Text style={{ color: tema.textoSecundario, marginTop: 4 }}>Estado: {getLabelSingular(estado)}</Text>
           </View>
         )}
 
@@ -941,28 +947,28 @@ export function CrearMateriaScreen() {
         {filtroFecha === 'rango' && (
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
             <TextInput
+              accessibilityLabel="Desde qué fecha"
               style={{ flex: 1, backgroundColor: tema.fondo, color: tema.texto, padding: 7, borderRadius: 6, fontSize: 12 }}
-              placeholder="Desde  DD/MM"
+              placeholder="Desde  DD/MM o DD/MM/AAAA"
               placeholderTextColor={tema.textoSecundario}
               value={filtroDesde}
               onChangeText={v => {
-                const digits = v.replace(/\D/g, '').slice(0, 4);
-                setFiltroDesde(digits.length <= 2 ? digits : `${digits.slice(0, 2)}/${digits.slice(2)}`);
+                setFiltroDesde(escribirFechaFiltro(v));
               }}
               keyboardType="numeric"
-              maxLength={5}
+              maxLength={10}
             />
             <TextInput
+              accessibilityLabel="Hasta qué fecha"
               style={{ flex: 1, backgroundColor: tema.fondo, color: tema.texto, padding: 7, borderRadius: 6, fontSize: 12 }}
-              placeholder="Hasta  DD/MM"
+              placeholder="Hasta  DD/MM o DD/MM/AAAA"
               placeholderTextColor={tema.textoSecundario}
               value={filtroHasta}
               onChangeText={v => {
-                const digits = v.replace(/\D/g, '').slice(0, 4);
-                setFiltroHasta(digits.length <= 2 ? digits : `${digits.slice(0, 2)}/${digits.slice(2)}`);
+                setFiltroHasta(escribirFechaFiltro(v));
               }}
               keyboardType="numeric"
-              maxLength={5}
+              maxLength={10}
             />
           </View>
         )}
@@ -1055,10 +1061,10 @@ export function CrearMateriaScreen() {
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 6 }}>Tipo</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
               {tiposBloque.map(({ key, label }) => (
-                <TouchableOpacity key={key} onPress={() => setBloqueNuevo(b => ({ ...b, tipo: key }))}
+                <TouchableOpacity accessibilityRole="button" {...estadoA11y({ selected: bloqueNuevo.tipo === key })} key={key} onPress={() => setBloqueNuevo(b => ({ ...b, tipo: key }))}
                   style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 6,
-                    backgroundColor: bloqueNuevo.tipo === key ? tema.acento : tema.fondo }}>
-                  <Text style={{ color: bloqueNuevo.tipo === key ? '#fff' : tema.textoSecundario, fontSize: 12 }}>{label}</Text>
+                    backgroundColor: bloqueNuevo.tipo === key ? (tema.acentoFondo ?? tema.acento) : tema.fondo }}>
+                  <Text style={{ color: bloqueNuevo.tipo === key ? tema.sobreAcento : tema.textoSecundario, fontSize: 12 }}>{label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1084,6 +1090,7 @@ export function CrearMateriaScreen() {
             {/* ── Descripción ── */}
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 6 }}>Descripción (opcional, máx. 150)</Text>
             <TextInput
+              accessibilityLabel="Descripción (opcional)"
               style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, minHeight: 64, textAlignVertical: 'top' }}
               value={bloqueNuevo.descripcion}
               onChangeText={v => setBloqueNuevo(b => ({ ...b, descripcion: v }))}
@@ -1109,8 +1116,8 @@ export function CrearMateriaScreen() {
                 <Text style={{ color: tema.textoSecundario }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={confirmarBloque}
-                style={{ flex: 1, padding: 9, backgroundColor: tema.acento, borderRadius: 6, alignItems: 'center' }}>
-                <Text style={{ color: '#fff', fontWeight: '600' }}>{bloqueEditandoId ? 'Guardar' : 'Agregar'}</Text>
+                style={{ flex: 1, padding: 9, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, alignItems: 'center' }}>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>{bloqueEditandoId ? 'Guardar' : 'Agregar'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1131,6 +1138,7 @@ export function CrearMateriaScreen() {
               <Text style={{ color: tema.acento, fontSize: 11, fontWeight: '600' }}>📋 Copiar ejemplo de texto</Text>
             </TouchableOpacity>
             <TextInput
+              accessibilityLabel="Horarios para importar"
               style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 10, borderRadius: 6,
                 minHeight: 100, textAlignVertical: 'top', fontFamily: 'monospace', fontSize: 12, marginBottom: 10 }}
               value={textoTabla}
@@ -1160,23 +1168,18 @@ export function CrearMateriaScreen() {
               {filasParseadas.length === 0 ? (
                 <TouchableOpacity
                   onPress={() => setFilasParseadas(parsearCSV(textoTabla))}
-                  style={{ flex: 1, padding: 9, backgroundColor: tema.acento, borderRadius: 6, alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontWeight: '600' }}>Parsear</Text>
+                  style={{ flex: 1, padding: 9, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, alignItems: 'center' }}>
+                  <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Parsear</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   onPress={() => {
-                    const validas = filasParseadas.filter(f => !f.error);
-                    const nuevos: BloqueHorario[] = validas.map(f => ({
-                      id: `${Date.now()}_${Math.random()}`,
-                      fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
-                    }));
-                    setForm(prev => ({ ...prev, bloques: [...(prev.bloques ?? []), ...nuevos] }));
+                    agregarImportadas(bloquesDeFilas(filasParseadas));
                     setModoImport(null); setTextoTabla(''); setFilasParseadas([]);
                   }}
-                  style={{ flex: 1, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? tema.acento : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontWeight: '600' }}>
-                    Agregar {filasParseadas.filter(f => !f.error).length} válidos
+                  style={{ flex: 1, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
+                  <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
+                    Agregar {contar(filasParseadas.filter(f => !f.error).length, 'válido', 'válidos')}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -1218,8 +1221,8 @@ export function CrearMateriaScreen() {
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <TouchableOpacity
                     onPress={descargarEjemploCSV}
-                    style={{ flex: 1, backgroundColor: tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>⬇ Descargar .csv</Text>
+                    style={{ flex: 1, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, padding: 7, alignItems: 'center' }}>
+                    <Text style={{ color: tema.sobreAcento, fontSize: 11, fontWeight: '600' }}>⬇ Descargar .csv</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => copiarAlPortapapeles(generarEjemploCSV(), 'Ejemplo CSV copiado')}
@@ -1261,17 +1264,12 @@ export function CrearMateriaScreen() {
               ) : (
                 <TouchableOpacity
                   onPress={() => {
-                    const validas = filasParseadas.filter(f => !f.error);
-                    const nuevos: BloqueHorario[] = validas.map(f => ({
-                      id: `${Date.now()}_${Math.random()}`,
-                      fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
-                    }));
-                    setForm(prev => ({ ...prev, bloques: [...(prev.bloques ?? []), ...nuevos] }));
+                    agregarImportadas(bloquesDeFilas(filasParseadas));
                     setModoImport(null); setTextoTabla(''); setFilasParseadas([]); setMostrarAcordeonCSV(false);
                   }}
-                  style={{ ...celdaFila, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? tema.acento : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontWeight: '600' }}>
-                    Agregar {filasParseadas.filter(f => !f.error).length} válidos
+                  style={{ ...celdaFila, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
+                  <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
+                    Agregar {contar(filasParseadas.filter(f => !f.error).length, 'válido', 'válidos')}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -1308,8 +1306,8 @@ export function CrearMateriaScreen() {
                         await compartirArchivo('ejemplo_horario.json', generarEjemploJSONMateria(), 'application/json');
                       } catch (e: any) { showAlert('Error', e.message); }
                     }}
-                    style={{ flex: 1, backgroundColor: tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>⬇ Descargar .json</Text>
+                    style={{ flex: 1, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, padding: 7, alignItems: 'center' }}>
+                    <Text style={{ color: tema.sobreAcento, fontSize: 11, fontWeight: '600' }}>⬇ Descargar .json</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => copiarAlPortapapeles(generarEjemploJSONMateria(), 'Ejemplo JSON copiado')}
@@ -1369,9 +1367,9 @@ export function CrearMateriaScreen() {
             ) : (
               <>
                 <Text style={{ color: tema.textoSecundario, fontSize: 11, marginBottom: 8 }}>
-                  Se encontraron {eventosICS.length} evento(s).{' '}
+                  Encontramos {contar(eventosICS.length, 'evento', 'eventos')}.{' '}
                   {eventosICS.some(e => e.esRecurrente)
-                    ? `${eventosICS.filter(e => e.esRecurrente).length} se repiten.`
+                    ? `${contar(eventosICS.filter(e => e.esRecurrente).length, 'se repite', 'se repiten')}.`
                     : 'Ninguno es recurrente.'}
                 </Text>
                 {eventosICS.some(e => e.esRecurrente) && (
@@ -1380,6 +1378,7 @@ export function CrearMateriaScreen() {
                       ¿Cuántas semanas expandir los eventos recurrentes?
                     </Text>
                     <TextInput
+                      accessibilityLabel="Cuántas semanas expandir"
                       style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, width: 80 }}
                       value={semanasICS}
                       onChangeText={setSemanasICS}
@@ -1397,8 +1396,8 @@ export function CrearMateriaScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={confirmarICS}
-                    style={{ flex: 1, padding: 9, backgroundColor: tema.acento, borderRadius: 6, alignItems: 'center' }}>
-                    <Text style={{ color: '#fff', fontWeight: '600' }}>Agregar bloques</Text>
+                    style={{ flex: 1, padding: 9, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, alignItems: 'center' }}>
+                    <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Agregar bloques</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -1488,7 +1487,7 @@ export function CrearMateriaScreen() {
             onCambiarModo={modo => setForm(f => ({ ...f, [keyModo]: modo }))}
             asistenciaMin={form[keyMin]}
             onCambiarAsistenciaMin={pct => setForm(f => ({ ...f, [keyMin]: pct }))}
-            totalClases={(form.bloques ?? []).filter(b => b.tipo === tipo).length}
+            totalClases={clasesDeCursada(form, tipo)}
           />
         ))}
 
@@ -1497,6 +1496,7 @@ export function CrearMateriaScreen() {
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 12 }}>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Fecha (DD/MM/AAAA)</Text>
             <TextInput
+              accessibilityLabel="Fecha de la falta"
               style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, marginBottom: 10 }}
               value={faltaNueva.fechaStr}
               onChangeText={v => setFaltaNueva(f => ({ ...f, fechaStr: autoFormatFechaBloque(f.fechaStr, v) }))}
@@ -1514,15 +1514,16 @@ export function CrearMateriaScreen() {
                 ] as const
               ).map(({ key, label }) => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: faltaNueva.tipo === key })}
                   key={key}
                   onPress={() => setFaltaNueva(f => ({ ...f, tipo: key }))}
                   style={{
                     flex: 1, paddingVertical: 8, borderRadius: 6, alignItems: 'center',
-                    backgroundColor: faltaNueva.tipo === key ? tema.acento : tema.fondo,
+                    backgroundColor: faltaNueva.tipo === key ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                   }}
                 >
                   <Text style={{
-                    color: faltaNueva.tipo === key ? '#fff' : tema.textoSecundario,
+                    color: faltaNueva.tipo === key ? tema.sobreAcento : tema.textoSecundario,
                     fontSize: 12, fontWeight: '600',
                   }}>
                     {label}
@@ -1533,15 +1534,17 @@ export function CrearMateriaScreen() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
               <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>Justificada</Text>
-              <Switch
+              <Interruptor
+                accessibilityLabel="Justificada"
                 value={faltaNueva.justificada}
                 onValueChange={v => setFaltaNueva(f => ({ ...f, justificada: v }))}
-                trackColor={{ true: tema.acento }}
+                color={tema.acento}
               />
             </View>
 
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Nota (opcional)</Text>
             <TextInput
+              accessibilityLabel="Nota de la falta (opcional)"
               style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 6, marginBottom: 12 }}
               value={faltaNueva.nota}
               onChangeText={v => setFaltaNueva(f => ({ ...f, nota: v }))}
@@ -1558,9 +1561,9 @@ export function CrearMateriaScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmarFalta}
-                style={{ flex: 1, padding: 9, backgroundColor: tema.acento, borderRadius: 6, alignItems: 'center' }}
+                style={{ flex: 1, padding: 9, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, alignItems: 'center' }}
               >
-                <Text style={{ color: '#fff', fontWeight: '600' }}>Registrar</Text>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Registrar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1582,7 +1585,7 @@ export function CrearMateriaScreen() {
             <TouchableOpacity
               onPress={() => setHistorialAbierto(v => !v)}
               accessibilityRole="button"
-              accessibilityState={{ expanded: historialAbierto }}
+              {...estadoA11y({ expanded: historialAbierto })}
               style={{ paddingVertical: 6, marginBottom: 4 }}
             >
               <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>
@@ -1640,12 +1643,13 @@ export function CrearMateriaScreen() {
 
         {/* ── Footer: botón crear siempre visible ── */}
         <TouchableOpacity ref={ancla('crear-guardar')} onPress={guardar}
-          style={{ backgroundColor: tema.acento, padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 12, marginTop: 8 }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>💾 Crear materia</Text>
+          style={{ backgroundColor: (tema.acentoFondo ?? tema.acento), padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 12, marginTop: 8 }}>
+          <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 16 }}>💾 Crear materia</Text>
         </TouchableOpacity>
 
         </View>
       </ScrollView>
+      </ConTeclado>
 
       <EvaluacionesQrModal
         visible={mostrarEvalQr}
@@ -1716,8 +1720,8 @@ export function CrearMateriaScreen() {
         primerDia={config.horarioPrimerDia ?? 'lunes'}
         onCancelar={() => setVistaPreviaImport(null)}
         onImportar={bloques => {
-          setForm(f => ({ ...f, bloques: [...(f.bloques ?? []), ...bloques] }));
           setVistaPreviaImport(null);
+          agregarImportadas(bloques);
         }}
       />
       <SalidaIncompletaModal

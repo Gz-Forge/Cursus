@@ -72,7 +72,7 @@ export function CampoUmbralExamen({ label, clave }: Props) {
         {input(pct, onPct, 'en porcentaje')}
         <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>%</Text>
         {input(nota, onNota, 'en nota')}
-        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>/ {max}</Text>
+        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>/ {fmtNum(max)}</Text>
       </View>
     </View>
   );

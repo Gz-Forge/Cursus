@@ -1,4 +1,4 @@
-import { Config, PeriodoExamen } from '../types';
+import { Config, Materia, PeriodoExamen } from '../types';
 import { esIsoValida } from './calendario';
 
 /**
@@ -105,6 +105,25 @@ export function periodosTerminadosPendientes(config: Config, hoyIso: string): st
     agregar(finVigente(p, ciclo, hoyIso));
   }
   return out;
+}
+
+/** Pasar a automático cuenta desde hoy: lo que ya terminó se descontó a mano y se anota como hecho. */
+export function pasarAAutomatico(config: Config, hoyIso: string): Partial<Config> {
+  const hechas = [...(config.fechasEjecutadas ?? []), ...periodosTerminadosPendientes(config, hoyIso)];
+  return { modoExamen: 'automatico', examenRevisadoHasta: hoyIso, fechasEjecutadas: [...new Set(hechas)] };
+}
+
+/** Aviso de lo que descontó el modo automático al abrir la app; vacío si no cambió ninguna materia. */
+export function textoDescuento(antes: Materia[], ahora: Materia[]): string {
+  const previas = new Map(antes.map(m => [m.id, m.oportunidadesExamen]));
+  const usadas = ahora
+    .map(m => ({ nombre: m.nombre, n: (previas.get(m.id) ?? m.oportunidadesExamen) - m.oportunidadesExamen }))
+    .filter(u => u.n > 0);
+  if (usadas.length === 0) return '';
+  const max = Math.max(...usadas.map(u => u.n));
+  const cuantas = usadas.every(u => u.n === max) ? (max === 1 ? '1 oportunidad' : `${max} oportunidades`) : `hasta ${max} oportunidades`;
+  if (usadas.length > 3) return `Se descontó ${cuantas} de examen a ${usadas.length} materias.`;
+  return `Se descontó ${cuantas} de examen a: ${usadas.map(u => u.nombre).join(', ')}.`;
 }
 
 /**

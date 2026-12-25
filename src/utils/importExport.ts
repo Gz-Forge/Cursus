@@ -3,9 +3,12 @@ import { aNumero, repararEvaluaciones } from './repararMaterias';
 import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, MinimoTipo, TopeOpcional, UsoOportunidad } from '../types';
 import { generarPromptHorario } from './horarioImportExport';
 import { esALaVez, materiasInalcanzables, ordenarPrevias, sinPreviasInexistentes, todasLasPrevias, traducirPrevias } from './previas';
-import { avisoInalcanzables, claveNombre, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, PreviasEnNumeros } from './previasJson';
+import { avisoInalcanzables, claveNombre, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, plano, PreviasEnNumeros } from './previasJson';
 import { leerBloque } from './bloques';
-import { esIsoValida } from './calendario';
+import { enUnRenglon, unirConY } from './texto';
+import { esIsoValida, hoyIso } from './calendario';
+import { CAMPOS_EXTRA_CONFIG, fechaExamenValida, periodoExamenValido, valorConfigValido } from './configImport';
+import { pasarAAutomatico } from './periodosExamen';
 import { ajustarNota, quitarUmbralesInvalidos } from './numerosNotas';
 import { limpiarMinimos, normalizarTipo } from './minimosTipo';
 
@@ -121,6 +124,7 @@ export function extraerTiposNuevos(datos: MateriaJson[], existentes: string[]): 
 }
 
 const MAX_LARGO_TIPO = 100;
+const MAX_LARGO_NOMBRE_TIPO = 60;
 
 /** Limpia una lista de tipos de formación: strings no vacíos, recortados, sin repetidos, con tope. */
 export function sanitizarTipos(raw: unknown): string[] {
@@ -203,8 +207,14 @@ export function sanitizarCamposV2(ev: Evaluacion): Evaluacion {
     if (ev.reparto === 'equitativo' || ev.reparto === 'individual') out.reparto = ev.reparto;
     out.subEvaluaciones = (Array.isArray(ev.subEvaluaciones) ? ev.subEvaluaciones : []).map(s => {
       const { peso, ...sRest } = s as any;
-      return typeof peso === 'number' && isFinite(peso) && peso >= 0 ? { ...sRest, peso } : sRest;
+      return typeof peso === 'number' && isFinite(peso) && peso >= 0 ? { ...sRest, peso: Math.min(100, peso) } : sRest;
     });
+    // Como en la pantalla: las pruebas no suman más que su grupo. Si se pasan, se achican en proporción.
+    const suma = out.subEvaluaciones.reduce((a: number, s: any) => a + (s.peso ?? 0), 0);
+    if (out.reparto === 'individual' && ev.pesoEnMateria > 0 && suma > ev.pesoEnMateria + 0.01) {
+      out.subEvaluaciones = out.subEvaluaciones.map((s: any) =>
+        (s.peso === undefined ? s : { ...s, peso: Math.floor((s.peso * ev.pesoEnMateria * 100) / suma) / 100 }));
+    }
   }
   return out as Evaluacion;
 }
@@ -235,6 +245,7 @@ export function sanitizarCamposMateriaV21<T extends Partial<Materia>>(m: T): T {
     return dt.getFullYear() === a && dt.getMonth() === me - 1 && dt.getDate() === d;
   };
   if (!fechaValida(out.fechaInicioPlazo)) delete out.fechaInicioPlazo;
+  if (!fechaValida(out.clasesDesde)) delete out.clasesDesde;
   for (const t of ['Teorica', 'Practica'] as const) {
     const kModo = `modoFaltas${t}`;
     const kPct = `asistenciaMin${t}`;
@@ -279,6 +290,10 @@ export function normalizarEvaluacionesImportadas(evaluaciones: Evaluacion[]): Ev
 function armarPrevias({ previas = [], unaDe, aLaVez = [] }: PreviasEnNumeros) {
   return unirPrevias(previas, unaDe, aLaVez, n => (n < 0 ? undefined : n));
 }
+
+/** Las previas comunes sin las que quedan claras por `aLaVez`. Si además están en un grupo hay que decir que son obligatorias. */
+const comunesAEscribir = (m: Materia): number[] =>
+  m.previasNecesarias.filter(n => !esALaVez(m, n) || (m.previasOpciones ?? []).some(g => g.includes(n)));
 
 /** Las de `aLaVez` que no están en un grupo son previas comunes, marcadas. */
 function unirPrevias<T>(previas: T[], unaDe: T[][] | undefined, aLaVez: T[], numeroDe: (x: T) => number | undefined) {
@@ -347,7 +362,7 @@ function crearMateria(d: MateriaJson & { numero: number }, pos: number, previas:
   return {
     id: `importada_${d.numero}_${pos}`,
     numero: d.numero,
-    nombre: d.nombre.trim(),
+    nombre: enUnRenglon(d.nombre),
     semestre: d.semestre,
     creditosQueDA: d.creditos_da ?? 0,
     creditosNecesarios: d.creditos_necesarios ?? 0,
@@ -653,10 +668,16 @@ function deriveRelaciones(materias: Materia[]): Materia[] {
  *                   preserves evaluaciones, bloques, faltas, cursando, notas
  * - 'reemplazar':   discards existing, returns fresh list from jsonData
  */
+/** El mismo largo que acepta el formulario. */
+const MAX_LARGO_NOMBRE = 100;
+
 export function validarItemsMateriaJson(datos: MateriaJson[]): void {
   datos.forEach((d, i) => {
     if (!d || typeof d !== 'object' || typeof d.nombre !== 'string' || !d.nombre.trim()) {
       throw new Error(`Materia ${i + 1}: el campo "nombre" es obligatorio y debe ser texto.`);
+    }
+    if (enUnRenglon(d.nombre).length > MAX_LARGO_NOMBRE) {
+      throw new Error(`Materia ${i + 1} ("${enUnRenglon(d.nombre).slice(0, 40)}…"): el nombre puede tener hasta ${MAX_LARGO_NOMBRE} letras.`);
     }
     if (!Number.isInteger(d.semestre) || d.semestre < 1 || d.semestre > MAX_SEMESTRE) {
       throw new Error(`Materia "${d.nombre}": "semestre" debe ser un número entero de 1 a ${MAX_SEMESTRE}.`);
@@ -725,42 +746,57 @@ function conIdsPropios(nuevas: Materia[], existentes: Materia[]): Materia[] {
  * Reparte las evaluaciones de un archivo [{ materia, evaluaciones }] entre las materias (por nombre o número).
  * Una materia puede aparecer varias veces: se juntan todas. `porMateria` va de id a evaluaciones a agregar.
  * Las que la materia ya tiene no se agregan de nuevo: `repetidas` dice cuántas fueron.
+ * Un nombre que tienen varias materias no dice de cuál son: no se agregan, y va en `ambiguas`.
  */
 export function repartirEvaluaciones(
   materias: Materia[],
   entradas: { materia: unknown; evaluaciones: Evaluacion[] }[],
-): { porMateria: Map<string, Evaluacion[]>; procesadas: number; repetidas: number } {
+): { porMateria: Map<string, Evaluacion[]>; procesadas: number; repetidas: number; ambiguas: string[] } {
   const propio = idsPropios(materias);
   const porMateria = new Map<string, Evaluacion[]>();
   let procesadas = 0;
   let repetidas = 0;
+  const ambiguas = new Set<string>();
   // Sin la nota: pudo cambiar después de importarla. Se cuentan, porque puede haber dos "Parcial" iguales.
-  const clave = (e: Evaluacion) =>
-    [e.tipo, e.nombre.trim().toLowerCase(), e.pesoEnMateria, e.tipo === 'simple' ? e.fecha ?? '' : ''].join('|');
-  const yaEstan = new Map<string, string[]>();
+  const clave = (e: Evaluacion) => [e.tipo, e.nombre.trim().toLowerCase(), e.pesoEnMateria].join('|');
+  const fechaDe = (e: Evaluacion) => (e.tipo === 'simple' ? e.fecha ?? '' : '');
+  const yaEstan = new Map<string, Evaluacion[]>();
   for (const { materia, evaluaciones } of entradas) {
     const buscada = String(materia).trim().toLowerCase();
-    const m = materias.find(x => x.nombre.trim().toLowerCase() === buscada || String(x.numero) === buscada);
-    if (!m) continue;
-    if (!yaEstan.has(m.id)) yaEstan.set(m.id, m.evaluaciones.map(clave));
+    const porNumero = materias.filter(x => String(x.numero) === buscada);
+    const exactas = materias.filter(x => x.nombre.trim().toLowerCase() === buscada);
+    const porNombre = exactas.length > 0 ? exactas : materias.filter(x => plano(x.nombre) === plano(String(materia)));
+    // Escrito como número es el N°; como texto manda el nombre, por si una materia se llama "12".
+    const [primero, segundo] = typeof materia === 'number' ? [porNumero, porNombre] : [porNombre, porNumero];
+    const posibles = primero.length > 0 ? primero : segundo;
+    if (posibles.length > 1) ambiguas.add(String(materia).trim());
+    if (posibles.length !== 1) continue;
+    const m = posibles[0];
+    if (!yaEstan.has(m.id)) yaEstan.set(m.id, [...m.evaluaciones]);
     const quedan = yaEstan.get(m.id)!;
-    const nuevas = normalizarEvaluacionesImportadas(evaluaciones).filter(e => {
-      const i = quedan.indexOf(clave(e));
+    const sacar = (e: Evaluacion, vale: (x: Evaluacion) => boolean): boolean => {
+      const i = quedan.findIndex(x => clave(x) === clave(e) && vale(x));
       if (i < 0) return true;
       quedan.splice(i, 1);
       repetidas++;
       return false;
-    }).map(e => evaluacionPropia(e, propio));
+    };
+    const nuevas = normalizarEvaluacionesImportadas(evaluaciones)
+      .filter(e => sacar(e, x => fechaDe(x) === fechaDe(e)))
+      // La fecha se le pudo poner después de importarla: sin fecha en el archivo, es la misma.
+      .filter(e => fechaDe(e) !== '' || sacar(e, () => true))
+      .map(e => evaluacionPropia(e, propio));
     if (nuevas.length > 0) porMateria.set(m.id, [...(porMateria.get(m.id) ?? []), ...nuevas]);
     procesadas++;
   }
-  return { porMateria, procesadas, repetidas };
+  return { porMateria, procesadas, repetidas, ambiguas: [...ambiguas] };
 }
 
 /** Texto para después de importar evaluaciones de varias materias. */
-export function resumenEvaluaciones(r: { procesadas: number; repetidas: number }, total: number, recortadas: string[]): string {
+export function resumenEvaluaciones(r: { procesadas: number; repetidas: number; ambiguas?: string[] }, total: number, recortadas: string[]): string {
   const partes = [`${r.procesadas} de ${total} materias procesadas.`];
   if (r.repetidas > 0) partes.push(r.repetidas === 1 ? '1 evaluación ya estaba y no se repitió.' : `${r.repetidas} evaluaciones ya estaban y no se repitieron.`);
+  if (r.ambiguas?.length) partes.push(`Hay más de una materia llamada ${unirConY(r.ambiguas.map(a => `"${a}"`))}: en el archivo, poné el número en lugar del nombre.`);
   if (recortadas.length > 0) partes.push(`Entran hasta ${MAX_EVALS_IMPORT} por materia: faltaron de ${recortadas.join(', ')}.`);
   return partes.join(' ');
 }
@@ -813,7 +849,7 @@ export function importarCarreraJson(
       tipoFormacion: d.tipo_formacion === '' ? undefined : textoOpcional(d.tipo_formacion) ?? existing.tipoFormacion,
       // Sin el campo en el JSON se conservan las actuales (igual que con los créditos).
       ...armarPrevias({
-        previas: previas ?? existing.previasNecesarias.filter(n => !esALaVez(existing, n)),
+        previas: previas ?? comunesAEscribir(existing),
         unaDe: unaDe ?? existing.previasOpciones,
         aLaVez: aLaVez ?? existing.previasSimultaneas,
       }),
@@ -914,7 +950,7 @@ export function materiasAJson(materias: Materia[]): MateriaJson[] {
   const repetidos = nombresRepetidos(materias.map(m => m.nombre));
 
   return materias.map(m => {
-    const comunes = m.previasNecesarias.filter(n => !esALaVez(m, n));
+    const comunes = comunesAEscribir(m);
     const nombres = (l: number[]) => l.map(num => numeroANombre.get(num)).filter((n): n is string => n !== undefined);
     const previas = nombres(comunes);
     const aLaVez = nombres(m.previasSimultaneas ?? []);
@@ -1008,25 +1044,25 @@ export function aplicarConfigJson(
     aplicados.push(key);
   };
 
-  const str = (key: string, maxLen?: number) => {
+  const str = (key: string, maxLen = MAX_LARGO_NOMBRE_TIPO) => {
     const v = d[key];
     if (v === undefined) return;
-    if (typeof v !== 'string' || (maxLen !== undefined && v.length > maxLen)) {
-      ignorados.push({ campo: key, motivo: maxLen !== undefined ? `debe ser texto de máx ${maxLen} caracteres` : 'debe ser texto' });
+    if (typeof v !== 'string' || !v.trim() || v.length > maxLen) {
+      ignorados.push({ campo: key, motivo: `debe ser texto de 1 a ${maxLen} caracteres` });
       return;
     }
-    (update as any)[key] = v;
+    (update as any)[key] = v.trim();
     aplicados.push(key);
   };
 
-  const strArr = (key: string) => {
+  const tiposDeFormacion = (key: 'tiposFormacion') => {
     const v = d[key];
     if (v === undefined) return;
     if (!Array.isArray(v) || !v.every((x: unknown) => typeof x === 'string')) {
       ignorados.push({ campo: key, motivo: 'debe ser array de textos' });
       return;
     }
-    (update as any)[key] = v;
+    update[key] = sanitizarTipos(v);
     aplicados.push(key);
   };
 
@@ -1034,11 +1070,7 @@ export function aplicarConfigJson(
   const fechasExamen = (key: string, ciclo: boolean) => {
     const v = d[key];
     if (v === undefined) return;
-    const reIso = /^\d{4}-\d{2}-\d{2}$/;
-    const reCiclo = /^\d{2}-\d{2}$/;
-    const valida = (x: unknown) => typeof x === 'string' && (
-      ciclo ? reCiclo.test(x) : reIso.test(x) && !isNaN(new Date(x).getTime())
-    );
+    const valida = (x: unknown) => fechaExamenValida(x, ciclo);
     if (!Array.isArray(v) || !v.every(valida)) {
       ignorados.push({ campo: key, motivo: ciclo ? 'debe ser array de fechas DD-MM' : 'debe ser array de fechas YYYY-MM-DD' });
       return;
@@ -1053,23 +1085,12 @@ export function aplicarConfigJson(
   const periodosExamenJson = (ciclo: boolean) => {
     const v = d.periodosExamen;
     if (v === undefined) return;
-    const reIso = /^\d{4}-\d{2}-\d{2}$/;
-    const reCiclo = /^\d{2}-\d{2}$/;
-    const fechaOk = (x: unknown): x is string => typeof x === 'string' && (
-      ciclo ? reCiclo.test(x) : reIso.test(x) && !isNaN(new Date(x).getTime())
-    );
-    const clave = (f: string) => (ciclo ? `${f.slice(3, 5)}-${f.slice(0, 2)}` : f);
-    const valido = (p: unknown) => {
-      if (typeof p !== 'object' || p === null) return false;
-      const { inicio, fin } = p as Record<string, unknown>;
-      return fechaOk(inicio) && fechaOk(fin) && clave(inicio) <= clave(fin);
-    };
-    if (!Array.isArray(v) || v.length > 100 || !v.every(valido)) {
+    if (!Array.isArray(v) || v.length > 100 || !v.every(p => periodoExamenValido(p, ciclo))) {
       ignorados.push({
         campo: 'periodosExamen',
         motivo: ciclo
-          ? 'debe ser array de { inicio, fin } con fechas DD-MM (inicio <= fin)'
-          : 'debe ser array de { inicio, fin } con fechas YYYY-MM-DD (inicio <= fin)',
+          ? 'debe ser array de { inicio, fin } con fechas DD-MM que existan (puede cruzar fin de año)'
+          : 'debe ser array de { inicio, fin } con fechas YYYY-MM-DD que existan (inicio <= fin)',
       });
       return;
     }
@@ -1086,7 +1107,7 @@ export function aplicarConfigJson(
   bool('usarEstadoAprobado');
   bool('aprobadoHabilitaPrevias');
   entero('oportunidadesExamenDefault', 1, 99);
-  strArr('tiposFormacion');
+  tiposDeFormacion('tiposFormacion');
   oneOf('modoExamen', ['manual', 'automatico']);
   fechasExamen('fechasLimiteExamen', d.examenRepetirCiclo === true);
   periodosExamenJson(d.examenRepetirCiclo === true);
@@ -1138,15 +1159,26 @@ export function aplicarConfigJson(
   oneOf('metricasCreditosContar', ['exonerados', 'exonerados_aprobados', 'ambos']);
   entero('cuelloBotellaSemestresAdelante', 1, 999);
   bool('cuelloBotellaMostrarCursando');
-  oneOf('vistaMesPuntos', ['todas', 'evaluaciones']);
   entero('plazoExamenAnios', 0, 99);
   oneOf('plazoExamenAplica', ['reprobadas', 'aprobadas', 'ambas']);
+
+  for (const key of CAMPOS_EXTRA_CONFIG) {
+    if (d[key] === undefined) continue;
+    const valor = valorConfigValido(key, d[key]);
+    if (valor === undefined) { ignorados.push({ campo: key, motivo: 'tiene un valor que la app no reconoce' }); continue; }
+    (update as any)[key] = valor;
+    aplicados.push(key);
+  }
 
   const { quitados, motivo } = quitarUmbralesInvalidos(update, actual);
   quitados.forEach(campo => {
     aplicados.splice(aplicados.indexOf(campo), 1);
     ignorados.push({ campo, motivo });
   });
+
+  if (update.modoExamen === 'automatico' && actual.modoExamen === 'manual') {
+    Object.assign(update, pasarAAutomatico({ ...actual, ...update } as Config, hoyIso()));
+  }
 
   if (aplicados.length > 0) {
     actualizarConfig(update);
@@ -1223,6 +1255,7 @@ export function configAJson(config: import('../types').Config): Record<string, u
     cuelloBotellaMostrarCursando: config.cuelloBotellaMostrarCursando ?? true,
     plazoExamenAnios: config.plazoExamenAnios ?? 0,
     plazoExamenAplica: config.plazoExamenAplica ?? 'ambas',
+    ...Object.fromEntries(CAMPOS_EXTRA_CONFIG.filter(k => config[k] !== undefined).map(k => [k, config[k]])),
   };
 }
 

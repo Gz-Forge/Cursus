@@ -171,7 +171,7 @@ export function colorDeMateria(
       }
     }
   }
-  return { fondo: COLORES_MATERIA_DEFAULT[(materia.colorBase ?? materia.numero ?? 0) % COLORES_MATERIA_DEFAULT.length], texto: '#ffffff' };
+  return { fondo: COLORES_MATERIA_DEFAULT[Math.abs(Math.round(materia.colorBase ?? materia.numero ?? 0)) % COLORES_MATERIA_DEFAULT.length], texto: '#ffffff' };
 }
 
 
@@ -238,6 +238,16 @@ export function colorDeEvaluacion(
   return config.coloresEvaluacionesSimples?.[e.evaluacionId]?.fondo
     ?? config.coloresHorario?.[e.materiaId]?.parcial?.fondo
     ?? '#FF9800';
+}
+
+/** Color de letra de una evaluación, con la misma prioridad que su fondo. */
+export function textoDeEvaluacion(
+  e: Pick<EvaluacionDelDia, 'materiaId' | 'evaluacionId' | 'grupoId'>,
+  config: Pick<Config, 'coloresHorario' | 'coloresEvaluacionesGrupales' | 'coloresGruposEvaluacion' | 'coloresEvaluacionesSimples'>,
+): string {
+  return (e.grupoId
+    ? config.coloresGruposEvaluacion?.[e.grupoId]?.texto ?? config.coloresEvaluacionesGrupales?.texto
+    : config.coloresEvaluacionesSimples?.[e.evaluacionId]?.texto ?? config.coloresHorario?.[e.materiaId]?.parcial?.texto) ?? '#FFFFFF';
 }
 
 type ConfigColores = Pick<Config, 'coloresHorario' | 'coloresEvaluacionesGrupales' | 'coloresGruposEvaluacion' | 'coloresEvaluacionesSimples'>;

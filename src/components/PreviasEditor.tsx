@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../utils/calculos';
 import { admiteOtraOpcion, buscarPrevias, cumpleALaVez, escribirGrupos, grupoCumplido, GrupoPrevias, leerGrupos, MAX_OPCIONES_GRUPO, previaCumplida } from '../utils/previas';
+import { estadoA11y } from '../utils/estadoA11y';
+import { Interruptor } from './Interruptor';
 
 interface Props {
   previas: number[];
@@ -119,7 +121,7 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
           onPress={() => setTocada(abierta ? null : num)}
           disabled={!elegidas.includes(num)}
           accessibilityRole="button"
-          accessibilityState={{ expanded: abierta }}
+          {...estadoA11y({ expanded: abierta })}
           accessibilityLabel={`Previa ${num} ${m?.nombre ?? ''}, ${estado ? getLabel(estado) : 'no encontrada'}${aLaVez ? ', se puede cursar a la vez' : ''}`}
           hitSlop={{ top: 8, bottom: 8, left: 8 }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
@@ -154,10 +156,10 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
             {activo ? 'Alcanza con estar cursando' : 'Hay que tener salvada antes'} {infoDe(tocada).m?.nombre ?? 'esta materia'}.
           </Text>
         </View>
-        <Switch
+        <Interruptor
           value={activo}
           onValueChange={v => cambiar(previas, opciones, v ? [...simultaneas, tocada] : simultaneas.filter(n => n !== tocada))}
-          trackColor={{ true: tema.acento }}
+          color={tema.acento}
           accessibilityLabel="Se puede cursar a la vez"
         />
       </View>

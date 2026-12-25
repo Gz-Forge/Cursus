@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
+import { contar } from '../utils/cantidad';
 
 interface Props {
   /** null = cerrado */
@@ -29,7 +30,7 @@ export function EvaluacionesRecibidasModal({
             Evaluaciones recibidas
           </Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: cantidadActuales > 0 ? 6 : 20 }}>
-            {`Se recibieron ${n} evaluación${n !== 1 ? 'es' : ''} para ${nombre ? `"${nombre}"` : 'esta materia'}.`}
+            {`${n === 1 ? 'Se recibió' : 'Se recibieron'} ${contar(n, 'evaluación', 'evaluaciones')} para ${nombre ? `"${nombre}"` : 'esta materia'}.`}
           </Text>
           {cantidadActuales > 0 && (
             <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 20 }}>
@@ -39,9 +40,9 @@ export function EvaluacionesRecibidasModal({
           <TouchableOpacity
             onPress={onAgregar}
             accessibilityRole="button"
-            style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: tema.acento, marginBottom: 10 }}
+            style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: (tema.acentoFondo ?? tema.acento), marginBottom: 10 }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Agregar</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Agregar</Text>
           </TouchableOpacity>
           {cantidadActuales > 0 && (
             <TouchableOpacity

@@ -4,6 +4,7 @@ import { storage } from '../utils/storage';
 import { perfilesPropios } from '../utils/perfiles';
 import { hoyIso } from '../utils/calendario';
 import { showAviso } from '../utils/avisos';
+import { sumarTemas } from '../theme/temasGuardados';
 import { navegacion } from '../navigation/navegacion';
 import { LECCIONES } from './tipos';
 import { carreraEjemplo, MATERIA_EJEMPLO } from './carreraEjemplo';
@@ -192,10 +193,15 @@ export function revisarPerfil(): void {
 export const abrirVentana = (ventana: Ventana | null) => set({ ventana });
 export const achicar = (achicada: boolean) => set({ achicada });
 
+/** La carrera a la que se vuelve al terminar: desde la que se entró o, si se borró, la primera. */
+export function perfilDeVuelta() {
+  const propios = useStore.getState().perfiles.filter(p => !p.tutorial);
+  return propios.find(p => p.id === get().guardado.origen) ?? propios[0];
+}
+
 async function volverAlOrigen(): Promise<void> {
-  const { perfiles, perfilActivoId, cambiarPerfil } = useStore.getState();
-  const propios = perfiles.filter(p => !p.tutorial);
-  const destino = propios.find(p => p.id === get().guardado.origen) ?? propios[0];
+  const { perfilActivoId, cambiarPerfil } = useStore.getState();
+  const destino = perfilDeVuelta();
   if (destino && destino.id !== perfilActivoId) await cambiarPerfil(destino.id);
 }
 
@@ -210,7 +216,12 @@ export async function cerrarTutorial(o: { borrar: boolean; usarAjustes: boolean;
     const deTutorial = perfilTutorial();
     const elegidos = o.usarAjustes && enPerfilTutorial() ? ajustesElegidos(CONFIG_DEFAULT, useStore.getState().config) : {};
     await volverAlOrigen();
-    if (Object.keys(elegidos).length > 0 && !enPerfilTutorial()) useStore.getState().actualizarConfig(elegidos);
+    if (Object.keys(elegidos).length > 0 && !enPerfilTutorial()) {
+      const { config, actualizarConfig } = useStore.getState();
+      actualizarConfig(elegidos.temasGuardados
+        ? { ...elegidos, ...sumarTemas(config.temasGuardados ?? [], elegidos.temasGuardados, elegidos.temaGuardadoActivoId) }
+        : elegidos);
+    }
     if (o.borrar && deTutorial && !enPerfilTutorial()) {
       await useStore.getState().eliminarPerfil(deTutorial.id);
       guardar({ pendiente: null });

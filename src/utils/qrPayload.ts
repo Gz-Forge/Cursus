@@ -132,3 +132,9 @@ export function decodificarEvaluacionesQr(data: string): Evaluacion[] {
   );
   return normalizarEvaluacionesImportadas(validas as Evaluacion[]);
 }
+
+/** Lo máximo que guarda un QR con la corrección mínima, en bytes. */
+const MAX_BYTES_QR = 2953;
+
+export const entraEnQr = (texto: string): boolean =>
+  texto.replace(/[^\x00-\x7f]/g, 'xxx').length <= MAX_BYTES_QR;

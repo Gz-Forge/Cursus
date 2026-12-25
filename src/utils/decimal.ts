@@ -2,6 +2,12 @@
  * 2.1.0: números con coma decimal (es-UY/AR). Funciones puras.
  */
 
+/** Redondeo a `decimales`, sin el ruido con el que se guardan (2,05 daba 2,0 con `toFixed`, y 7,45 daba 7,5). */
+export function redondear(n: number, decimales: number): number {
+  const p = 10 ** decimales;
+  return (Math.sign(n) * Math.round(sinRuido(Math.abs(n) * p))) / p;
+}
+
 /**
  * Número → texto con coma y sin ceros sobrantes (7.5 → "7,5", 18.75 → "18,75", 8 → "8", 1/3 → "0,33").
  * `maxDecimales` redondea (default 2). Con `fijos` se muestran siempre esos decimales (7.5, fijos 2 → "7,50").
@@ -11,11 +17,11 @@ export function formatearDecimal(n: number, maxDecimales = 2, fijos?: number): s
   if (typeof n !== 'number' || !isFinite(n)) return '';
   if (fijos !== undefined) {
     const f = Math.max(0, Math.min(20, Math.floor(fijos)));
-    const t = n.toFixed(f);
+    const t = (f <= 6 ? redondear(n, f) : n).toFixed(f);
     return (Number(t) === 0 && t.startsWith('-') ? t.slice(1) : t).replace('.', ',');
   }
   const m = Math.max(0, Math.min(20, Math.floor(maxDecimales)));
-  return String(Number(n.toFixed(m))).replace('.', ',');
+  return String(m <= 6 ? redondear(n, m) || 0 : Number(n.toFixed(m))).replace('.', ',');
 }
 
 const DECIMAL_RE = /^(\d+[.,]?\d*|[.,]\d+)$/;
@@ -32,12 +38,20 @@ export function parsearDecimal(texto: string): number | null {
   return isFinite(n) ? n : null;
 }
 
+/** Número pegado con separador de miles: "1.234,5" y "1,234.5" → "1234,5". Lo demás queda igual. */
+function sinMiles(texto: string): string {
+  const t = texto.trim();
+  if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^\d{1,3}(\.\d{3}){2,}$/.test(t)) return t.replace(/\./g, '');
+  if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t) || /^\d{1,3}(,\d{3}){2,}$/.test(t)) return t.replace(/,/g, '');
+  return texto;
+}
+
 /**
  * Normaliza lo que el usuario va tipeando en un campo decimal: deja solo dígitos y una coma
  * ('.' pasa a ','), permite estados intermedios como "7," y limita los decimales.
  */
 export function textoEditableDecimal(texto: string, maxDecimales = 2): string {
-  let t = String(texto ?? '').replace(/\./g, ',').replace(/[^\d,]/g, '');
+  const t = sinMiles(String(texto ?? '')).replace(/\./g, ',').replace(/[^\d,]/g, '');
   const i = t.indexOf(',');
   if (i === -1) return t;
   const entera = t.slice(0, i);

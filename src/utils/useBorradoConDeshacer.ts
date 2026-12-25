@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useRef } from 'react';
 import { Materia } from '../types';
-import { useStore } from '../store/useStore';
+import { modificarPerfil, useStore } from '../store/useStore';
 import { showAviso } from './avisos';
 import { avisoPeso } from './calculos';
 import { Borrado } from './deshacer';
@@ -15,7 +15,12 @@ export function borrarEnMateria(materia: Materia, borrado: Borrado | null, texto
 
 function restaurarEnStore(perfil: string, materiaId: string, borrado: Borrado): void {
   const { perfilActivoId, materias, guardarMateria } = useStore.getState();
-  if (perfilActivoId !== perfil) return;
+  if (perfilActivoId !== perfil) {
+    void modificarPerfil(perfil, e => (e.materias.some(x => x.id === materiaId)
+      ? { ...e, materias: e.materias.map(x => (x.id === materiaId ? borrado.restaurar(x) : x)) }
+      : null));
+    return;
+  }
   const m = materias.find(x => x.id === materiaId);
   if (!m) return;
   const restaurada = borrado.restaurar(m);

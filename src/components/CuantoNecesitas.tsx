@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { legibleSobre, naranjaAviso } from '../theme/contraste';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Evaluacion } from '../types';
@@ -6,14 +7,16 @@ import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { fmtNum } from '../utils/ayudas';
+import { notaCorta } from '../utils/numerosNotas';
+import { unirConY } from '../utils/texto';
 import {
   construirItems, resumirItems, estadosObjetivo, umbralDe, analizarUmbral, analizarProxima,
   enEscala, porcentajeNecesario, EstadoObjetivo, ItemNota, UmbralesNecesito,
 } from '../utils/cuantoNecesito';
 import { SimuladorNotas } from './SimuladorNotas';
+import { estadoA11y } from '../utils/estadoA11y';
 
 const VERDE = '#4CAF50';
-const NARANJA = '#FF9800';
 const ROJO = '#F44336';
 
 interface Props {
@@ -27,14 +30,15 @@ const fechaCorta = (iso?: string) => {
   return m ? `${m[2]}/${m[1]}` : '';
 };
 
-const unir = (nombres: string[]) =>
-  nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
 
 export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
   const tema = useTema();
+  const NARANJA = naranjaAviso(tema.superficie);
   const config = useStore(s => s.config);
   const actualizarConfig = useStore(s => s.actualizarConfig);
   const { getColor, getLabelSingular } = useEstadoEstilo();
+  /** Los colores de estado (amarillo, naranja…) como texto no se leen sobre una tarjeta clara. */
+  const deTexto = (c: string) => legibleSobre(c, tema.tarjeta, 4.5);
 
   const vista = config.cuantoNecesitasVista ?? 'escalera';
   const [abierto, setAbierto] = useState<EstadoObjetivo | null | undefined>(undefined);
@@ -58,6 +62,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
 
   const estados = estadosObjetivo(umbrales);
   const analisis = estados.map(e => ({ estado: e, a: analizarUmbral(obtenido, pesoPendiente, umbralDe(e, umbrales)) }));
+  const enNota = (pct: number) => notaCorta(pct, config.notaMaxima, estados.map(e => umbralDe(e, umbrales)));
   const primeroPosible = analisis.find(x => x.a.tipo === 'posible')?.estado ?? null;
 
   const filaAbierta: EstadoObjetivo | null =
@@ -77,7 +82,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
         if (a.tipo === 'asegurado') { valor = '✓'; ancho = 100; color = VERDE; texto = 'Asegurado'; }
         else if (a.tipo === 'imposible') {
           valor = '✕'; ancho = 100; color = ROJO;
-          texto = `No se llega · máx. ${fmtNum(a.maximo / 100 * config.notaMaxima, 1)}`;
+          texto = `No se llega · máx. ${enNota(a.maximo)}`;
         } else {
           valor = `${porcentajeNecesario(a.necesario)}%`; ancho = a.necesario * 100;
           color = a.dificultad === 'exigente' ? NARANJA : VERDE;
@@ -91,18 +96,18 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
               activeOpacity={expandible ? 0.6 : 1}
               disabled={!expandible}
               accessibilityRole="button"
-              accessibilityState={{ expanded: abre }}
+              {...estadoA11y({ expanded: abre })}
               onPress={() => setAbierto(filaAbierta === estado ? null : estado)}
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7 }}
             >
-              <Text style={{ width: 96, color: getColor(estado), fontSize: 13, fontWeight: '700' }} numberOfLines={1}>{getLabelSingular(estado)}</Text>
+              <Text style={{ width: 96, color: deTexto(getColor(estado)), fontSize: 13, fontWeight: '700' }} numberOfLines={1}>{getLabelSingular(estado)}</Text>
               <View style={{ flex: 1, marginHorizontal: 8 }}>
                 <View style={{ height: 6, borderRadius: 3, backgroundColor: tema.borde, overflow: 'hidden' }}>
                   <View style={{ width: `${Math.max(0, Math.min(100, ancho))}%`, height: '100%', backgroundColor: color }} />
                 </View>
                 <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 3 }}>{texto}</Text>
               </View>
-              <Text style={{ minWidth: 52, textAlign: 'right', color, fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ minWidth: 52, textAlign: 'right', color: deTexto(color), fontSize: 15, fontWeight: '700' }}>
                 {valor}{expandible ? (abre ? ' ▴' : ' ▾') : ''}
               </Text>
             </TouchableOpacity>
@@ -149,7 +154,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
                   borderColor: on ? getColor(e) : tema.borde, backgroundColor: on ? getColor(e) + '22' : 'transparent',
                 }}
               >
-                <Text style={{ color: on ? getColor(e) : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{getLabelSingular(e)}</Text>
+                <Text style={{ color: on ? deTexto(getColor(e)) : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{getLabelSingular(e)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -158,24 +163,24 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
           <Caja color={VERDE} texto="Ya lo tenés asegurado, aunque saques 0 en lo que falta." tema={tema} />
         )}
         {base.tipo === 'imposible' && (
-          <Caja color={ROJO} texto={`No llegás: aunque saques el máximo en todo lo que falta, terminás con ${fmtNum(base.maximo / 100 * config.notaMaxima, 1)}.`} tema={tema} />
+          <Caja color={ROJO} texto={`No llegás: aunque saques el máximo en todo lo que falta, terminás con ${enNota(base.maximo)}.`} tema={tema} />
         )}
         {base.tipo === 'posible' && (
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: tema.texto, fontSize: 13 }}>Apuntá a</Text>
-              <Text style={{ color: getColor(objetivoProxima), fontSize: 22, fontWeight: '700' }}>{enEscala(p.necesario, p.proxima)}</Text>
+              <Text style={{ color: deTexto(getColor(objetivoProxima)), fontSize: 22, fontWeight: '700' }}>{enEscala(p.necesario, p.proxima)}</Text>
             </View>
             {p.resto.length > 0 && (
               <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>
-                {`si en ${unir(p.resto.map(r => `${r.nombre} (${enEscala(p.necesario, r)})`))} te va igual.`}
+                {`si en ${unirConY(p.resto.map(r => `${r.nombre} (${enEscala(p.necesario, r)})`))} te va igual.`}
               </Text>
             )}
             {p.hayMinimo && (
               <Caja
                 color={ROJO}
                 tema={tema}
-                texto={`Si en ${p.proxima.nombre} sacás menos de ${enEscala(p.minimo, p.proxima)}, ya no llegás a ${nombreEstado(objetivoProxima)} aunque saques el máximo en ${unir(p.resto.map(r => r.nombre))}.`}
+                texto={`Si en ${p.proxima.nombre} sacás menos de ${enEscala(p.minimo, p.proxima)}, ya no llegás a ${nombreEstado(objetivoProxima)} aunque saques el máximo en ${unirConY(p.resto.map(r => r.nombre))}.`}
               />
             )}
             {p.resto.length > 0 && !p.hayMinimo && (
@@ -191,7 +196,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
     <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 12, borderLeftWidth: 4, borderLeftColor: colorAcento, marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <Text style={{ color: tema.texto, fontSize: 15, fontWeight: '700' }}>Cuánto necesitás</Text>
-        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{`Llevás ${fmtNum(obtenido / 100 * config.notaMaxima, 1)} / ${fmtNum(config.notaMaxima)}`}</Text>
+        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{`Llevás ${enNota(obtenido)} / ${fmtNum(config.notaMaxima)}`}</Text>
       </View>
 
       <View style={{ flexDirection: 'row', backgroundColor: tema.superficie, borderRadius: 8, padding: 2, marginBottom: 10 }}>
@@ -201,11 +206,11 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
             <TouchableOpacity
               key={v}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...estadoA11y({ selected: on })}
               onPress={() => actualizarConfig({ cuantoNecesitasVista: v })}
               style={{ flex: 1, paddingVertical: 6, borderRadius: 6, alignItems: 'center', backgroundColor: on ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
             >
-              <Text style={{ color: on ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+              <Text style={{ color: on ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
             </TouchableOpacity>
           );
         })}

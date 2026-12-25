@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, TextInputProps } from 'react-native';
+import { Platform, View, Text, TextInput, TouchableOpacity, TextInputProps } from 'react-native';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { salonesUsados, sugerirSalones } from '../utils/salones';
@@ -21,9 +21,28 @@ export function CampoSalon({ value, onChangeText, onFocus, onBlur, ...resto }: P
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sugerencias = enfocado ? sugerirSalones(todos, value) : [];
 
+  const lista = sugerencias.length > 0 && (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2, marginBottom: Platform.OS === 'web' ? 10 : 6 }} accessibilityLabel="Salones usados">
+      {sugerencias.map(s => (
+        <TouchableOpacity
+          key={s}
+          onPress={() => { onChangeText(s); setEnfocado(false); }}
+          accessibilityRole="button"
+          accessibilityLabel={`Usar salón ${s}`}
+          style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, backgroundColor: tema.tarjeta }}
+        >
+          <Text style={{ color: tema.texto, fontSize: 12 }}>{s}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
   return (
     <View>
+      {/* En el celular van arriba: debajo del campo las tapa el teclado. */}
+      {Platform.OS !== 'web' && lista}
       <TextInput
+        accessibilityLabel="Salón (opcional)"
         {...resto}
         value={value}
         onChangeText={onChangeText}
@@ -32,21 +51,7 @@ export function CampoSalon({ value, onChangeText, onFocus, onBlur, ...resto }: P
         onBlur={e => { timer.current = setTimeout(() => setEnfocado(false), 200); onBlur?.(e); }}
         autoCorrect={false}
       />
-      {sugerencias.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2, marginBottom: 10 }} accessibilityLabel="Salones usados">
-          {sugerencias.map(s => (
-            <TouchableOpacity
-              key={s}
-              onPress={() => { onChangeText(s); setEnfocado(false); }}
-              accessibilityRole="button"
-              accessibilityLabel={`Usar salón ${s}`}
-              style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento, backgroundColor: tema.tarjeta }}
-            >
-              <Text style={{ color: tema.texto, fontSize: 12 }}>{s}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
+      {Platform.OS === 'web' && lista}
     </View>
   );
 }

@@ -15,6 +15,7 @@ type Hito = Pick<Logro, 'tipo' | 'numero'>;
 export interface Avance {
   semestres: Set<number>;
   anios: Set<number>;
+  /** Todo exonerado, con más de un año cargado: con menos, lo normal es que falte cargar el resto. */
   carrera: boolean;
   /** Semestre de cada materia, por id, y si está exonerada. */
   materias: Map<string, { semestre: number; exonerada: boolean }>;
@@ -30,7 +31,7 @@ export function avanceDe(lista: { id: string; semestre: number; exonerada: boole
   return {
     semestres: completos(s => s),
     anios: completos(anioDe),
-    carrera: lista.length > 0 && lista.every(m => m.exonerada),
+    carrera: new Set(lista.map(m => anioDe(m.semestre))).size > 1 && lista.every(m => m.exonerada),
     materias: new Map(lista.map(m => [m.id, { semestre: m.semestre, exonerada: m.exonerada }])),
   };
 }

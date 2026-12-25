@@ -28,6 +28,8 @@ export async function aplicarEnPerfil(
   { nombre, renombrar }: { nombre: string; renombrar: boolean },
 ): Promise<string> {
   const st = useStore.getState();
+  // Si ya había uno con ese nombre, queda con otro.
+  const nombreDe = (id: string) => useStore.getState().perfiles.find(p => p.id === id)?.nombre ?? nombre;
   if (destino === 'nuevo') {
     await st.crearPerfil(nombre);
     const nuevo = useStore.getState();
@@ -42,7 +44,7 @@ export async function aplicarEnPerfil(
       } catch { /* el error que importa es el primero */ }
       throw e;
     }
-    return nombre;
+    return nombreDe(nuevo.perfilActivoId);
   }
   if (destino === st.perfilActivoId) {
     await st.reemplazarEstado(datos.materias, configFinal(st.config, datos));
@@ -52,7 +54,6 @@ export async function aplicarEnPerfil(
   }
   if (renombrar) {
     await st.renombrarPerfil(destino, nombre);
-    return nombre;
   }
-  return st.perfiles.find(p => p.id === destino)?.nombre ?? nombre;
+  return nombreDe(destino);
 }

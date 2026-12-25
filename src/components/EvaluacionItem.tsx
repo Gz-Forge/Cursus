@@ -1,16 +1,18 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch } from 'react-native';
+import { naranjaAviso } from '../theme/contraste';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Evaluacion, EvaluacionSimple, GrupoEvaluacion, SubEvaluacion, TipoNota } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import { showAviso } from '../utils/avisos';
 import {
-  calcularPorcentajeEvaluacion,
+  convertirNotaDeTipo, calcularPorcentajeEvaluacion,
   contribucionParcialEvaluacion,
   contribucionSubEvaluacion,
   pesoSubEvaluacion,
   asignadoGrupo,
+  topeEnPorcentaje,
 } from '../utils/calculos';
 import { OpcionalEditor } from './OpcionalEditor';
 import { parsearMes } from '../utils/fecha';
@@ -21,6 +23,8 @@ import { SelectorHorario } from './SelectorHorario';
 import { esIsoValida } from '../utils/calendario';
 import { HorarioSugerido } from '../utils/horarioSelector';
 import { CampoSalon } from './CampoSalon';
+import { estadoA11y } from '../utils/estadoA11y';
+import { Interruptor } from './Interruptor';
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -41,6 +45,15 @@ function fmtNum(n: number): string {
 
 function fmtComa(n: number): string {
   return formatearDecimal(n, 1);
+}
+
+/** Una opcional suma sin pasar de su tope: cuánto termina aportando depende del resto. */
+function useTextoAporte(ev: Evaluacion, contribucion: number | null): string {
+  const config = useStore(s => s.config);
+  if (contribucion === null) return '';
+  const n = formatearDecimal(contribucion, 2);
+  if (!ev.opcional) return `→ Contribuye: ${n}% a la nota final`;
+  return `→ Suma hasta ${n}%, sin pasar la nota de ${formatearDecimal(topeEnPorcentaje(ev.topeOpcional, config), 2)}%`;
 }
 
 /** Etiqueta chica "opcional" junto al nombre de una evaluación plegada o desplegada. */
@@ -150,10 +163,10 @@ function FechaHoraPicker({
       {tieneFecha && horarioCuentaRegresiva && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
           <Text style={{ color: tema.textoSecundario, fontSize: 12, flex: 1, marginRight: 8 }}>Mostrar cuenta regresiva</Text>
-          <Switch
+          <Interruptor
+            accessibilityLabel="Mostrar cuenta regresiva"
             value={!ocultarCuenta}
             onValueChange={v => onActualizar({ ocultarCuentaRegresiva: v ? undefined : true })}
-            trackColor={{ true: tema.acentoFondo ?? tema.acento }}
           />
         </View>
       )}
@@ -164,6 +177,7 @@ function FechaHoraPicker({
 // ── Input de nota con estado local string (coma decimal; acepta "," y ".") ──
 interface NotaInputProps {
   value: number | null;
+  etiqueta: string;
   onChange: (v: number | null) => void;
   /** Al salir del campo. Devuelve el valor que quedó, para mostrarlo. */
   onFin?: (v: number | null) => number;
@@ -171,7 +185,7 @@ interface NotaInputProps {
   placeholder?: string;
   placeholderTextColor?: string;
 }
-function NotaInput({ value, onChange, onFin, style, placeholder, placeholderTextColor }: NotaInputProps) {
+function NotaInput({ value, etiqueta, onChange, onFin, style, placeholder, placeholderTextColor }: NotaInputProps) {
   const [str, setStr] = useState<string>(value !== null ? formatearDecimal(value, 2) : '');
 
   React.useEffect(() => {
@@ -186,6 +200,7 @@ function NotaInput({ value, onChange, onFin, style, placeholder, placeholderText
 
   return (
     <TextInput
+      accessibilityLabel={etiqueta}
       style={style}
       value={str}
       keyboardType="decimal-pad"
@@ -231,6 +246,7 @@ interface Props {
 export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPrueba, senalarBorrar, isColapsada, onToggleColapso, maximoSugerido, horariosSugeridos, ocupadosDe, diasConClase }: Props) {
   const tema = useTema();
   const contribucion = calcularPorcentajeEvaluacion(evaluacion);
+  const textoAporte = useTextoAporte(evaluacion, contribucion);
 
   // id (evaluación, grupo o sub-evaluación) cuyo nombre está en edición — null = ninguno
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -246,21 +262,15 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
   };
 
   // Al cambiar el tipo de nota, convierte el valor ya ingresado para que la
-  // contribución no salte de golpe, y fija/libera el máximo (100 en porcentaje).
+  // contribución no cambie (sin redondear: podía exonerar), y fija/libera el máximo (100 en porcentaje).
   const cambiarTipoNotaSimple = (nuevoTipo: TipoNota) => {
     const simple = evaluacion as EvaluacionSimple;
     if (nuevoTipo === simple.tipoNota) return;
     if (nuevoTipo === 'porcentaje') {
-      const convertida = simple.nota !== null
-        ? Math.round((simple.nota / simple.notaMaxima) * 10000) / 100
-        : null;
-      actualizarSimple({ tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100, maximoNumero: simple.notaMaxima });
+      actualizarSimple({ tipoNota: 'porcentaje', ...convertirNotaDeTipo(simple.nota, simple.notaMaxima, 'porcentaje'), maximoNumero: simple.notaMaxima });
     } else {
       const nuevoMax = simple.maximoNumero ?? maximoSugerido ?? 10;
-      const convertida = simple.nota !== null
-        ? Math.round((simple.nota / 100) * nuevoMax * 100) / 100
-        : null;
-      actualizarSimple({ tipoNota: 'numero', nota: convertida, notaMaxima: nuevoMax });
+      actualizarSimple({ tipoNota: 'numero', ...convertirNotaDeTipo(simple.nota, 100, 'numero', nuevoMax) });
     }
   };
 
@@ -269,16 +279,10 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
     const sub = grupo.subEvaluaciones[idx];
     if (nuevoTipo === sub.tipoNota) return;
     if (nuevoTipo === 'porcentaje') {
-      const convertida = sub.nota !== null
-        ? Math.round((sub.nota / sub.notaMaxima) * 10000) / 100
-        : null;
-      actualizarSub(idx, { tipoNota: 'porcentaje', nota: convertida, notaMaxima: 100, maximoNumero: sub.notaMaxima });
+      actualizarSub(idx, { tipoNota: 'porcentaje', ...convertirNotaDeTipo(sub.nota, sub.notaMaxima, 'porcentaje'), maximoNumero: sub.notaMaxima });
     } else {
       const nuevoMax = sub.maximoNumero ?? maximoSugerido ?? 10;
-      const convertida = sub.nota !== null
-        ? Math.round((sub.nota / 100) * nuevoMax * 100) / 100
-        : null;
-      actualizarSub(idx, { tipoNota: 'numero', nota: convertida, notaMaxima: nuevoMax });
+      actualizarSub(idx, { tipoNota: 'numero', ...convertirNotaDeTipo(sub.nota, 100, 'numero', nuevoMax) });
     }
   };
 
@@ -318,6 +322,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
         >
           {editandoId === evaluacion.id ? (
             <TextInput
+              accessibilityLabel="Nombre de la evaluación"
               autoFocus
               style={{ color: tema.texto, fontSize: 14, fontWeight: '600', flex: 1, padding: 0 }}
               placeholder="Sin nombre" placeholderTextColor={tema.textoSecundario}
@@ -348,7 +353,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
         {/* Fila: Peso% */}
         <View style={estilos.fila}>
           <Text style={estilos.label}>Peso%</Text>
-          <NotaInput
+          <NotaInput etiqueta="Peso en %"
             style={[estilos.input, { flex: 0, width: 70 }]}
             value={evaluacion.pesoEnMateria}
             onChange={v => {
@@ -363,6 +368,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
           {(['numero', 'porcentaje'] as TipoNota[]).map(t => (
             <TouchableOpacity
+              accessibilityRole="button" {...estadoA11y({ selected: evaluacion.tipoNota === t })}
               key={t}
               onPress={() => cambiarTipoNotaSimple(t)}
               style={{
@@ -370,7 +376,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
                 backgroundColor: evaluacion.tipoNota === t ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
               }}
             >
-              <Text style={{ color: evaluacion.tipoNota === t ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: evaluacion.tipoNota === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>
                 {t === 'numero' ? '🔢 Número' : '% Porcentaje'}
               </Text>
             </TouchableOpacity>
@@ -379,7 +385,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
         {/* Fila: Nota / Máx */}
         <View style={estilos.fila}>
           <Text style={estilos.label}>Nota</Text>
-          <NotaInput
+          <NotaInput etiqueta="Nota"
             style={[estilos.input, { flex: 0, width: 70 }]}
             value={evaluacion.nota}
             onChange={nota => actualizarSimple({
@@ -392,7 +398,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
           {evaluacion.tipoNota === 'numero' ? (
             <>
               <Text style={estilos.label}>/ Máx</Text>
-              <NotaInput
+              <NotaInput etiqueta="Nota máxima"
                 style={[estilos.input, { flex: 0, width: 70 }]}
                 value={evaluacion.notaMaxima}
                 onChange={v => { const c = cambioDeMaximo(v, evaluacion.nota, false); if (c) actualizarSimple(c); }}
@@ -429,7 +435,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
           topeOpcional={evaluacion.topeOpcional}
           onCambiar={actualizarSimple}
         />
-        {contribucion !== null && <Text style={estilos.resultado}>→ Contribuye: {formatearDecimal(contribucion, 2)}% a la nota final</Text>}
+        {contribucion !== null && <Text style={estilos.resultado}>{textoAporte}</Text>}
         </>)}
       </View>
     );
@@ -469,6 +475,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
       >
         {editandoId === grupo.id ? (
           <TextInput
+            accessibilityLabel="Nombre del grupo"
             autoFocus
             style={{ color: tema.texto, fontSize: 14, fontWeight: '600', flex: 1, padding: 0 }}
             placeholder="Nombre del grupo" placeholderTextColor={tema.textoSecundario}
@@ -498,7 +505,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
       {!grupoColapsado && (<>
       <View style={estilos.fila}>
         <Text style={estilos.label}>Peso total del grupo en materia (%)</Text>
-        <NotaInput style={[estilos.input, { flex: 0, width: 70 }]}
+        <NotaInput etiqueta="Peso total del grupo en %" style={[estilos.input, { flex: 0, width: 70 }]}
           value={grupo.pesoEnMateria}
           onChange={v => onChange({ ...grupo, pesoEnMateria: Math.round(Math.min(100, Math.max(0, v ?? 0)) * 100) / 100 })} />
       </View>
@@ -511,10 +518,10 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
               key={valor}
               onPress={() => cambiarReparto(valor)}
               accessibilityRole="button"
-              accessibilityState={{ selected: sel }}
+              {...estadoA11y({ selected: sel })}
               style={{ flex: 1, paddingVertical: 6, borderRadius: 6, alignItems: 'center', backgroundColor: sel ? (tema.acentoFondo ?? tema.acento) : tema.fondo }}
             >
-              <Text style={{ color: sel ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{etiqueta}</Text>
+              <Text style={{ color: sel ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{etiqueta}</Text>
             </TouchableOpacity>
           );
         })}
@@ -544,6 +551,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             >
               {editandoId === sub.id ? (
                 <TextInput
+                  accessibilityLabel={`Nombre de la prueba ${i + 1}`}
                   autoFocus
                   style={{ color: tema.texto, fontSize: 13, fontWeight: '600', flex: 1, padding: 0 }}
                   placeholder={`Prueba ${i + 1}`} placeholderTextColor={tema.textoSecundario}
@@ -573,7 +581,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             {individual && (
               <View style={estilos.fila}>
                 <Text style={estilos.label}>Peso</Text>
-                <NotaInput
+                <NotaInput etiqueta="Peso en %"
                   style={[estilos.input, { flex: 0, width: 70 }]}
                   value={sub.peso ?? 0}
                   onChange={v => actualizarSub(i, { peso: Math.max(0, v ?? 0) })}
@@ -587,6 +595,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
               {(['numero', 'porcentaje'] as TipoNota[]).map(t => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: sub.tipoNota === t })}
                   key={t}
                   onPress={() => cambiarTipoNotaSub(i, t)}
                   style={{
@@ -594,7 +603,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
                     backgroundColor: sub.tipoNota === t ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                   }}
                 >
-                  <Text style={{ color: sub.tipoNota === t ? '#fff' : tema.textoSecundario, fontSize: 11, fontWeight: '600' }}>
+                  <Text style={{ color: sub.tipoNota === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 11, fontWeight: '600' }}>
                     {t === 'numero' ? '🔢 Número' : '% Porcentaje'}
                   </Text>
                 </TouchableOpacity>
@@ -602,7 +611,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             </View>
             <View style={estilos.fila}>
               <Text style={estilos.label}>Nota</Text>
-              <NotaInput
+              <NotaInput etiqueta="Nota"
                 style={[estilos.input, { flex: 0, width: 70 }]}
                 value={sub.nota}
                 onChange={nota => actualizarSub(i, {
@@ -614,7 +623,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
               {sub.tipoNota === 'numero' ? (
                 <>
                   <Text style={estilos.label}>/ Máx</Text>
-                  <NotaInput
+                  <NotaInput etiqueta="Nota máxima"
                     style={[estilos.input, { flex: 0, width: 70 }]}
                     value={sub.notaMaxima}
                     onChange={v => { const c = cambioDeMaximo(v, sub.nota, false); if (c) actualizarSub(i, c); }}
@@ -651,7 +660,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
         );
       })}
       {individual && (
-        <Text style={{ fontSize: 12, marginTop: 2, color: excede ? '#F44336' : faltante > 0.01 ? '#FF9800' : tema.textoSecundario }}>
+        <Text style={{ fontSize: 12, marginTop: 2, color: excede ? '#F44336' : faltante > 0.01 ? naranjaAviso(tema.tarjeta) : tema.textoSecundario }}>
           {`Asignado ${fmtComa(asignado)}% de ${fmtComa(totalGrupo)}%`}
           {excede ? ' · Te pasaste del % del grupo' : faltante > 0.01 ? ` · Faltan ${fmtComa(faltante)}% por asignar` : ''}
         </Text>
@@ -659,7 +668,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
       <TouchableOpacity onPress={agregarSub} style={{ padding: 6 }}>
         <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13 }}>+ Añadir prueba al grupo</Text>
       </TouchableOpacity>
-      {contribucion !== null && <Text style={estilos.resultado}>→ Contribuye: {formatearDecimal(contribucion, 2)}% a la nota final</Text>}
+      {contribucion !== null && <Text style={estilos.resultado}>{textoAporte}</Text>}
       </>)}
     </View>
   );

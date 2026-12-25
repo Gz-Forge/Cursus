@@ -2,6 +2,7 @@ import { useStore } from '../store/useStore';
 import { estadoColores } from '../theme/colors';
 import { EstadoMateria } from '../types';
 import { recortarIcono } from '../utils/iconoEstado';
+import { unirConO } from '../utils/texto';
 
 export const ICONOS_DEFAULT: Record<EstadoMateria, string> = {
   aprobado:  '✅',
@@ -35,7 +36,7 @@ export function useEstadoEstilo() {
   const config = useStore(s => s.config);
 
   const getColor = (estado: EstadoMateria): string =>
-    config.estadoColoresPersonalizados?.[estado] ?? estadoColores[estado];
+    config.estadoColoresPersonalizados?.[estado] || estadoColores[estado];
 
   const getIcono = (estado: EstadoMateria): string =>
     recortarIcono(config.estadoIconosPersonalizados?.[estado] ?? ICONOS_DEFAULT[estado]);
@@ -48,5 +49,11 @@ export function useEstadoEstilo() {
   const getLabelSingular = (estado: EstadoMateria): string =>
     config.estadoNombresPersonalizados?.[estado] ?? ESTADO_NOMBRES_SINGULAR[estado];
 
-  return { getColor, getIcono, getLabel, getLabelSingular };
+  /** Estados a los que un período de examen les descuenta una oportunidad: "Aprobado o Reprobado". */
+  const estadosConExamen = unirConO([
+    ...(config.usarEstadoAprobado ? [getLabelSingular('aprobado')] : []),
+    getLabelSingular('reprobado'),
+  ]);
+
+  return { getColor, getIcono, getLabel, getLabelSingular, estadosConExamen };
 }

@@ -44,9 +44,9 @@ export function SalidaIncompletaModal({ faltantes, labelDescartar, detalleDescar
             <TouchableOpacity
               onPress={onCompletar}
               accessibilityRole="button"
-              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: tema.acento }}
+              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: (tema.acentoFondo ?? tema.acento) }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Completar</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Completar</Text>
             </TouchableOpacity>
           </View>
         </View>

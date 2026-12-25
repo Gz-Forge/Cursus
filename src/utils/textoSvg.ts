@@ -29,7 +29,9 @@ export function recortarLineas(texto: string, ancho: number, letra: number, maxL
     let linea = palabras.shift()!;
     if (!entra(linea)) {
       // Palabra más larga que el renglón: se parte con guion y sigue abajo.
-      let letras = [...linea];
+      // Una de dos letras va entera: partida dejaba un guion suelto y un renglón vacío.
+      let letras = [...linea].slice(0, -1);
+      if (letras.length < 2) { lineas.push(linea); continue; }
       while (letras.length > 2 && !entra(`${letras.join('')}-`)) letras = letras.slice(0, -1);
       lineas.push(`${letras.join('')}-`);
       palabras.unshift([...linea].slice(letras.length).join(''));

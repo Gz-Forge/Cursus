@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import {
   View, Text, ScrollView, TouchableOpacity, Platform,
   ActivityIndicator,
 } from 'react-native';
+import { contar, materiasTxt } from '../utils/cantidad';
+import { leerJson } from '../utils/json';
 import { Modal } from '../components/ModalApp';
 import { useRoute } from '@react-navigation/native';
 import { showAviso } from '../utils/avisos';
@@ -34,6 +37,7 @@ import type { MateriaJson, ModoImport } from '../utils/importExport';
 import { calcularEstadoFinal } from '../utils/calculos';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
+import { estadoA11y } from '../utils/estadoA11y';
 
 type Tab = 'importar' | 'exportar';
 
@@ -59,7 +63,7 @@ export function ImportarExportarScreen() {
   });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       {/* Tabs */}
       <View style={{
         flexDirection: 'row',
@@ -170,7 +174,7 @@ function PanelImportar() {
   const procesarContenido = async (contenido: string) => {
     let datos: unknown;
     try {
-      datos = JSON.parse(contenido);
+      datos = leerJson(contenido);
     } catch (e) {
       showError('IMP-02', e);
       return;
@@ -214,14 +218,14 @@ function PanelImportar() {
       }
       const nCampos = Object.keys(configUpdate).length;
       const avisoIgnorados = configIgnorados.length > 0
-        ? `\n\n⚠️ ${configIgnorados.length} ignorado(s) por inválidos:\n${configIgnorados.map(x => `• ${x}`).join('\n')}`
+        ? `\n\n⚠️ ${contar(configIgnorados.length, 'ignorado por inválido', 'ignorados por inválidos')}:\n${configIgnorados.map(x => `• ${x}`).join('\n')}`
         : '';
       if (Array.isArray((datos as any).materias)) {
         setPendingImport({ json: (datos as any).materias, tiposArchivo: [], configUpdate, configIgnorados });
       } else if (nCampos > 0) {
         actualizarConfig(configUpdate);
-        if (avisoIgnorados) showAlert('Configuración aplicada', `${nCampos} campo(s) aplicado(s).${avisoIgnorados}`);
-        else showAviso('Configuración aplicada', `${nCampos} campo(s) aplicado(s).`);
+        if (avisoIgnorados) showAlert('Configuración aplicada', `${contar(nCampos, 'campo aplicado', 'campos aplicados')}.${avisoIgnorados}`);
+        else showAviso('Configuración aplicada', `${contar(nCampos, 'campo aplicado', 'campos aplicados')}.`);
       } else {
         showAlert('Sin cambios', `El archivo no contiene materias ni configuración válida.${avisoIgnorados}`);
       }
@@ -270,9 +274,9 @@ function PanelImportar() {
           return;
         }
         const resumen = [
-          `${resultado.aplicados.length} campo(s) aplicado(s).`,
+          `${contar(resultado.aplicados.length, 'campo aplicado', 'campos aplicados')}.`,
           resultado.ignorados.length > 0
-            ? `⚠️ ${resultado.ignorados.length} ignorado(s) por inválidos:\n${resultado.ignorados.map((x: any) => `• ${x.campo}: ${x.motivo}`).join('\n')}`
+            ? `⚠️ ${contar(resultado.ignorados.length, 'ignorado por inválido', 'ignorados por inválidos')}:\n${resultado.ignorados.map((x: any) => `• ${x.campo}: ${x.motivo}`).join('\n')}`
             : null,
         ].filter(Boolean).join('\n\n');
         avisarFin('Configuración importada', resumen, resultado.ignorados.length > 0);
@@ -304,7 +308,7 @@ function PanelImportar() {
     );
     showAlert(
       target === 'nuevo' ? '✅ Perfil creado' : '✅ Perfil importado',
-      `${materiasFinales.length} materias cargadas en "${nombre}".\n\n${resumenConfig(perfil)}`,
+      `${materiasTxt(materiasFinales.length)} en "${nombre}".\n\n${resumenConfig(perfil)}`,
     );
   };
 
@@ -344,9 +348,9 @@ function PanelImportar() {
     const n = Object.keys(p.configUpdate ?? {}).length;
     const ign = p.configIgnorados ?? [];
     return [
-      `Se procesaron ${total} materias.`,
-      n > 0 ? `${n} campo(s) de configuración aplicados.` : null,
-      ign.length > 0 ? `⚠️ ${ign.length} campo(s) de configuración ignorados:\n${ign.map(x => `• ${x}`).join('\n')}` : null,
+      `Listo: ${materiasTxt(total)}.`,
+      n > 0 ? `${contar(n, 'campo de configuración aplicado', 'campos de configuración aplicados')}.` : null,
+      ign.length > 0 ? `⚠️ ${contar(ign.length, 'campo de configuración ignorado', 'campos de configuración ignorados')}:\n${ign.map(x => `• ${x}`).join('\n')}` : null,
     ].filter(Boolean).join('\n\n');
   };
 
@@ -453,7 +457,7 @@ function PanelImportar() {
         return (
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 14, marginTop: 12 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15, marginBottom: 10 }}>
-              {pendingImport.json.length} materias encontradas
+              {materiasTxt(pendingImport.json.length)} en el archivo
             </Text>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -462,6 +466,7 @@ function PanelImportar() {
                 const col = m.id === 'reemplazar' ? '#FF5722' : colorAcento;
                 return (
                   <TouchableOpacity
+                    accessibilityRole="button" {...estadoA11y({ selected: sel })}
                     key={m.id}
                     onPress={() => setModoElegido(m.id)}
                     style={{
@@ -517,14 +522,14 @@ function PanelImportar() {
                   <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{d.sinCambios} quedan igual</Text>
                 )}
                 {d.avisos.map(a => (
-                  <Text key={a} style={{ color: '#FF9800', fontSize: 13, lineHeight: 18, marginTop: 8 }}>{a}</Text>
+                  <Text key={a} style={{ color: naranjaAviso(tema.fondo), fontSize: 13, lineHeight: 18, marginTop: 8 }}>{a}</Text>
                 ))}
               </View>
             )}
 
             {cantConfig > 0 && (
               <Text style={{ color: colorAcento, fontSize: 13, marginBottom: 12 }}>
-                ⚙️ También se aplicarán {cantConfig} campo(s) de configuración al importar
+                ⚙️ Al importar también se {cantConfig === 1 ? 'aplica' : 'aplican'} {contar(cantConfig, 'campo', 'campos')} de configuración
               </Text>
             )}
 
@@ -537,7 +542,7 @@ function PanelImportar() {
                 opacity: d ? 1 : 0.5,
               }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>{esReemplazo ? 'Reemplazar todo' : 'Importar'}</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>{esReemplazo ? 'Reemplazar todo' : 'Importar'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setPendingImport(null)} style={{ alignItems: 'center', marginTop: 10 }}>
@@ -577,10 +582,12 @@ function PanelImportar() {
         visible={!!pendingPerfilImport}
         titulo={`Importar perfil "${pendingPerfilImport?.nombre ?? ''}"`}
         resumen={[
-          `${pendingPerfilImport?.materias.length ?? 0} materias encontradas · ${pendingPerfilImport?.config ? 'con' : 'sin'} configuración`,
+          `${materiasTxt(pendingPerfilImport?.materias.length ?? 0)} en el archivo · ${pendingPerfilImport?.config ? 'con' : 'sin'} configuración`,
           avisoInalcanzables(materiasInalcanzables(pendingPerfilImport?.materias ?? [])),
         ].filter(Boolean).join('\n\n')}
-        aviso={`Sus materias${pendingPerfilImport?.config ? ' y su configuración' : ''} se cambian por las del archivo. Antes guardamos una copia.`}
+        aviso={pendingPerfilImport?.materias.length === 0
+          ? 'El archivo no trae materias: el perfil queda sin ninguna y con la configuración del archivo. Antes guardamos una copia.'
+          : `Sus materias${pendingPerfilImport?.config ? ' y su configuración' : ''} se cambian por las del archivo. Antes guardamos una copia.`}
         ocupado={cargando}
         onElegir={ejecutarImportPerfil}
         onCancelar={() => setPendingPerfilImport(null)}
@@ -614,7 +621,7 @@ function PanelImportar() {
               >
                 <Text style={{ color: tema.texto, fontWeight: '600', marginBottom: 2 }}>{p.nombre}</Text>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>
-                  {p.materias.length} materias{p.config ? ' · con configuración' : ' · sin configuración'}
+                  {materiasTxt(p.materias.length)}{p.config ? ' · con configuración' : ' · sin configuración'}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -666,7 +673,7 @@ function PanelExportar() {
   }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
     <TouchableOpacity
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: value, disabled: !!disabled }}
+      {...estadoA11y({ checked: value, disabled: !!disabled })}
       onPress={() => !disabled && onChange(!value)}
       style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}
     >
@@ -676,7 +683,7 @@ function PanelExportar() {
         backgroundColor: value ? (disabled ? tema.borde : (tema.acentoFondo ?? tema.acento)) : 'transparent',
         marginRight: 10, alignItems: 'center', justifyContent: 'center',
       }}>
-        {value && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text>}
+        {value && <Text style={{ color: tema.sobreAcento, fontSize: 13, fontWeight: '700' }}>✓</Text>}
       </View>
       <Text style={{ color: disabled ? tema.textoSecundario : tema.texto, fontSize: 14 }}>{label}</Text>
     </TouchableOpacity>
@@ -700,7 +707,7 @@ function PanelExportar() {
           • <Text style={{ color: tema.texto }}>Configuración</Text>: la de cada perfil, con su tema. Las imágenes de fondo guardadas en el dispositivo no se exportan.
         </Text>
         {(inclNotas || inclEvaluaciones) && (
-          <Text style={{ color: '#FF9800', fontSize: 12, marginTop: 4, lineHeight: 18 }}>
+          <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 12, marginTop: 4, lineHeight: 18 }}>
             ⚠️ El archivo exportado contendrá datos académicos personales (notas y/o evaluaciones). Compartilo solo con personas de confianza.
           </Text>
         )}
@@ -714,7 +721,7 @@ function PanelExportar() {
           <TouchableOpacity
             key={p.id}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: perfilesSelec.includes(p.id) }}
+            {...estadoA11y({ checked: perfilesSelec.includes(p.id) })}
             onPress={() => togglePerfil(p.id)}
             style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}
           >
@@ -724,7 +731,7 @@ function PanelExportar() {
               backgroundColor: perfilesSelec.includes(p.id) ? (tema.acentoFondo ?? tema.acento) : 'transparent',
               marginRight: 10, alignItems: 'center', justifyContent: 'center',
             }}>
-              {perfilesSelec.includes(p.id) && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text>}
+              {perfilesSelec.includes(p.id) && <Text style={{ color: tema.sobreAcento, fontSize: 13, fontWeight: '700' }}>✓</Text>}
             </View>
             <Text style={{ color: tema.texto, fontSize: 14 }}>
               {p.nombre}{p.id === perfilActivoId ? ' (activo)' : ''}
@@ -1101,7 +1108,7 @@ function PanelMetodos({
       </Text>
 
       {sinPerfiles && (
-        <Text style={{ color: '#FF9800', fontSize: 12, textAlign: 'center', marginTop: 4 }}>
+        <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 12, textAlign: 'center', marginTop: 4 }}>
           ⚠️ Seleccioná al menos un perfil arriba
         </Text>
       )}

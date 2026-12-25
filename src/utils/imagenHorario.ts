@@ -1,7 +1,7 @@
 import { Config, Materia } from '../types';
 import { calcularEstadoFinal } from './calculos';
 import { calcularLayoutSuperposicion } from './horarioLayout';
-import { clasesPorDia, colorDeEvaluacion, colorDeMateria, evaluacionesPorDia } from './vistaMes';
+import { clasesPorDia, colorDeEvaluacion, colorDeMateria, evaluacionesPorDia, textoDeEvaluacion } from './vistaMes';
 import { anchoTexto, recortarLineas } from './textoSvg';
 
 /** Medidas de la imagen del horario, en píxeles. Funciones puras: el dibujo está en ImagenHorario. */
@@ -12,9 +12,12 @@ export const ALTO_TITULO = 150;
 export const ALTO_DIAS = 76;
 export const ALTO_PIE = 76;
 const PX_HORA = 100;
+const ALTO_SIN_HORA = 96;
 /** Se usa la letra más grande con la que no haya que partir palabras. */
 const LETRAS = [23, 21, 19, 17];
 const renglon = (letra: number) => letra + 4;
+/** Alto mínimo de un bloque: lo que ocupa un renglón. */
+const ALTO_MINIMO = renglon(LETRAS[LETRAS.length - 1]) + 14;
 
 export interface TextoBloqueImagen { texto: string; y: number; letra: number; negrita: boolean }
 export interface BloqueImagen {
@@ -53,8 +56,11 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
 
   type Item = { id: string; inicio: number; fin: number; fondo: string; color: string; titulo: string; detalle: string; salon: string };
   const porDia = new Map<string, Item[]>();
+  /** Evaluaciones con fecha y sin hora: van arriba, debajo del nombre del día. */
+  const sinHora = new Map<string, Item[]>();
   for (const fecha of fechas) {
     const items: Item[] = [];
+    const arriba: Item[] = [];
     for (const c of clases.get(fecha) ?? []) {
       const { fondo, texto } = colorDeMateria(
         enCurso.find(m => m.id === c.materiaId) ?? { id: c.materiaId, numero: c.materiaNumero }, config, c.tipo);
@@ -64,27 +70,32 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
       });
     }
     for (const e of (evaluaciones.get(fecha) ?? []) as NonNullable<ReturnType<ReturnType<typeof evaluacionesPorDia>['get']>>) {
-      if (e.hora === undefined) continue;
-      items.push({
-        id: e.evaluacionId, inicio: e.hora, fin: e.horaFin ?? e.hora + 60, fondo: colorDeEvaluacion(e, config), color: '#FFFFFF',
+      const inicio = e.hora ?? 0;
+      (e.hora === undefined ? arriba : items).push({
+        id: e.evaluacionId, inicio, fin: e.horaFin ?? Math.min(24 * 60, inicio + 60), fondo: colorDeEvaluacion(e, config), color: textoDeEvaluacion(e, config),
         titulo: e.materiaNombre, detalle: e.nombre, salon: e.salon ?? '',
       });
     }
     porDia.set(fecha, items);
+    sinHora.set(fecha, arriba);
   }
   const todos = [...porDia.values()].flat();
-  if (todos.length === 0) return null;
+  const filasArriba = Math.max(...[...sinHora.values()].map(l => l.length));
+  if (todos.length === 0 && filasArriba === 0) return null;
 
   // El fin de semana solo ocupa lugar si tiene algo.
-  const visibles = fechas.filter(f => ![0, 6].includes(diaSemana(f)) || porDia.get(f)!.length > 0);
-  const desde = Math.floor(Math.min(...todos.map(t => t.inicio)) / 60);
-  const hasta = Math.min(24, Math.ceil(Math.max(...todos.map(t => t.fin)) / 60));
-  const y0 = ALTO_TITULO + ALTO_DIAS;
+  const visibles = fechas.filter(f => ![0, 6].includes(diaSemana(f)) || porDia.get(f)!.length > 0 || sinHora.get(f)!.length > 0);
+  const desde = todos.length === 0 ? 0 : Math.floor(Math.min(...todos.map(t => t.inicio)) / 60);
+  const hasta = todos.length === 0 ? 0 : Math.min(24, Math.ceil(Math.max(...todos.map(t => t.fin)) / 60));
+  const y0 = ALTO_TITULO + ALTO_DIAS + filasArriba * ALTO_SIN_HORA + (filasArriba > 0 ? 14 : 0);
   const yDe = (min: number) => y0 + ((min - desde * 60) / 60) * PX_HORA;
 
   const dias = visibles.map(fecha => {
     const items = porDia.get(fecha)!;
-    const layout = calcularLayoutSuperposicion(items.map(t => ({ id: t.id, horaInicio: t.inicio, horaFin: t.fin })));
+    // Una clase corta se dibuja con el alto mínimo: si con eso pisa a la siguiente, van en columnas.
+    const layout = calcularLayoutSuperposicion(items.map(t => ({
+      id: t.id, horaInicio: t.inicio, horaFin: Math.max(t.fin, t.inicio + Math.ceil((ALTO_MINIMO / PX_HORA) * 60)),
+    })));
     // Todas las columnas del día iguales: con el máximo propio de cada bloque, una cadena de choques se pisaría.
     const columnas = Math.max(1, ...[...layout.values()].map(l => l.subCol + 1));
     // Un día con clases a la misma hora se lleva más ancho.
@@ -99,10 +110,14 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
   }
 
   const bloques: BloqueImagen[] = [];
+  dias.forEach(({ fecha, x: xDia, ancho }) => sinHora.get(fecha)!.forEach((t, i) => bloques.push({
+    id: t.id, x: xDia + 3, y: ALTO_TITULO + ALTO_DIAS + i * ALTO_SIN_HORA + 2, ancho: ancho - 6, alto: ALTO_SIN_HORA - 4,
+    fondo: t.fondo, color: t.color, textos: textosBloque(t, ancho - 6 - 16, ALTO_SIN_HORA - 4, 'Sin hora'),
+  })));
   dias.forEach(({ items, layout, columnas, x: xDia, ancho: anchoDia }) => {
     const ancho = anchoDia / columnas;
     for (const t of items) {
-      const alto = Math.max(yDe(Math.min(t.fin, hasta * 60)) - yDe(t.inicio), renglon(LETRAS[LETRAS.length - 1]) + 14);
+      const alto = Math.max(yDe(Math.min(t.fin, hasta * 60)) - yDe(t.inicio), ALTO_MINIMO);
       bloques.push({
         id: t.id,
         x: xDia + layout.get(t.id)!.subCol * ancho + 3,
@@ -122,7 +137,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
       fecha, nombre: DIAS[diaSemana(fecha)], numero: String(Number(fecha.slice(8, 10))),
       x: xDia, ancho,
     })),
-    horas: Array.from({ length: hasta - desde + 1 }, (_, i) => ({ hora: hhmm((desde + i) * 60), y: y0 + i * PX_HORA })),
+    horas: todos.length === 0 ? [] : Array.from({ length: hasta - desde + 1 }, (_, i) => ({ hora: hhmm((desde + i) * 60), y: y0 + i * PX_HORA })),
     bloques,
   };
 }
@@ -130,19 +145,27 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
 /** La hora y el salón tienen su lugar asegurado; el nombre usa los renglones que sobran (hasta 4). */
 function textosBloque(
   t: { inicio: number; fin: number; titulo: string; detalle: string; salon: string },
-  ancho: number, alto: number,
+  ancho: number, alto: number, hora = `${hhmm(t.inicio)}-${hhmm(t.fin)}`,
 ): TextoBloqueImagen[] {
-  const hora = `${hhmm(t.inicio)}-${hhmm(t.fin)}`;
   const letra = LETRAS.find(l =>
     anchoTexto(hora, l - 2) <= ancho && t.titulo.split(/\s+/).every(p => anchoTexto(p, l, true) <= ancho),
   ) ?? LETRAS[LETRAS.length - 1];
   const alturaRenglon = renglon(letra);
   const caben = Math.max(1, Math.floor((alto - 10) / alturaRenglon));
-  const renglones = [t.detalle, hora, t.salon].map(x => x.trim()).filter(Boolean).slice(0, caben - 1);
+  const entra = (x: string) => anchoTexto(x, letra - 2) <= ancho;
+  // La hora no se corta como una palabra: va entera, en dos renglones, solo el comienzo o nada (está al costado).
+  const [comienzo, final] = hora.split('-');
+  const horaQueEntra = final === undefined || entra(hora) ? hora : entra(comienzo) ? comienzo : '';
+  const renglones = [t.detalle, horaQueEntra, t.salon].map(x => x.trim()).filter(Boolean).slice(0, caben - 1);
   const titulo = recortarLineas(t.titulo, ancho, letra, Math.min(4, caben - renglones.length), true);
   // Si sobra lugar, el nombre de la prueba y el salón pueden ocupar más de un renglón.
   let libres = caben - titulo.length - renglones.length;
   const datos = renglones.flatMap(x => {
+    if (final !== undefined && x === horaQueEntra) {
+      if (x === hora || libres < 1 || !entra(`${comienzo}-`)) return [x];
+      libres--;
+      return [`${comienzo}-`, final];
+    }
     const lineas = recortarLineas(x, ancho, letra - 2, 1 + libres);
     libres -= lineas.length - 1;
     return lineas;

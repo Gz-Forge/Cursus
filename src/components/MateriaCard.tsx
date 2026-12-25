@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { legibleSobre, naranjaAviso, textoSobre } from '../theme/contraste';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { useTutorial } from '../tutorial/estadoTutorial';
@@ -10,8 +11,10 @@ import { partirCoincidencia } from '../utils/busqueda';
 import { hexOpacity } from '../utils/useFondoPantalla';
 import { creditosPorTipo, evaluarMinimos, textoFaltan, textoTipos } from '../utils/minimosTipo';
 import { fmtNum } from '../utils/ayudas';
-import { textoNotaFinal } from '../utils/numerosNotas';
-import { cumpleALaVez, esALaVez, grupoCumplido, leerGrupos, previaCumplida, textoGrupo } from '../utils/previas';
+import { notaEnTexto } from '../utils/numerosNotas';
+import { cumpleALaVez, esALaVez, grupoCumplido, leerGrupos, loQueFalta, previaCumplida, textoGrupo } from '../utils/previas';
+import { estadoA11y } from '../utils/estadoA11y';
+import { creditosTxt } from '../utils/cantidad';
 
 
 function badgeCreditos(materia: Materia, config: Config): string {
@@ -27,12 +30,11 @@ function badgeCreditos(materia: Materia, config: Config): string {
 function notaDisplayTarjeta(notaPct: number | null, config: Config): string {
   if (notaPct === null) return '—';
   const tipo = config.tarjetaNota ?? config.mostrarNotaComo ?? 'numero';
-  return textoNotaFinal(notaPct, tipo, config.notaMaxima,
-    [config.umbralExoneracion, config.umbralAprobacion, config.umbralPorExamen, config.umbralExamenExoneracion]);
+  return notaEnTexto(notaPct, tipo, config);
 }
 
 /** Un requisito de la tarjeta: una previa, o un grupo "A o B" del que alcanza con una. */
-interface RequisitoTarjeta { num: string; nombre: string; numeroNombre: string; ok: boolean }
+interface RequisitoTarjeta { num: string; falta?: string; nombre: string; numeroNombre: string; ok: boolean }
 
 function previasParaMostrar(previas: RequisitoTarjeta[], config: Config): RequisitoTarjeta[] {
   const modo = config.tarjetaPrevias ?? 'todas';
@@ -49,6 +51,8 @@ interface Props {
   onVerCadena?: () => void;
   onToggleCursando?: (v: boolean) => void;
   mostrarToggleCursando?: boolean;
+  /** Se dibuja ya expandida (vista previa de los ajustes de la tarjeta). */
+  abiertaAlInicio?: boolean;
   /** Marcar/fijar la materia: toque largo en celular, clic derecho en web y escritorio. */
   onMarcar?: () => void;
   pinned?: boolean;
@@ -56,8 +60,8 @@ interface Props {
   resaltar?: string;
 }
 
-export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVerCadena, onToggleCursando, mostrarToggleCursando, onMarcar, pinned, resaltar }: Props) {
-  const [expandida, setExpandida] = useState(false);
+export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVerCadena, onToggleCursando, mostrarToggleCursando, abiertaAlInicio = false, onMarcar, pinned, resaltar }: Props) {
+  const [expandida, setExpandida] = useState(abiertaAlInicio);
   const esWeb = Platform.OS === 'web';
   const envolturaRef = useRef<View>(null);
   // Lección "Crear una materia": la recién creada es la única que no es de la carrera de ejemplo.
@@ -98,7 +102,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
     ...leerGrupos(materia.previasOpciones).map(g => {
       const l = { juntas: g.juntas.map(previaDe), sueltas: g.sueltas.map(previaDe) };
       return {
-        num: textoGrupo(l, p => p.num), nombre: textoGrupo(l, p => p.nombre),
+        num: textoGrupo(l, p => p.num), falta: textoGrupo(loQueFalta(l, p => p.ok), p => p.num), nombre: textoGrupo(l, p => p.nombre),
         numeroNombre: textoGrupo(l, p => p.numeroNombre), ok: grupoCumplido(l, p => p.ok),
       };
     }),
@@ -134,7 +138,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
     detalle: { marginTop: 10, borderTopWidth: 1, borderTopColor: tema.borde, paddingTop: 8 },
     label: { color: tema.textoSecundario, fontSize: 13 },
     valor: { color: tema.texto, fontSize: 13 },
-    advertencia: { color: '#FF9800', fontSize: 12, marginTop: 4 },
+    advertencia: { color: naranjaAviso(tema.tarjeta), fontSize: 12, marginTop: 4 },
     botonEditar: {
       marginTop: 8, backgroundColor: tema.acentoFondo ?? tema.acento,
       padding: 8, borderRadius: 6, alignSelf: 'flex-end',
@@ -165,7 +169,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
     } else if (estado === 'aprobado') {
       clave = `${materia.oportunidadesExamen} oport. de examen`;
     } else if (estado === 'cursando') {
-      if (notaPct !== null) clave = `${notaPct.toFixed(0)}% acumulado`;
+      if (notaPct !== null) clave = `${notaEnTexto(notaPct, 'porcentaje', config)} acumulado`;
     } else if (estado === 'por_cursar') {
       if (previasPendientes.length > 0) {
         clave = previasPendientes.length === 1 ? 'falta 1 previa' : `faltan ${previasPendientes.length} previas`;
@@ -197,11 +201,11 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
       )}
 
         {(config.tarjetaAvisoPrevias ?? true) && previasPendientes.length > 0 && (
-          <Text style={s.advertencia}>⚠️ Faltan previas N°: {previasPendientes.map(p => p.num).join(previasPendientes.some(p => p.num.includes(',')) ? '; ' : ', ')}</Text>
+          <Text style={s.advertencia}>⚠️ Faltan previas N°: {previasPendientes.map(p => p.falta ?? p.num).join(previasPendientes.some(p => (p.falta ?? p.num).includes(',')) ? '; ' : ', ')}</Text>
         )}
 
         {(config.tarjetaAvisoCreditos ?? true) && mostrarAvisoCreditos && (
-          <Text style={s.advertencia}>⚠️ Faltan {fmtNum(creditosFaltantes)} créditos para cursarla</Text>
+          <Text style={s.advertencia}>⚠️ {fmtNum(creditosFaltantes) === '1' ? 'Falta' : 'Faltan'} {creditosTxt(creditosFaltantes)} para cursarla</Text>
         )}
 
         {(config.tarjetaAvisoCreditos ?? true) && minimosPendientes.map((m, i) => (
@@ -212,7 +216,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
         <TouchableOpacity activeOpacity={1} onPress={() => {}}>
         <View style={s.detalle}>
           {(config.tarjetaAvisoCreditosExtendida ?? true) && mostrarAvisoCreditos && (
-            <Text style={[s.advertencia, { marginBottom: 6 }]}>⚠️ Faltan {fmtNum(creditosFaltantes)} créditos para cursarla</Text>
+            <Text style={[s.advertencia, { marginBottom: 6 }]}>⚠️ {fmtNum(creditosFaltantes) === '1' ? 'Falta' : 'Faltan'} {creditosTxt(creditosFaltantes)} para cursarla</Text>
           )}
 
           {(config.tarjetaMostrarNota ?? true) && (
@@ -267,7 +271,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
             </>
           )}
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 8, columnGap: 8 }}>
             {(mostrarToggleCursando ?? true) && onToggleCursando && (() => {
               const activo = materia.cursando ?? false;
               const colorCursando = getColor('cursando');
@@ -276,22 +280,21 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
                   ref={enTutorial ? ancla('cursando') : undefined}
                   onPress={() => onToggleCursando(!activo)}
                   accessibilityRole="switch"
-                  accessibilityState={{ checked: activo }}
-                  aria-checked={activo}
+                  {...estadoA11y({ checked: activo })}
                   accessibilityLabel={getLabel('cursando')}
                   style={{
                     marginTop: 8, marginRight: 'auto', flexShrink: 1,
                     flexDirection: 'row', alignItems: 'center', gap: 6,
-                    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16,
+                    paddingHorizontal: 9, paddingVertical: 7, borderRadius: 16,
                     borderWidth: 1, borderColor: colorCursando,
                     backgroundColor: activo ? colorCursando : 'transparent',
                   }}
                 >
                   <View style={{
                     width: 10, height: 10, borderRadius: 5,
-                    backgroundColor: activo ? '#fff' : colorCursando,
+                    backgroundColor: activo ? textoSobre(colorCursando) : colorCursando,
                   }} />
-                  <Text style={{ color: activo ? '#fff' : colorCursando, fontSize: 13, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
+                  <Text style={{ color: activo ? textoSobre(colorCursando) : legibleSobre(colorCursando, tema.tarjeta, 4.5), fontSize: 13, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
                     {activo ? `${getLabel('cursando')} ✓` : getLabel('cursando')}
                   </Text>
                 </TouchableOpacity>
@@ -307,7 +310,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
               </TouchableOpacity>
             )}
             <TouchableOpacity style={s.botonEditar} onPress={onEditar}>
-              <Text style={{ color: '#fff', fontSize: 13 }}>✏️ Editar</Text>
+              <Text style={{ color: tema.sobreAcento, fontSize: 13 }}>✏️ Editar</Text>
             </TouchableOpacity>
           </View>
         </View>

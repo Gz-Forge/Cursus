@@ -15,8 +15,10 @@ import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
-import { MAX_NOMBRE, cargarPerfilEstado, hayLugarParaPerfil, perfilesALaVista, perfilesPropios } from '../utils/perfiles';
+import { MAX_NOMBRE, cargarPerfilEstado, hayLugarParaPerfil, nombreRepetido, perfilesALaVista, perfilesPropios } from '../utils/perfiles';
+import { showAviso } from '../utils/avisos';
 import { textoResumenPerfil } from '../utils/resumenPerfil';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   visible: boolean;
@@ -78,8 +80,15 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     onCerrar();
   };
 
+  const nombreValido = (nombre: string, id?: string): boolean => {
+    if (!nombre.trim()) showAviso('Escribí un nombre para el perfil', '');
+    else if (nombreRepetido(nombre, perfiles, id)) showAviso('Ya tenés un perfil con ese nombre', 'Elegí otro para poder distinguirlos.');
+    else return true;
+    return false;
+  };
+
   const handleConfirmarRenombrar = async (id: string) => {
-    if (!nombreEdicion.trim()) return;
+    if (!nombreValido(nombreEdicion, id)) return;
     await renombrarPerfil(id, nombreEdicion);
     setRenombrandoId(null);
     setNombreEdicion('');
@@ -96,7 +105,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
   };
 
   const handleCrear = async () => {
-    if (!nombreNuevo.trim()) return;
+    if (!nombreValido(nombreNuevo)) return;
     try {
       await crearPerfil(nombreNuevo);
     } catch {
@@ -134,6 +143,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
               <TextInput
                 value={nombreEdicion}
                 onChangeText={setNombreEdicion}
+                accessibilityLabel="Nombre del perfil"
                 onSubmitEditing={() => handleConfirmarRenombrar(perfil.id)}
                 maxLength={MAX_NOMBRE}
                 autoFocus
@@ -152,8 +162,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                 style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}
                 onPress={() => handleCambiar(perfil.id)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: activo }}
-                aria-checked={activo}
+                {...estadoA11y({ selected: activo }, true)}
                 accessibilityLabel={`${perfil.nombre}${resumenes[perfil.id] ? `, ${resumenes[perfil.id]}` : ''}`}
               >
                 <Text style={{ fontSize: 16, marginRight: 10, width: 22 }}>
@@ -172,7 +181,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                 onPress={() => setMenuId(menuAbierto ? null : perfil.id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Más opciones de ${perfil.nombre}`}
-                accessibilityState={{ expanded: menuAbierto }}
+                {...estadoA11y({ expanded: menuAbierto })}
                 style={{ marginLeft: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: menuAbierto ? tema.tarjeta : 'transparent' }}
               >
                 <Text style={{ color: tema.textoSecundario, fontSize: 18, fontWeight: '700' }}>⋯</Text>
@@ -218,6 +227,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
               <TextInput
                 value={nombreNuevo}
                 onChangeText={setNombreNuevo}
+                accessibilityLabel="Nombre del perfil"
                 onSubmitEditing={handleCrear}
                 maxLength={MAX_NOMBRE}
                 placeholder="Nombre del perfil"
@@ -261,7 +271,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
             activeOpacity={1}
             onPress={onCerrar}
           >
-            <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+            <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: 380, maxWidth: '90%' as DimensionValue }}>
               <View
                 ref={ancla('lista-perfiles')}
                 collapsable={false}
@@ -269,8 +279,6 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                   backgroundColor: tema.superficie,
                   borderRadius: 16,
                   padding: 24,
-                  width: 380,
-                  maxWidth: '90%' as DimensionValue,
                   shadowColor: '#000',
                   shadowOpacity: 0.3,
                   shadowRadius: 16,

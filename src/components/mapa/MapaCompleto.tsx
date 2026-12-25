@@ -7,6 +7,7 @@ import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../../utils/calculos';
 import { cadenaDe, curva, dibujoColumnas, dibujoFilas } from '../../utils/mapaPrevias';
 import { esClaro } from '../../utils/colores';
+import { estadoA11y } from '../../utils/estadoA11y';
 
 const ANTES = '#A35CF5';
 const DESPUES = '#39B36A';
@@ -100,7 +101,7 @@ export function MapaCompleto({ materias, config, elegidaId, onElegir, onPosicion
             onPress={() => onElegir(esElegida ? null : m.id)}
             hitSlop={3}
             accessibilityRole="button"
-            accessibilityState={{ selected: esElegida }}
+            {...estadoA11y({ selected: esElegida })}
             accessibilityLabel={`${m.numero}, ${m.nombre}, ${getLabelSingular(estado)}${relacion}`}
             style={{
               position: 'absolute', left: c.x, top: c.y, width: c.ancho, height: c.alto, borderRadius: 8,

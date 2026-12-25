@@ -18,7 +18,10 @@ const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f
 export function coincideMateria(m: { nombre: string; numero: number }, consulta: string): boolean {
   const q = simple(consulta).trim().replace(/\s+/g, ' ');
   const nombre = simple(m.nombre);
-  return String(m.numero).includes(q) || q.split(' ').every(p => nombre.includes(p));
+  if (String(m.numero).includes(q) || q.split(' ').every(p => nombre.includes(p))) return true;
+  // Como se ve en la lista: "3 · Álgebra".
+  const conNumero = /^(\d+)[ ·.-]+(.+)$/.exec(q);
+  return !!conNumero && Number(conNumero[1]) === m.numero && conNumero[2].split(' ').every(p => nombre.includes(p));
 }
 
 /**

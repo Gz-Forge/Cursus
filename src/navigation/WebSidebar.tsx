@@ -1,9 +1,10 @@
 // Cursus/src/navigation/WebSidebar.tsx
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, Animated, useWindowDimensions } from 'react-native';
 import { NavigationContainerRef } from '@react-navigation/native';
 import { ancla } from '../tutorial/anclas';
 import { useTema } from '../theme/ThemeContext';
+import { estadoA11y } from '../utils/estadoA11y';
 
 const TABS = [
   { name: 'Carrera',       icon: '🎓' },
@@ -16,6 +17,8 @@ const TABS = [
 const WIDTH_EXPANDED = 200;
 const WIDTH_COLLAPSED = 56;
 const ANIM_DURATION   = 220;
+/** Con menos ancho, el menú abierto no deja lugar para la pantalla. */
+const ANCHO_ANGOSTO   = 640;
 
 interface Props {
   navRef: { current: NavigationContainerRef<any> | null };
@@ -24,8 +27,16 @@ interface Props {
 export function WebSidebar({ navRef }: Props) {
   const tema = useTema();
   const [activeRoute, setActiveRoute] = useState<string>('Carrera');
-  const [collapsed, setCollapsed] = useState(false);
-  const animWidth = useRef(new Animated.Value(WIDTH_EXPANDED)).current;
+  const angosto = useWindowDimensions().width < ANCHO_ANGOSTO;
+  const [collapsed, setCollapsed] = useState(angosto);
+  const animWidth = useRef(new Animated.Value(angosto ? WIDTH_COLLAPSED : WIDTH_EXPANDED)).current;
+
+  // Al achicar o agrandar la ventana se acomoda solo; con el botón se cambia igual.
+  useEffect(() => {
+    animWidth.stopAnimation();
+    animWidth.setValue(angosto ? WIDTH_COLLAPSED : WIDTH_EXPANDED);
+    setCollapsed(angosto);
+  }, [angosto, animWidth]);
 
   useEffect(() => {
     const unsubscribe = navRef.current?.addListener('state', () => {
@@ -50,7 +61,7 @@ export function WebSidebar({ navRef }: Props) {
         toValue: WIDTH_EXPANDED,
         duration: ANIM_DURATION,
         useNativeDriver: false,
-      }).start(() => setCollapsed(false));
+      }).start(({ finished }) => { if (finished) setCollapsed(false); });
     }
   };
 
@@ -72,7 +83,7 @@ export function WebSidebar({ navRef }: Props) {
       {TABS.map(tab => {
         const isActive = activeRoute === tab.name;
         return (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tab.name} accessibilityState={{ selected: isActive }}
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tab.name} {...estadoA11y({ selected: isActive })}
             key={tab.name}
             ref={ancla(`tab-${tab.name}`)}
             onPress={() => navigate(tab.name)}

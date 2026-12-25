@@ -37,14 +37,16 @@ export function totalOportunidades(
   return Math.max(porDefecto, m.oportunidadesExamen + usadas);
 }
 
-/** "2 de 3 · próximo período: julio" (sin próximo período: "2 de 3"). */
+/** "2 de 3 · próximo período: julio" (en pleno período: "período en curso"; sin próximo período: "2 de 3"). */
 export function textoOportunidades(
   restantes: number,
   total: number,
   proximo: { inicio: string; fin: string } | null,
+  hoy?: string,
 ): string {
   const base = `${restantes} de ${total}`;
   if (!proximo) return base;
+  if (hoy && proximo.inicio <= hoy && hoy <= proximo.fin) return `${base} · período en curso`;
   const mes = mesDe(proximo.inicio);
   return mes === null ? base : `${base} · próximo período: ${MESES[mes]}`;
 }

@@ -97,7 +97,7 @@ function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => v
                 backgroundColor: config.destructivo ? '#F44336' : (tema.acentoFondo ?? tema.acento),
               }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>{config.labelConfirmar}</Text>
+              <Text style={{ color: config.destructivo ? '#fff' : tema.sobreAcento, fontWeight: '700' }}>{config.labelConfirmar}</Text>
             </TouchableOpacity>
           </View>
         </View>

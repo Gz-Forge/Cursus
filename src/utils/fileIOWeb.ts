@@ -1,3 +1,5 @@
+import { leerTextoBlob } from './textoArchivo';
+
 export async function exportarArchivo(nombre: string, contenido: string): Promise<void> {
   const blob = new Blob([contenido], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -21,7 +23,7 @@ export async function importarArchivo(): Promise<string | null> {
       if (file.size > MAX_FILE_BYTES) {
         return reject(new Error('El archivo es demasiado grande (máximo 5 MB).'));
       }
-      resolve(await file.text());
+      resolve(await leerTextoBlob(file));
     };
     input.click();
   });

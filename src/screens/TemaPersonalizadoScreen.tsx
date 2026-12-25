@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   Platform, Image, ImageBackground,
 } from 'react-native';
+import { naranjaAviso, textoSobre, rielApagado } from '../theme/contraste';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
@@ -24,12 +26,16 @@ import { TemaPersonalizado, FondoPantalla, ColoresScreen, ColoresSemestres } fro
 import * as ImagePicker from 'expo-image-picker';
 import { conservarFondo } from '../utils/fondosPropios';
 import { SelectorColor } from '../components/SelectorColor';
+import { estadoA11y } from '../utils/estadoA11y';
+import { materiasTxt } from '../utils/cantidad';
+import { ConTeclado } from '../components/ConTeclado';
+import { coloresInvalidos, colorSemestre } from '../theme/sanitizarTema';
 
 // ── Color: paleta, selector visual y código (punto 29) ──────────────────────
 function ColorInput({
   value, onChange, label, fallbackColor,
 }: { value: string; onChange: (v: string) => void; label: string; fallbackColor?: string }) {
-  return <SelectorColor value={value} onChange={onChange} label={label} fallbackColor={fallbackColor} anchoLabel={120} />;
+  return <SelectorColor value={value} onChange={onChange} label={label} fallbackColor={fallbackColor} anchoLabel={120} permiteVacio />;
 }
 
 // ── Editor de fondo por pantalla ──────────────────────────────────────────────
@@ -65,16 +71,17 @@ function FondoEditor({
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         {(['color', 'imagen'] as const).map(t => (
           <TouchableOpacity
+            accessibilityRole="button" {...estadoA11y({ selected: tipo === t })}
             key={t}
             onPress={() => onChange(
               t === 'color' ? { tipo: 'color', valor: colorActual } : { tipo: 'imagen', valor: '' }
             )}
             style={{
               flex: 1, padding: 8, borderRadius: 6, alignItems: 'center',
-              backgroundColor: tipo === t ? tema.acento : tema.tarjeta,
+              backgroundColor: tipo === t ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
             }}
           >
-            <Text style={{ color: tipo === t ? '#fff' : tema.textoSecundario, fontSize: 13 }}>
+            <Text style={{ color: tipo === t ? tema.sobreAcento : tema.textoSecundario, fontSize: 13 }}>
               {t === 'color' ? 'Color' : 'Imagen'}
             </Text>
           </TouchableOpacity>
@@ -95,12 +102,13 @@ function FondoEditor({
           )}
           <TouchableOpacity
             onPress={elegirImagen}
-            style={{ backgroundColor: tema.acento, padding: 10, borderRadius: 6, alignItems: 'center', marginBottom: 6 }}
+            style={{ backgroundColor: (tema.acentoFondo ?? tema.acento), padding: 10, borderRadius: 6, alignItems: 'center', marginBottom: 6 }}
           >
-            <Text style={{ color: '#fff', fontWeight: '600' }}>📷 Elegir imagen</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>📷 Elegir imagen</Text>
           </TouchableOpacity>
           {Platform.OS === 'web' && (
             <TextInput
+              accessibilityLabel="Dirección de la imagen"
               style={{ backgroundColor: tema.tarjeta, color: tema.texto, padding: 8, borderRadius: 6, fontSize: 12, marginBottom: 6 }}
               value={valor?.valor ?? ''}
               onChangeText={v => onChange({ tipo: 'imagen', valor: v })}
@@ -115,7 +123,7 @@ function FondoEditor({
             <TouchableOpacity
               accessibilityRole="switch"
               accessibilityLabel="Imagen que se mueve al hacer scroll"
-              accessibilityState={{ checked: !!valor?.movible }}
+              {...estadoA11y({ checked: !!valor?.movible })}
               onPress={() => onChange({ ...valor!, movible: !valor?.movible })}
               style={{
                 flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -125,12 +133,12 @@ function FondoEditor({
             >
               <View style={{
                 width: 42, height: 24, borderRadius: 12,
-                backgroundColor: valor?.movible ? tema.acento : tema.borde,
+                backgroundColor: valor?.movible ? tema.acento : rielApagado(tema.borde),
                 justifyContent: 'center', paddingHorizontal: 3,
               }}>
                 <View style={{
                   width: 18, height: 18, borderRadius: 9,
-                  backgroundColor: '#fff',
+                  backgroundColor: valor?.movible ? textoSobre(tema.acento) : '#fff',
                   alignSelf: valor?.movible ? 'flex-end' : 'flex-start',
                 }} />
               </View>
@@ -273,6 +281,7 @@ function PantallaEditor({
             }} />
             <Text style={{ color: tema.textoSecundario, fontSize: 12, width: 118 }}>{label}</Text>
             <TextInput
+              accessibilityLabel={`Color: ${label.replace('↳ ', '')}`}
               style={{
                 flex: 1, backgroundColor: tema.fondo, color: tema.texto,
                 padding: 7, borderRadius: 6, fontSize: 13, fontFamily: 'monospace',
@@ -370,15 +379,16 @@ function PantallaEditor({
           }}>
             {(['paleta', 'unico', 'por_semestre'] as ColoresSemestres['modo'][]).map(m => (
               <TouchableOpacity
+                accessibilityRole="button" {...estadoA11y({ selected: (cs?.modo ?? 'paleta') === m })}
                 key={m}
                 onPress={() => setCS({ modo: m })}
                 style={{
                   flex: 1, padding: 9, alignItems: 'center',
-                  backgroundColor: (cs?.modo ?? 'paleta') === m ? tema.acento : 'transparent',
+                  backgroundColor: (cs?.modo ?? 'paleta') === m ? (tema.acentoFondo ?? tema.acento) : 'transparent',
                 }}
               >
                 <Text style={{
-                  color: (cs?.modo ?? 'paleta') === m ? '#fff' : tema.textoSecundario,
+                  color: (cs?.modo ?? 'paleta') === m ? tema.sobreAcento : tema.textoSecundario,
                   fontSize: 11,
                 }}>
                   {m === 'paleta' ? 'Paleta' : m === 'unico' ? 'Un color' : 'Por sem.'}
@@ -407,6 +417,7 @@ function PantallaEditor({
                   key={sem}
                   label={`Sem. ${sem}`}
                   anchoLabel={80}
+                  permiteVacio
                   value={cs?.porSemestre?.[sem.toString()] ?? ''}
                   onChange={v => setCS({ porSemestre: { ...(cs?.porSemestre ?? {}), [sem.toString()]: v } })}
                 />
@@ -451,9 +462,10 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
   // Franja de arriba: color "Barras y ventanas" si está elegido; si no, se ve el fondo.
   const barra = t.superficie ?? 'transparent';
 
+  const fondoPreview = fondo?.tipo === 'color' ? fondo.valor : t.fondo;
   const semestresData = [
     {
-      num: 1, color: '#1A237E',
+      num: 1, color: colorSemestre(t.coloresSemestres, 1, 0, temaOscuro.semestres, fondoPreview),
       materias: [
         { num: 1, nombre: 'Álgebra I',      icono: '🔵', color: '#2196F3', creditos: '6cr' },
         { num: 2, nombre: 'Programación I', icono: '⭐', color: '#FFD700', creditos: '8cr' },
@@ -461,7 +473,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
       ],
     },
     {
-      num: 2, color: '#1B5E20',
+      num: 2, color: colorSemestre(t.coloresSemestres, 2, 1, temaOscuro.semestres, fondoPreview),
       materias: [
         { num: 4, nombre: 'Cálculo II', icono: '⬜', color: '#9E9E9E', creditos: '6cr' },
         { num: 5, nombre: 'Química',    icono: '⬜', color: '#9E9E9E', creditos: '4cr' },
@@ -505,7 +517,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
       {/* Tabs */}
       <View style={{ flexDirection: 'row', marginBottom: 10, borderBottomWidth: 1, borderBottomColor: t.borde, backgroundColor: barra }}>
         {(['carrera', 'semestre', 'busqueda'] as const).map(v => (
-          <TouchableOpacity key={v} onPress={() => setTab(v)}
+          <TouchableOpacity accessibilityRole="button" {...estadoA11y({ selected: tab === v })} key={v} onPress={() => setTab(v)}
             style={{ flex: 1, paddingVertical: 8, alignItems: 'center',
               borderBottomWidth: 2, borderBottomColor: tab === v ? (t.acentoLineas ?? t.acento) : 'transparent' }}>
             <Text style={{ color: tab === v ? (t.acentoTexto ?? t.acento) : t.textoSecundario, fontWeight: '600', fontSize: 12 }}>
@@ -528,7 +540,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
                 paddingVertical: 8, paddingHorizontal: 2,
                 borderBottomWidth: 2, borderBottomColor: sem.color }}>
                 <Text style={{ color: sem.color, fontWeight: '700', fontSize: 13 }}>▼ {sem.num}° Semestre</Text>
-                <Text style={{ color: t.textoSecundario, fontSize: 12 }}>{sem.materias.length} materias</Text>
+                <Text style={{ color: t.textoSecundario, fontSize: 12 }}>{materiasTxt(sem.materias.length)}</Text>
               </View>
               <View style={isWeb ? { flexDirection: 'row', flexWrap: 'wrap' } : {}}>
                 {sem.materias.map(m => (
@@ -583,6 +595,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
               { key: 'sus_previas' as const, label: 'Sus previas'  },
             ]).map(({ key, label }) => (
               <TouchableOpacity
+                accessibilityRole="button" {...estadoA11y({ selected: modoSearch === key })}
                 key={key}
                 onPress={() => setModoSearch(key)}
                 style={{
@@ -591,7 +604,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
                 }}
               >
                 <Text style={{
-                  color: modoSearch === key ? '#fff' : t.textoSecundario,
+                  color: modoSearch === key ? textoSobre(t.acentoFondo ?? t.acento) : t.textoSecundario,
                   fontSize: 11,
                 }}>
                   {label}
@@ -625,7 +638,7 @@ function CarreraPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
                 flex: 1, paddingVertical: 7, borderRadius: 16, alignItems: 'center',
                 backgroundColor: f.active ? (t.acentoFondo ?? t.acento) : t.tarjeta,
               }}>
-                <Text style={{ color: f.active ? '#fff' : t.textoSecundario, fontSize: 11 }}>{f.label}</Text>
+                <Text style={{ color: f.active ? textoSobre(t.acentoFondo ?? t.acento) : t.textoSecundario, fontSize: 11 }}>{f.label}</Text>
               </View>
             ))}
           </View>
@@ -707,7 +720,7 @@ function HorarioPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
             </Text>
             <View style={{ backgroundColor: i === HOY_IDX ? (t.acentoFondo ?? t.acento) : undefined,
               borderRadius: 7, paddingHorizontal: 2 }}>
-              <Text style={{ color: i === HOY_IDX ? '#fff' : t.textoSecundario, fontSize: 8 }}>
+              <Text style={{ color: i === HOY_IDX ? textoSobre(t.acentoFondo ?? t.acento) : t.textoSecundario, fontSize: 8 }}>
                 {FECHAS[i]}
               </Text>
             </View>
@@ -766,12 +779,12 @@ function MetricasPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fo
 
   // Colores de estado con override personalizado
   const EC = {
-    exonerado: appConfig.estadoColoresPersonalizados?.exonerado ?? estadoColores.exonerado,
-    aprobado:  appConfig.estadoColoresPersonalizados?.aprobado  ?? estadoColores.aprobado,
-    cursando:  appConfig.estadoColoresPersonalizados?.cursando  ?? estadoColores.cursando,
-    por_cursar:appConfig.estadoColoresPersonalizados?.por_cursar?? estadoColores.por_cursar,
-    reprobado: appConfig.estadoColoresPersonalizados?.reprobado ?? estadoColores.reprobado,
-    recursar:  appConfig.estadoColoresPersonalizados?.recursar  ?? estadoColores.recursar,
+    exonerado: appConfig.estadoColoresPersonalizados?.exonerado || estadoColores.exonerado,
+    aprobado:  appConfig.estadoColoresPersonalizados?.aprobado  || estadoColores.aprobado,
+    cursando:  appConfig.estadoColoresPersonalizados?.cursando  || estadoColores.cursando,
+    por_cursar:appConfig.estadoColoresPersonalizados?.por_cursar|| estadoColores.por_cursar,
+    reprobado: appConfig.estadoColoresPersonalizados?.reprobado || estadoColores.reprobado,
+    recursar:  appConfig.estadoColoresPersonalizados?.recursar  || estadoColores.recursar,
   };
 
   const SecTitulo = ({ title }: { title: string }) => (
@@ -784,7 +797,7 @@ function MetricasPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fo
       <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.borde, marginBottom: 2, alignItems: 'center', backgroundColor: t.superficie ?? 'transparent' }}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {(['general', 'graficos'] as const).map(p => (
-            <TouchableOpacity key={p} onPress={() => setPanel(p)}
+            <TouchableOpacity accessibilityRole="button" {...estadoA11y({ selected: panel === p })} key={p} onPress={() => setPanel(p)}
               style={{ flex: 1, paddingVertical: 10, alignItems: 'center',
                 borderBottomWidth: 2, borderBottomColor: panel === p ? (t.acentoLineas ?? t.acento) : 'transparent' }}>
               <Text style={{ color: panel === p ? (t.acentoTexto ?? t.acento) : t.textoSecundario, fontWeight: '600', fontSize: 13 }}>
@@ -986,7 +999,7 @@ function ConfigPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fond
       backgroundColor: activo ? acFondo : t.fondo,
       borderWidth: 1, borderColor: activo ? acLineas : t.borde,
     }}>
-      <Text style={{ color: activo ? '#fff' : t.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: activo ? textoSobre(acFondo) : t.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
     </View>
   );
   const Interruptor = ({ label, desc, on }: { label: string; desc: string; on: boolean }) => (
@@ -996,9 +1009,9 @@ function ConfigPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fond
           <Text style={{ color: t.texto, fontSize: 14 }}>{label}</Text>
           <Text style={{ color: t.textoSecundario, fontSize: 11, marginTop: 2 }}>{desc}</Text>
         </View>
-        <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: on ? acFondo : t.borde,
+        <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: on ? acFondo : rielApagado(t.borde),
           justifyContent: 'center', paddingHorizontal: 3 }}>
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', alignSelf: on ? 'flex-end' : 'flex-start' }} />
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: on ? textoSobre(acFondo) : '#fff', alignSelf: on ? 'flex-end' : 'flex-start' }} />
         </View>
       </View>
     </View>
@@ -1039,7 +1052,7 @@ function ConfigPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fond
           const activo = op === 'Personalizado';
           return (
             <View key={op} style={{ flex: 1, padding: 12, alignItems: 'center', backgroundColor: activo ? acFondo : 'transparent' }}>
-              <Text style={{ color: activo ? '#fff' : t.textoSecundario, fontWeight: '600', fontSize: 12 }}>{op}</Text>
+              <Text style={{ color: activo ? textoSobre(acFondo) : t.textoSecundario, fontWeight: '600', fontSize: 12 }}>{op}</Text>
             </View>
           );
         })}
@@ -1150,7 +1163,7 @@ function ComponentesPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo:
           materias={MATERIAS_EJEMPLO}
           todasLasMaterias={todas}
           config={config}
-          colorAcento={temaEnEdicion.semestres[0]}
+          colorAcento={colorSemestre(draft.coloresSemestres, 1, 0, temaEnEdicion.semestres, fondo?.tipo === 'color' ? fondo.valor : temaEnEdicion.fondo)}
           onEditar={() => {}}
         />
 
@@ -1171,7 +1184,7 @@ function ComponentesPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo:
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
           <View style={{ flex: 1, backgroundColor: acentoFondo, padding: 12, borderRadius: 8, alignItems: 'center' }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Guardar</Text>
+            <Text style={{ color: textoSobre(acentoFondo), fontWeight: '700', fontSize: 13 }}>Guardar</Text>
           </View>
           <View style={{
             flex: 1, backgroundColor: temaEnEdicion.tarjeta, padding: 12, borderRadius: 8, alignItems: 'center',
@@ -1215,6 +1228,19 @@ export function TemaPersonalizadoScreen() {
   const [paginaTemas, setPaginaTemas] = useState(() => Math.max(0, Math.floor(temas.findIndex(t => t.id === idActivo) / PAGINA)));
   const totalPaginas = Math.max(1, Math.ceil(temas.length / PAGINA));
 
+  const navigation = useNavigation<any>();
+  const saliendo = useRef(false);
+  useEffect(() => navigation.addListener('beforeRemove', (e: any) => {
+    if (saliendo.current || !cambiosSinGuardar) return;
+    e.preventDefault();
+    showConfirm(
+      'Cambios sin guardar',
+      'Tenés cambios sin guardar en el editor. Si salís se pierden.',
+      () => { saliendo.current = true; navigation.dispatch(e.data.action); },
+      { labelConfirmar: 'Salir sin guardar', destructivo: true },
+    );
+  }), [navigation, cambiosSinGuardar, showConfirm]);
+
   const actualizarDraft = (parcial: Partial<TemaPersonalizado>) => {
     setDraft(prev => ({ ...prev, ...parcial }));
     setCambiosSinGuardar(true);
@@ -1222,12 +1248,11 @@ export function TemaPersonalizadoScreen() {
   };
 
   const guardar = () => {
-    const REQUERIDOS: (keyof TemaPersonalizado)[] = ['fondo', 'tarjeta', 'texto', 'textoSecundario', 'acento', 'borde'];
-    const invalidos = REQUERIDOS.filter(k => !/^#[0-9A-Fa-f]{6}$/.test(draft[k] as string));
+    const invalidos = coloresInvalidos(draft);
     if (invalidos.length > 0) {
       showAlert(
         'Colores inválidos',
-        `Los siguientes campos tienen colores incompletos o inválidos: ${invalidos.join(', ')}.\n\nUsá el formato #RRGGBB (6 dígitos hexadecimales).`,
+        `Estos colores están incompletos: ${invalidos.join(', ')}.\n\nEscribilos como #RRGGBB (por ejemplo, #7C4DFF) o borralos.`,
       );
       return;
     }
@@ -1318,7 +1343,7 @@ export function TemaPersonalizadoScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
 
       {/* Tabs superiores */}
       <View style={{
@@ -1327,6 +1352,7 @@ export function TemaPersonalizadoScreen() {
       }}>
         {([['personalizar', '🎨 Personalización'], ['preview', '👁️ Vista previa']] as const).map(([id, label]) => (
           <TouchableOpacity
+            accessibilityRole="button" {...estadoA11y({ selected: panel === id })}
             key={id}
             onPress={() => setPanel(id)}
             style={{
@@ -1348,7 +1374,8 @@ export function TemaPersonalizadoScreen() {
 
       {/* ── Panel: Personalización ── */}
       {panel === 'personalizar' && (
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <ConTeclado>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16 }}>
           <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
 
             {/* Tus temas: 4 por página */}
@@ -1431,8 +1458,8 @@ export function TemaPersonalizadoScreen() {
                       onSubmitEditing={confirmarNombre}
                       style={{ flex: 1, color: tema.texto, backgroundColor: tema.tarjeta, borderRadius: 8, borderWidth: 1, borderColor: tema.borde, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 }}
                     />
-                    <TouchableOpacity onPress={confirmarNombre} style={{ backgroundColor: tema.acento, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 }}>
-                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Aceptar</Text>
+                    <TouchableOpacity onPress={confirmarNombre} style={{ backgroundColor: (tema.acentoFondo ?? tema.acento), paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 }}>
+                      <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 12 }}>Aceptar</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => setRenombrando(false)} style={{ paddingHorizontal: 8, paddingVertical: 9 }}>
                       <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>Cancelar</Text>
@@ -1472,7 +1499,7 @@ export function TemaPersonalizadoScreen() {
                 backgroundColor: '#FF980022', borderRadius: 8, padding: 10,
                 marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8,
               }}>
-                <Text style={{ color: '#FF9800', fontSize: 12, flex: 1 }}>
+                <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 12, flex: 1 }}>
                   Tenés cambios sin guardar. La vista previa los refleja, pero no se aplican a la app hasta guardar.
                 </Text>
               </View>
@@ -1559,6 +1586,7 @@ export function TemaPersonalizadoScreen() {
                   Opacidad: {draft.opacidadSuperficie ?? 85}%
                 </Text>
                 <TextInput
+                  accessibilityLabel="Opacidad en %"
                   style={{
                     width: 70, backgroundColor: tema.fondo, color: tema.texto,
                     padding: 8, borderRadius: 6, fontSize: 14, textAlign: 'center',
@@ -1577,14 +1605,15 @@ export function TemaPersonalizadoScreen() {
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 {[0, 50, 75, 85, 100].map(v => (
                   <TouchableOpacity
+                    accessibilityRole="button" {...estadoA11y({ selected: (draft.opacidadSuperficie ?? 85) === v })}
                     key={v}
                     onPress={() => actualizarDraft({ opacidadSuperficie: v })}
                     style={{
                       paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6,
-                      backgroundColor: (draft.opacidadSuperficie ?? 85) === v ? tema.acento : tema.fondo,
+                      backgroundColor: (draft.opacidadSuperficie ?? 85) === v ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                     }}
                   >
-                    <Text style={{ color: (draft.opacidadSuperficie ?? 85) === v ? '#fff' : tema.textoSecundario, fontSize: 12 }}>
+                    <Text style={{ color: (draft.opacidadSuperficie ?? 85) === v ? tema.sobreAcento : tema.textoSecundario, fontSize: 12 }}>
                       {v}%
                     </Text>
                   </TouchableOpacity>
@@ -1599,15 +1628,16 @@ export function TemaPersonalizadoScreen() {
             <View style={{ flexDirection: 'row', backgroundColor: tema.tarjeta, borderRadius: 10, overflow: 'hidden', marginBottom: 14 }}>
               {PANTALLAS.map(p => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: pantallaEditando === p.key })}
                   key={p.key}
                   onPress={() => setPantallaEditando(p.key)}
                   style={{
                     flex: 1, padding: 10, alignItems: 'center',
-                    backgroundColor: pantallaEditando === p.key ? tema.acento : 'transparent',
+                    backgroundColor: pantallaEditando === p.key ? (tema.acentoFondo ?? tema.acento) : 'transparent',
                   }}
                 >
                   <Text style={{
-                    color: pantallaEditando === p.key ? '#fff' : tema.textoSecundario,
+                    color: pantallaEditando === p.key ? tema.sobreAcento : tema.textoSecundario,
                     fontSize: 12, fontWeight: pantallaEditando === p.key ? '700' : '400',
                   }}>
                     {p.label}
@@ -1627,11 +1657,11 @@ export function TemaPersonalizadoScreen() {
             <TouchableOpacity
               onPress={guardar}
               style={{
-                backgroundColor: tema.acento, padding: 14, borderRadius: 10,
+                backgroundColor: (tema.acentoFondo ?? tema.acento), padding: 14, borderRadius: 10,
                 alignItems: 'center', marginBottom: 10,
               }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>💾  Guardar cambios</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>💾  Guardar cambios</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1646,6 +1676,7 @@ export function TemaPersonalizadoScreen() {
 
           </View>
         </ScrollView>
+        </ConTeclado>
       )}
 
       {/* ── Panel: Vista previa ── */}
@@ -1661,15 +1692,16 @@ export function TemaPersonalizadoScreen() {
               ['config',   'Ajustes' ],
             ] as const).map(([id, label]) => (
               <TouchableOpacity
+                accessibilityRole="button" {...estadoA11y({ selected: paginaPreview === id })}
                 key={id}
                 onPress={() => setPaginaPreview(id)}
                 style={{
                   flex: 1, padding: 8, borderRadius: 6, alignItems: 'center',
-                  backgroundColor: paginaPreview === id ? tema.acento : tema.fondo,
+                  backgroundColor: paginaPreview === id ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
                 }}
               >
                 <Text style={{
-                  color: paginaPreview === id ? '#fff' : tema.textoSecundario,
+                  color: paginaPreview === id ? tema.sobreAcento : tema.textoSecundario,
                   fontSize: 12,
                   fontWeight: paginaPreview === id ? '700' : '400',
                 }}>
@@ -1682,7 +1714,7 @@ export function TemaPersonalizadoScreen() {
           {/* Nota: preview usa draft, no config guardado */}
           {cambiosSinGuardar && (
             <View style={{ backgroundColor: '#FF980022', paddingHorizontal: 12, paddingVertical: 6 }}>
-              <Text style={{ color: '#FF9800', fontSize: 11, textAlign: 'center' }}>
+              <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 11, textAlign: 'center' }}>
                 Vista previa con cambios sin guardar
               </Text>
             </View>

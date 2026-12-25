@@ -2,6 +2,7 @@
  * Punto 7: medidor de asistencia.
  */
 import { Materia } from '../types';
+import { sumarDias } from './calendario';
 
 export type ColorAsistencia = 'verde' | 'naranja' | 'rojo' | 'gris';
 
@@ -22,14 +23,35 @@ export interface EstadoAsistencia {
   sinFaltasRestantes: boolean;
 }
 
+/** Días sin clases que separan una cursada de la anterior: más que unas vacaciones de invierno. */
+const DIAS_ENTRE_CURSADAS = 21;
+
+/**
+ * Desde qué día son las clases de la cursada que empieza `hoy`: lo que sigue a la última pausa larga.
+ * undefined si no hay clases de una cursada anterior.
+ */
+export function inicioDeCursada(bloques: Materia['bloques'], hoy: string): string | undefined {
+  let siguiente = hoy;
+  for (const f of (bloques ?? []).map(b => b.fecha).filter(x => x < hoy).sort().reverse()) {
+    if (sumarDias(f, DIAS_ENTRE_CURSADAS) < siguiente) return sumarDias(f, 1);
+    siguiente = f;
+  }
+  return undefined;
+}
+
+/** Cuántas clases de un tipo tiene la cursada actual. */
+export function clasesDeCursada(m: Pick<Materia, 'bloques' | 'clasesDesde'>, tipo: 'teorica' | 'practica'): number {
+  return (m.bloques ?? []).filter(b => b.tipo === tipo && (!m.clasesDesde || b.fecha >= m.clasesDesde)).length;
+}
+
 /**
  * 2.1.0: máximo de faltas efectivo de una materia para un tipo de clase.
  * - Modo 'numero' (default): faltasMax{Teorica|Practica}.
  * - Modo 'porcentaje': floor(total * (100 - asistenciaMin) / 100), con total = cantidad de bloques
- *   de ese tipo (pasados y futuros). Sin bloques o sin porcentaje: undefined (sin límite).
+ *   de ese tipo (pasados y futuros) de esta cursada. Sin bloques o sin porcentaje: undefined (sin límite).
  */
 export function faltasMaxEfectivas(
-  materia: Pick<Materia, 'bloques' | 'faltasMaxTeorica' | 'faltasMaxPractica' | 'modoFaltasTeorica' | 'modoFaltasPractica' | 'asistenciaMinTeorica' | 'asistenciaMinPractica'>,
+  materia: Pick<Materia, 'bloques' | 'clasesDesde' | 'faltasMaxTeorica' | 'faltasMaxPractica' | 'modoFaltasTeorica' | 'modoFaltasPractica' | 'asistenciaMinTeorica' | 'asistenciaMinPractica'>,
   tipo: 'teorica' | 'practica',
 ): number | undefined {
   const esT = tipo === 'teorica';
@@ -37,7 +59,7 @@ export function faltasMaxEfectivas(
   if (modo !== 'porcentaje') return esT ? materia.faltasMaxTeorica : materia.faltasMaxPractica;
   const pct = esT ? materia.asistenciaMinTeorica : materia.asistenciaMinPractica;
   if (typeof pct !== 'number' || !isFinite(pct)) return undefined;
-  const total = (materia.bloques ?? []).filter(b => b.tipo === tipo).length;
+  const total = clasesDeCursada(materia, tipo);
   if (total === 0) return undefined;
   const p = Math.max(0, Math.min(100, pct));
   // Tolerancia a coma flotante: 10 * (100 - 80) / 100 puede dar 1.9999999999999998.

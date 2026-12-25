@@ -1,4 +1,4 @@
-import { Config, Evaluacion, Materia } from '../types';
+import { Config, Evaluacion, EvaluacionSimple, Materia, SubEvaluacion } from '../types';
 import { todasLasPrevias } from '../utils/previas';
 
 /** Reglas "estado:…": comparan el perfil al empezar el paso con el actual. Funciones puras. */
@@ -8,7 +8,7 @@ export type Regla = (antes: Foto, ahora: Foto) => boolean;
 const ids = <T extends { id: string }>(lista: T[]) => new Set(lista.map(x => x.id));
 const bloques = (f: Foto) => f.materias.flatMap(m => m.bloques ?? []);
 const evaluaciones = (f: Foto) => f.materias.flatMap(m => m.evaluaciones);
-const conFecha = (f: Foto) => evaluaciones(f).flatMap(e => (e.tipo === 'grupo' ? e.subEvaluaciones : [e])).filter(e => !!e.fecha);
+const conFecha = (f: Foto) => evaluaciones(f).flatMap<EvaluacionSimple | SubEvaluacion>(e => (e.tipo === 'grupo' ? e.subEvaluaciones : [e])).filter(e => !!e.fecha);
 const hayNuevo = <T extends { id: string }>(antes: T[], ahora: T[], cumple: (x: T) => boolean = () => true) => {
   const viejos = ids(antes);
   return ahora.some(x => !viejos.has(x.id) && cumple(x));

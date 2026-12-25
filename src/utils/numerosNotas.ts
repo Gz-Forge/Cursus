@@ -2,6 +2,7 @@
  * Funciones puras de la versión 1.7.0 (números y notas).
  */
 import { Config, Evaluacion, Materia } from '../types';
+import { redondear } from './decimal';
 
 // ── Punto 2 y 21: − / + ─────────────────────────────────────────────────────
 
@@ -24,17 +25,33 @@ export function notaAPct(nota: number, notaMaxima: number): number {
   return Math.floor((nota / notaMaxima) * 10000 + 1e-6) / 100;
 }
 
+/** `pct` en la escala, con un decimal. Si así parece llegar a un umbral al que no llega, con dos sin redondear. */
+function redondeoHonesto(pct: number, escala: number, umbrales: number[]): { n: number; justo: boolean } {
+  const valor = (pct / 100) * escala;
+  const visto = redondear(valor, 1);
+  const parecePasar = umbrales.some(u => pct < u - 1e-3 && visto >= (u / 100) * escala - 1e-9);
+  return parecePasar ? { n: Math.floor(valor * 100 + 1e-6) / 100, justo: true } : { n: visto, justo: false };
+}
+
+/** Nota suelta en la escala de la carrera: "9", "10,2", o "10,15" si "10,2" pareciera alcanzar. */
+export function notaCorta(pct: number, notaMaxima: number, umbrales: number[]): string {
+  return String(redondeoHonesto(pct, notaMaxima, umbrales).n).replace('.', ',');
+}
+
 /**
  * Nota final para mostrar, con un decimal: "7,2/12" o "60,0%". Si redondear la hiciera ver como que
  * llega a un umbral al que no llega (59,96% → "60,0%"), usa dos decimales sin redondear.
  */
 export function textoNotaFinal(pct: number, tipo: 'numero' | 'porcentaje', notaMaxima: number, umbrales: number[]): string {
   const escala = tipo === 'porcentaje' ? 100 : notaMaxima;
-  const valor = (pct / 100) * escala;
-  const visto = Math.round(valor * 10) / 10;
-  const parecePasar = umbrales.some(u => pct < u - 1e-3 && visto >= (u / 100) * escala - 1e-9);
-  const texto = parecePasar ? String(Math.floor(valor * 100 + 1e-6) / 100) : valor.toFixed(1);
+  const { n, justo } = redondeoHonesto(pct, escala, umbrales);
+  const texto = justo ? String(n) : n.toFixed(1);
   return `${texto.replace('.', ',')}${tipo === 'porcentaje' ? '%' : `/${String(notaMaxima).replace('.', ',')}`}`;
+}
+
+/** Nota en % escrita según `tipo`, con los umbrales del perfil. */
+export function notaEnTexto(pct: number, tipo: 'numero' | 'porcentaje', c: Config): string {
+  return textoNotaFinal(pct, tipo, c.notaMaxima, [c.umbralExoneracion, c.umbralAprobacion, c.umbralPorExamen, c.umbralExamenExoneracion]);
 }
 
 export interface Umbrales {

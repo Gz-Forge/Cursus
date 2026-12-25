@@ -7,12 +7,15 @@ import { CambiosLote } from '../utils/bloquesLote';
 import { HorarioSugerido } from '../utils/horarioSelector';
 import { SelectorHorario } from './SelectorHorario';
 import { CampoSalon } from './CampoSalon';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   visible: boolean;
   cantidad: number;
   tiposBloque: { key: TipoBloque; label: string }[];
   sugeridos?: HorarioSugerido[];
+  /** Cuántas quedarían a la misma hora que otra clase o evaluación de su día. */
+  superpuestas?: (h: { horaInicio: number; horaFin: number }) => number;
   onAplicar: (cambios: CambiosLote) => void;
   onCancelar: () => void;
 }
@@ -21,7 +24,7 @@ interface Props {
  * Punto 73: cambiar salón, tipo y/o horario de varios bloques a la vez.
  * Solo se aplica lo que se marca; la fecha de cada bloque se conserva.
  */
-export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, onAplicar, onCancelar }: Props) {
+export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, superpuestas, onAplicar, onCancelar }: Props) {
   const tema = useTema();
   const [usarSalon, setUsarSalon] = useState(false);
   const [salon, setSalon] = useState('');
@@ -33,11 +36,12 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, on
   // Cada vez que se abre, arranca sin nada marcado
   useEffect(() => {
     if (!visible) return;
-    setUsarSalon(false); setSalon(''); setUsarTipo(false); setUsarHorario(false);
+    setUsarSalon(false); setSalon(''); setUsarTipo(false); setTipo(tiposBloque[0]?.key ?? 'teorica'); setUsarHorario(false);
     setHorario({ inicio: sugeridos?.[0]?.inicio ?? 540, fin: sugeridos?.[0]?.fin ?? 660 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  const seSuperponen = usarHorario ? superpuestas?.({ horaInicio: horario.inicio, horaFin: horario.fin }) ?? 0 : 0;
   const algo = usarSalon || usarTipo || usarHorario;
 
   const seccion = (titulo: string, activo: boolean, onToggle: () => void, hijo: React.ReactNode) => (
@@ -45,14 +49,14 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, on
       <TouchableOpacity
         onPress={onToggle}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: activo }}
+        {...estadoA11y({ checked: activo })}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
       >
         <View style={{
           width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-          borderColor: tema.acentoLineas ?? tema.acento, backgroundColor: activo ? tema.acento : 'transparent',
+          borderColor: tema.acentoLineas ?? tema.acento, backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : 'transparent',
         }}>
-          {activo && <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✓</Text>}
+          {activo && <Text style={{ color: tema.sobreAcento, fontSize: 12, fontWeight: '800' }}>✓</Text>}
         </View>
         <Text style={{ color: tema.texto, fontSize: 14, fontWeight: '600' }}>{titulo}</Text>
       </TouchableOpacity>
@@ -89,10 +93,10 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, on
                     key={t.key}
                     onPress={() => setTipo(t.key)}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: tipo === t.key }}
-                    style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tipo === t.key ? tema.acento : tema.fondo }}
+                    {...estadoA11y({ selected: tipo === t.key }, true)}
+                    style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tipo === t.key ? (tema.acentoFondo ?? tema.acento) : tema.fondo }}
                   >
-                    <Text style={{ color: tipo === t.key ? '#fff' : tema.texto, fontSize: 13 }}>{t.label}</Text>
+                    <Text style={{ color: tipo === t.key ? tema.sobreAcento : tema.texto, fontSize: 13 }}>{t.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -105,6 +109,11 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, on
                 sugeridos={sugeridos}
               />
             ))}
+            {seSuperponen > 0 && (
+              <Text accessibilityRole="alert" style={{ color: '#F59E0B', fontSize: 12, marginBottom: 10 }}>
+                {seSuperponen === 1 ? '⚠ 1 se superpone' : `⚠ ${seSuperponen} se superponen`} con otra clase o evaluación de su día. Podés guardarlo igual.
+              </Text>
+            )}
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <TouchableOpacity onPress={onCancelar} accessibilityRole="button" style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: tema.tarjeta }}>
@@ -118,10 +127,10 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, on
               })}
               disabled={!algo}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !algo }}
-              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: algo ? tema.acento : tema.tarjeta }}
+              {...estadoA11y({ disabled: !algo })}
+              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: algo ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta }}
             >
-              <Text style={{ color: algo ? '#fff' : tema.textoSecundario, fontWeight: '700' }}>Aplicar a {cantidad}</Text>
+              <Text style={{ color: algo ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700' }}>Aplicar a {cantidad}</Text>
             </TouchableOpacity>
           </View>
         </View>

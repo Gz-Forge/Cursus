@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, Switch } from 'react-native';
+import { View, Text } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoMateria } from '../types';
+import { Interruptor } from './Interruptor';
 
 interface Props {
   /** Estado calculado en vivo con lo que hay en el formulario. */
@@ -25,10 +26,10 @@ export function EstadoCursandoFila({ estado, cursando, onToggleCursando }: Props
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Switch
+        <Interruptor
           value={cursando}
           onValueChange={onToggleCursando}
-          trackColor={{ true: getColor('cursando') }}
+          color={getColor('cursando')}
           accessibilityLabel={getLabel('cursando')}
         />
         <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>{getLabel('cursando')}</Text>

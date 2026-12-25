@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, Platform, Linking, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, Linking, AppState, useWindowDimensions } from 'react-native';
+import { contar, materiasTxt } from '../utils/cantidad';
 import { Modal } from './ModalApp';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { useTema } from '../theme/ThemeContext';
@@ -15,6 +16,7 @@ import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
 import { ElegirPerfilModal } from './ElegirPerfilModal';
 import { nativo } from '../utils/nativo';
 import { ESPERA_SIN_LEER_MS, PASO_ZOOM_MS, acercamientoAlLeer, acercamientoBusqueda, valorZoom } from '../utils/zoomQr';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   visible: boolean;
@@ -23,12 +25,25 @@ interface Props {
   onDeviceSyncDetectado?: (data: { code: string; exp: number }) => void;
 }
 
+/** QR de Cursus que solo se pueden usar desde su propia pantalla: título y dónde leerlos. */
+const DE_OTRA_PANTALLA = new Map<unknown, [string, string]>([
+  ['cursus-evaluaciones', ['Es un QR de evaluaciones', 'Leelo desde la materia: Editar > Evaluaciones.']],
+  ['cursus-device-sync', ['Es un QR para pasar datos', 'Leelo desde Ajustes > Datos > Pasar a otro dispositivo.']],
+]);
+
 export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, onDeviceSyncDetectado }: Props) {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
   const { config, actualizarConfig } = useStore();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, consultarPermiso] = useCameraPermissions();
+  // El permiso se pudo activar en los ajustes del teléfono: se vuelve a mirar al abrir y al volver a la app.
+  useEffect(() => {
+    if (!visible) return;
+    consultarPermiso().catch(() => {});
+    const sub = AppState.addEventListener('change', e => { if (e === 'active') consultarPermiso().catch(() => {}); });
+    return () => sub.remove();
+  }, [visible, consultarPermiso]);
   const [totalEsperado, setTotalEsperado] = useState<number | null>(null);
   const procesando = useRef(false);
   const chunksRef = useRef<(string | undefined)[]>([]);
@@ -102,7 +117,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
     try {
       const nombre = await aplicarEnPerfil(destino, carrera, { nombre: 'Carrera importada', renombrar: false });
       onCerrar();
-      showAviso('Carrera importada', `${carrera.materias.length} materias cargadas en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
+      showAviso('Carrera importada', `${materiasTxt(carrera.materias.length)} en "${nombre}".${destino === 'nuevo' ? ' Podés cambiarle el nombre desde el selector de perfiles.' : ''}`);
     } catch (e) {
       showError('IMP-05', e);
     } finally {
@@ -152,8 +167,8 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           const resultado = aplicarConfigJson(configData, actualizarConfig, useStore.getState().config);
           onCerrar();
           const ign = resultado.ignorados.map(x => `• ${x.campo}: ${x.motivo}`).join('\n');
-          if (ign) showAlert('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).\n\nNo se aplicaron por inválidos:\n${ign}`);
-          else showAviso('Configuración aplicada', `${resultado.aplicados.length} campo(s) aplicado(s).`);
+          if (ign) showAlert('Configuración aplicada', `${contar(resultado.aplicados.length, 'campo aplicado', 'campos aplicados')}.\n\nNo se aplicaron por inválidos:\n${ign}`);
+          else showAviso('Configuración aplicada', `${contar(resultado.aplicados.length, 'campo aplicado', 'campos aplicados')}.`);
         } catch (e) {
           if (__DEV__) console.warn('[QrScannerModal] Error al decodificar configuración:', e);
           showError('QR-03', e);
@@ -165,33 +180,43 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
         procesando.current = true;
         try {
           const decoded = LZString.decompressFromBase64(parsed.data);
-          const horarioData = JSON.parse(decoded ?? '{}') as { nombre: string; bloques: unknown[] };
-          const { parsearJSONMateria } = await import('../utils/horarioImportExport');
-          const bloquesStr = JSON.stringify(horarioData.bloques ?? []);
-          const bloques = parsearJSONMateria(`{"bloques": ${bloquesStr}}`);
+          const horarioData = JSON.parse(decoded ?? '{}') as { nombre: string; numero?: number; bloques: unknown[] };
+          const { parsearJSONMateria, materiaDelQr, sumarBloques, avisoRepetidas } = await import('../utils/horarioImportExport');
+          const bloques = parsearJSONMateria(JSON.stringify({ bloques: horarioData.bloques ?? [] }));
           const { materias: materiasActuales, guardarMateria } = useStore.getState();
-          const nombreNorm = (horarioData.nombre ?? '').trim().toLowerCase();
-          const matches = materiasActuales.filter(m => m.nombre.trim().toLowerCase() === nombreNorm);
-          const match = matches[0];
-          if (matches.length > 1 && __DEV__) {
-            console.warn('[QrScannerModal] Hay', matches.length, 'materias con el mismo nombre normalizado; se importa a la primera encontrada.');
-          }
-          if (match) {
-            const clave = (b: import('../types').BloqueHorario) =>
-              `${b.fecha}|${b.horaInicio}|${b.horaFin}|${b.tipo}`;
-            const existentes = new Set((match.bloques ?? []).map(clave));
-            const nuevos = bloques.filter(b => !existentes.has(clave(b)));
-            guardarMateria({ ...match, bloques: [...(match.bloques ?? []), ...nuevos] });
+          const { materia, repetida } = materiaDelQr(materiasActuales, horarioData);
+          if (materia) {
+            const despues = sumarBloques(materia, bloques);
+            if (despues !== materia) guardarMateria(despues);
             onCerrar();
-            showAviso('Horario importado', `Se agregaron ${nuevos.length} bloque(s) a "${match.nombre}".`);
+            const agregados = (despues.bloques ?? []).length - (materia.bloques ?? []).length;
+            const nombre = `"${materia.nombre}"${repetida ? ` (N° ${materia.numero})` : ''}`;
+            const texto = [
+              agregados > 0 ? `${contar(agregados, 'bloque agregado', 'bloques agregados')} a ${nombre}.` : `${nombre}: nada nuevo para agregar.`,
+              avisoRepetidas(materia, despues, bloques.length, 'QR'),
+            ].filter(Boolean).join('\n\n');
+            showAviso('Horario importado', texto);
           } else {
-            showAlert('Materia no encontrada', `No existe una materia llamada "${horarioData.nombre}" en esta app.`, 'OK', () => { procesando.current = false; });
+            showAlert(
+              repetida ? 'Hay varias materias con ese nombre' : 'Materia no encontrada',
+              repetida
+                ? `No sabemos a cuál "${horarioData.nombre}" va este horario. Cambiale el nombre a una y volvé a leerlo.`
+                : `No existe una materia llamada "${horarioData.nombre}" en esta app.`,
+              'OK', () => { procesando.current = false; },
+            );
           }
         } catch (e) {
           if (__DEV__) console.warn('[QrScannerModal] Error al decodificar horario:', e);
           showError('QR-04', e);
           procesando.current = false;
         }
+        return;
+      }
+      // Es de Cursus, pero se lee desde otra pantalla.
+      const deOtraPantalla = DE_OTRA_PANTALLA.get(parsed.type);
+      if (deOtraPantalla) {
+        procesando.current = true;
+        showAlert(deOtraPantalla[0], deOtraPantalla[1], 'OK', () => { procesando.current = false; });
         return;
       }
     } catch {
@@ -225,7 +250,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
       <ElegirPerfilModal
         visible
         titulo="Importar carrera"
-        resumen={[`${carrera.materias.length} materias encontradas`, ...carrera.avisos].join('\n\n')}
+        resumen={[`${materiasTxt(carrera.materias.length)} en el QR`, ...carrera.avisos].join('\n\n')}
         aviso="El QR trae solo el plan de estudios: se pierden las notas, evaluaciones, horarios y faltas de ese perfil. Antes guardamos una copia."
         ocupado={importando}
         onElegir={importarEn}
@@ -245,7 +270,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           </Text>
           <TouchableOpacity onPress={onCerrar}
             style={{ backgroundColor: tema.acentoFondo ?? tema.acento, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 10 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Cerrar</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Cerrar</Text>
           </TouchableOpacity>
         </View>
       </Modal>
@@ -287,7 +312,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
             accessibilityRole="button"
             style={{ backgroundColor: tema.acentoFondo ?? tema.acento, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 10, marginBottom: 12 }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{bloqueado ? 'Abrir ajustes' : 'Continuar'}</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 16 }}>{bloqueado ? 'Abrir ajustes' : 'Continuar'}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onCerrar}>
             <Text style={{ color: tema.textoSecundario, marginTop: 8 }}>Cancelar</Text>
@@ -333,7 +358,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
                 </Text>
               </>
             ) : (
-              <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>
+              <Text style={{ color: tema.sobreAcento, fontSize: 14, textAlign: 'center' }}>
                 Apuntá al QR. No hace falta que entre justo en el recuadro.
               </Text>
             )}
@@ -348,7 +373,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
           <TouchableOpacity
             onPress={() => setLinterna(v => !v)}
             accessibilityRole="switch"
-            accessibilityState={{ checked: linterna }}
+            {...estadoA11y({ checked: linterna })}
             style={{ backgroundColor: linterna ? '#fff' : 'rgba(0,0,0,0.7)', paddingHorizontal: 24, paddingVertical: 14, borderRadius: 30 }}
           >
             <Text style={{ color: linterna ? '#000' : '#fff', fontSize: 16 }}>Linterna</Text>

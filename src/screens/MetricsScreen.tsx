@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import {
   View, Text, ScrollView, TouchableOpacity, useWindowDimensions,
-  Platform, Animated, Switch, Pressable,
+  Platform, Animated, Pressable,
 } from 'react-native';
+import { materiasTxt, creditosTxt } from '../utils/cantidad';
 import { ancla, desplazable } from '../tutorial/anclas';
 import { CompartirImagenModal } from '../components/CompartirImagenModal';
 import { ImagenAvance, LADO_AVANCE } from '../components/ImagenAvance';
@@ -16,14 +18,18 @@ import { BarChart, PieChart, LineChart } from 'react-native-gifted-charts';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
-import { obtenerNotaFinal, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
+import { obtenerNotaFinal, semestresAMirar, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
 import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
 import { promedioPonderado,
-  barrasNotasObtenidas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
+  barrasNotasObtenidas, pasoDeNotas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
 } from '../utils/metricas';
 import { fmtNum } from '../utils/ayudas';
+import { estadoA11y } from '../utils/estadoA11y';
+import { redondear } from '../utils/decimal';
+import { Interruptor } from '../components/Interruptor';
+import { legibleSobre } from '../theme/contraste';
 
 const PALETA_TIPOS = ['#7C4DFF','#00BCD4','#4CAF50','#FF9800','#F44336','#FFD700','#2196F3','#E91E63','#009688','#FF5722'];
 
@@ -66,6 +72,8 @@ function yAxis(maxVal: number): { maxValue: number; noOfSections: number } {
 
 /** Eje Y para gráficas de notas: maxValue = notaMaxima exacto, secciones limpias */
 function yAxisNota(max: number): { maxValue: number; noOfSections: number } {
+  // Las secciones son enteras: con 1,5 quedaban una y media.
+  if (!Number.isInteger(max)) return { maxValue: max, noOfSections: 5 };
   const divisores = [5, 4, 2, 10];
   for (const d of divisores) {
     if (max % d === 0) return { maxValue: max, noOfSections: d };
@@ -161,8 +169,9 @@ export function MetricsScreen() {
   const promedioGeneral = promedioPonderado(
     materiasConNota.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })),
   );
+  // Los promedios van con un decimal en toda la pantalla: con dos en General y uno en Gráficos parecían distintos.
   const promedioEnEscala = promedioGeneral !== null
-    ? parseFloat(((promedioGeneral / 100) * config.notaMaxima).toFixed(2))
+    ? redondear((promedioGeneral / 100) * config.notaMaxima, 1)
     : null;
 
   // ── Avance por año ────────────────────────────────────────────────────────
@@ -174,17 +183,20 @@ export function MetricsScreen() {
       const e = calcularEstadoFinal(m, config);
       return (e === 'aprobado' || e === 'exonerado') ? a + m.creditosQueDA : a;
     }, 0));
-    const pct = porcentajeAvance(crObt, crTotal);
     const conteoMats: Record<EstadoMateria, number> = { aprobado: 0, exonerado: 0, cursando: 0, por_cursar: 0, reprobado: 0, recursar: 0 };
     mats.forEach(m => conteoMats[calcularEstadoFinal(m, config)]++);
-    return { año, mats, crTotal, crObt, pct, conteo: conteoMats };
+    // Sin créditos cargados se cuentan materias: si no, el avance quedaba siempre en 0%.
+    const hechas = conteoMats.aprobado + conteoMats.exonerado;
+    const pct = crTotal > 0 ? porcentajeAvance(crObt, crTotal) : porcentajeAvance(hechas, mats.length);
+    const detalle = crTotal > 0 ? `${fmtNum(crObt)}/${fmtNum(crTotal)} cr` : materiasTxt(mats.length, `${hechas}/${mats.length}`);
+    return { año, detalle, pct, conteo: conteoMats };
   });
 
   // ── Cuello de botella ─────────────────────────────────────────────────────
   const umbralCuello = config.cuelloBotellaUmbral ?? 3;
   const soloSiguiente = config.cuelloBotellaSoloSiguiente ?? false;
 
-  const semsAdelanteN = Math.min(6, Math.max(1, Math.floor(config.cuelloBotellaSemestresAdelante ?? 1)));
+  const semsAdelanteN = semestresAMirar(config);
   const semsAdelante = semestresPorDelante(materias, config);
   const numerosEnSigSem = new Set(
     materias.filter(m => semsAdelante.includes(m.semestre)).map(m => m.numero)
@@ -210,13 +222,15 @@ export function MetricsScreen() {
       ? matsHastaSem.reduce((a, m) => a + obtenerNotaFinal(m, config)! * m.creditosQueDA, 0) / crTot
       : matsHastaSem.reduce((a, m) => a + obtenerNotaFinal(m, config)!, 0) / matsHastaSem.length;
     return {
-      value: parseFloat(((avg / 100) * config.notaMaxima).toFixed(2)),
+      value: redondear((avg / 100) * config.notaMaxima, 2),
       label: `${sem}°`,
     };
   }).filter(Boolean) as { value: number; label: string }[];
 
   // ── Ancho de gráficos ─────────────────────────────────────────────────────
-  const chartWidth = isWeb ? Math.max(200, (width - 200) / 2 - 60) : width - 80;
+  // En una ventana angosta no entran dos columnas: los números quedaban pegados y las palabras partidas.
+  const dosColumnas = isWeb && width >= 700;
+  const chartWidth = dosColumnas ? Math.max(200, (width - 200) / 2 - 60) : width - (isWeb ? 140 : 80);
 
   // ── Gráfico 1: Promedio por semestre (línea) ─────────────────────────────
   const datosLinea = semestres.map(sem => {
@@ -224,7 +238,7 @@ export function MetricsScreen() {
     if (mats.length === 0) return null;
     // Ponderado por créditos, igual que el promedio general.
     const avg = promedioPonderado(mats.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })))!;
-    return { value: parseFloat(((avg / 100) * config.notaMaxima).toFixed(2)), label: `${sem}°` };
+    return { value: redondear((avg / 100) * config.notaMaxima, 1), label: `${sem}°` };
   }).filter(Boolean) as { value: number; label: string }[];
   const { maxValue: lineMax, noOfSections: lineSections } = yAxisNota(config.notaMaxima);
 
@@ -239,7 +253,7 @@ export function MetricsScreen() {
 
   const barrasBase = barrasNotasObtenidas(
     materias.flatMap(m => {
-      const n = obtenerNotaFinal(m, config);
+      const n = cuentaEnPromedio(m) ? obtenerNotaFinal(m, config) : null;
       return n === null ? [] : [{ valor: (n / 100) * config.notaMaxima, item: m }];
     }),
     { modo: notasModo, eje: notasEje, notaMaxima: config.notaMaxima, redondeo: notasRedondeo },
@@ -251,10 +265,12 @@ export function MetricsScreen() {
   const barWidthNotas = Math.min(36, Math.max(12, (chartWidth - 30) / Math.max(barrasBase.length, 1) - 6));
   const saltoEtiquetas = notasEje === 'completo' ? cadaCuantasEtiquetas(barrasBase.length, Math.max(60, chartWidth - 40)) : 1;
 
-  const colorBarra = (clave: number): string => {
+  // Se pinta por la nota real más baja de la barra: un 5,6 que cae en la del 6 no está aprobado.
+  const colorBarra = (materiasBarra: Materia[]): string => {
     const acentoG = tema.acentoGraficos ?? tema.acento;
     if (!lineasUmbral || notasEje !== 'con_datos') return acentoG;
-    const zona = zonaBarra(clave, notasModo, { aprobacion: umbralAprobEscala, exoneracion: umbralExonEscala, usarAprobado });
+    const notas = materiasBarra.map(m => (obtenerNotaFinal(m, config)! / 100) * config.notaMaxima);
+    const zona = zonaBarra(Math.min(...notas), { aprobacion: umbralAprobEscala, exoneracion: umbralExonEscala, usarAprobado });
     return zona === 'exonerado' ? getColor('exonerado') : zona === 'aprobado' ? getColor('aprobado') : acentoG;
   };
 
@@ -262,7 +278,7 @@ export function MetricsScreen() {
     barrasBase.map((b, idx) => ({
       value: b.cantidad,
       label: idx % saltoEtiquetas === 0 ? b.label : '',
-      frontColor: colorBarra(b.clave),
+      frontColor: colorBarra(b.items),
       materiasList: b.items,
       clave: b.clave,
     }));
@@ -276,7 +292,7 @@ export function MetricsScreen() {
     { id: 'exoneracion', nota: umbralExonEscala, color: getColor('exonerado'), texto: `${getLabel('exonerado')} ${fmtNum(umbralExonEscala, 1)}` },
   ].map(l => ({
     ...l,
-    fraccion: fraccionNota(l.nota, notasModo, barrasBase.length),
+    fraccion: fraccionNota(l.nota, notasModo, barrasBase.length, pasoDeNotas(config.notaMaxima)),
   })) : [];
 
   // ── Gráfico 4: Tipos de formación (torta) ────────────────────────────────
@@ -329,7 +345,7 @@ export function MetricsScreen() {
   );
 
   // ── Estilo de columna web ─────────────────────────────────────────────────
-  const col = isWeb
+  const col = dosColumnas
     ? { width: '50%' as const, paddingHorizontal: 6 }
     : { width: '100%' as const };
 
@@ -368,6 +384,7 @@ export function MetricsScreen() {
 
   const chipOpcion = (activo: boolean, label: string, onPress: () => void) => (
     <TouchableOpacity
+      accessibilityRole="button" {...estadoA11y({ selected: activo })}
       key={label}
       onPress={onPress}
       style={{
@@ -376,7 +393,7 @@ export function MetricsScreen() {
         borderWidth: 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,
       }}
     >
-      <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
+      <Text style={{ color: activo ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
     </TouchableOpacity>
   );
 
@@ -435,11 +452,11 @@ export function MetricsScreen() {
                       {botonOrden(m.id, 'abajo', idx === idxGen.length - 1)}
                     </View>
                     <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{m.label}</Text>
-                    <Switch
+                    <Interruptor
+                      color={tema.acentoFondo ?? tema.acento}
+                      accessibilityLabel={m.label}
                       value={esVisible(m.id)}
                       onValueChange={() => toggleMetrica(m.id)}
-                      trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                      thumbColor="#fff"
                     />
                   </View>
 
@@ -497,11 +514,11 @@ export function MetricsScreen() {
                         <Text style={{ color: tema.textoSecundario, fontSize: 12, flex: 1, marginRight: 12 }}>
                           Solo las que traban los próximos semestres
                         </Text>
-                        <Switch
+                        <Interruptor
+                          color={tema.acentoFondo ?? tema.acento}
+                          accessibilityLabel="Solo las que traban los próximos semestres"
                           value={soloSiguiente}
                           onValueChange={v => actualizarConfig({ cuelloBotellaSoloSiguiente: v })}
-                          trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                          thumbColor="#fff"
                         />
                       </View>
 
@@ -541,11 +558,11 @@ export function MetricsScreen() {
                               Si lo apagás, las materias que cursás solo aparecen si traban los semestres por delante.
                             </Text>
                           </View>
-                          <Switch
+                          <Interruptor
+                            color={tema.acentoFondo ?? tema.acento}
+                            accessibilityLabel="Mostrar siempre las que estás cursando"
                             value={config.cuelloBotellaMostrarCursando ?? true}
                             onValueChange={v => actualizarConfig({ cuelloBotellaMostrarCursando: v })}
-                            trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                            thumbColor="#fff"
                           />
                         </View>
                       )}
@@ -582,11 +599,11 @@ export function MetricsScreen() {
                       {botonOrden(m.id, 'abajo', idx === idxGraf.length - 1)}
                     </View>
                     <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{m.label}</Text>
-                    <Switch
+                    <Interruptor
+                      color={tema.acentoFondo ?? tema.acento}
+                      accessibilityLabel={m.label}
                       value={esVisible(m.id)}
                       onValueChange={() => toggleMetrica(m.id)}
-                      trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                      thumbColor="#fff"
                     />
                   </View>
 
@@ -603,6 +620,7 @@ export function MetricsScreen() {
                       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
                         {(['exacta', 'rangos'] as const).map(modo => (
                           <TouchableOpacity
+                            accessibilityRole="button" {...estadoA11y({ selected: notasModo === modo })}
                             key={modo}
                             onPress={() => actualizarConfig({ notasObtenidasModo: modo })}
                             style={{
@@ -613,7 +631,7 @@ export function MetricsScreen() {
                             }}
                           >
                             <Text style={{
-                              color: notasModo === modo ? '#fff' : tema.textoSecundario,
+                              color: notasModo === modo ? tema.sobreAcento : tema.textoSecundario,
                               fontSize: 12, fontWeight: '600',
                             }}>
                               {modo === 'exacta' ? 'Nota exacta' : 'Por rangos'}
@@ -637,6 +655,7 @@ export function MetricsScreen() {
                               const activo = notasRedondeo === op.val;
                               return (
                                 <TouchableOpacity
+                                  accessibilityRole="button" {...estadoA11y({ selected: activo })}
                                   key={op.label}
                                   onPress={() => actualizarConfig({ notasObtenidasRedondeo: op.val })}
                                   style={{
@@ -647,7 +666,7 @@ export function MetricsScreen() {
                                   }}
                                 >
                                   <Text style={{
-                                    color: activo ? '#fff' : tema.textoSecundario,
+                                    color: activo ? tema.sobreAcento : tema.textoSecundario,
                                     fontSize: 11, fontWeight: '600', textAlign: 'center',
                                   }}>
                                     {op.label}
@@ -666,7 +685,7 @@ export function MetricsScreen() {
                       <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 14, marginBottom: 8 }}>Eje de notas:</Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         {chipOpcion(notasEje === 'con_datos', 'Solo notas con datos', () => actualizarConfig({ notasObtenidasEje: 'con_datos' }))}
-                        {chipOpcion(notasEje === 'completo', `Completo (0 a ${config.notaMaxima})`, () => actualizarConfig({ notasObtenidasEje: 'completo' }))}
+                        {chipOpcion(notasEje === 'completo', `Completo (0 a ${fmtNum(config.notaMaxima)})`, () => actualizarConfig({ notasObtenidasEje: 'completo' }))}
                       </View>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
@@ -675,11 +694,11 @@ export function MetricsScreen() {
                             {notasEje === 'completo' ? 'Con líneas punteadas' : 'Pintando las barras según la zona'}
                           </Text>
                         </View>
-                        <Switch
+                        <Interruptor
+                          color={tema.acentoFondo ?? tema.acento}
+                          accessibilityLabel="Marcar aprobación y exoneración"
                           value={lineasUmbral}
                           onValueChange={v => actualizarConfig({ metricasLineasUmbral: v })}
-                          trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                          thumbColor="#fff"
                         />
                       </View>
                     </View>
@@ -713,12 +732,11 @@ export function MetricsScreen() {
         {avance.promedio && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
             <Text style={{ color: tema.texto, fontSize: 14 }}>Incluir promedio</Text>
-            <Switch
+            <Interruptor
+              color={tema.acentoFondo ?? tema.acento}
               value={imagenConPromedio}
               onValueChange={setImagenConPromedio}
               accessibilityLabel="Incluir promedio"
-              trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-              thumbColor="#fff"
             />
           </View>
         )}
@@ -731,12 +749,12 @@ export function MetricsScreen() {
       }}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {(['general', 'graficos'] as Panel[]).map(p => (
-            <TouchableOpacity key={p} ref={ancla(`ver-${p}`)} onPress={() => setPanelActivo(p)}
+            <TouchableOpacity accessibilityRole="button" {...estadoA11y({ selected: panelActivo === p })} key={p} ref={ancla(`ver-${p}`)} onPress={() => setPanelActivo(p)}
               style={{
                 flex: 1, padding: 12, alignItems: 'center',
                 borderBottomWidth: 2, borderBottomColor: panelActivo === p ? (tema.acentoLineas ?? tema.acento) : 'transparent',
               }}>
-              <Text style={{ color: panelActivo === p ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: panelActivo === p ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>
                 {p === 'general' ? 'General' : 'Gráficos'}
               </Text>
             </TouchableOpacity>
@@ -816,9 +834,9 @@ export function MetricsScreen() {
                         />
                       </View>
                       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
-                        {cifra(fmtNum(creditos), `de ${fmtNum(creditosTotal)} créditos`, true)}
+                        {cifra(fmtNum(creditos), `de ${creditosTxt(creditosTotal)}`, true)}
                         {cifra(String(conteo.exonerado), `${getLabel('exonerado').toLowerCase()} de ${materias.length}`)}
-                        {cifra(promedioEnEscala !== null ? fmtNum(promedioEnEscala, 2) : '—', `promedio / ${config.notaMaxima}`)}
+                        {cifra(promedioEnEscala !== null ? fmtNum(promedioEnEscala) : '—', `promedio / ${fmtNum(config.notaMaxima)}`)}
                         {cifra(fmtNum(Math.max(0, creditosTotal - creditos)), 'créditos que faltan')}
                       </View>
                     </View>
@@ -873,13 +891,13 @@ export function MetricsScreen() {
                   {seccion('AVANCE POR AÑO')}
                   <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14 }}>
                     {avancesPorAño.length === 0 && sinDatos('Sin materias cargadas aún')}
-                    {avancesPorAño.map(({ año, crTotal, crObt, pct, conteo: c }) => (
+                    {avancesPorAño.map(({ año, detalle, pct, conteo: c }) => (
                       <View key={año} style={{ marginBottom: 12 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                           <Text style={{ color: tema.texto, fontWeight: '600' }}>Año {año}</Text>
                           <Text style={{ color: pct === 100 ? '#4CAF50' : (tema.acentoTexto ?? tema.acento), fontWeight: '700' }}>
                             {pct}%  <Text style={{ color: tema.textoSecundario, fontWeight: '400', fontSize: 12 }}>
-                              ({fmtNum(crObt)}/{fmtNum(crTotal)} cr)
+                              ({detalle})
                             </Text>
                           </Text>
                         </View>
@@ -900,8 +918,9 @@ export function MetricsScreen() {
                 <View key="materias_estado" style={col}>
                   {seccion('MATERIAS POR ESTADO')}
                   <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14 }}>
+                    {materias.length === 0 && sinDatos('Sin materias cargadas aún')}
                     {/* Punto 103: tocar un segmento o una fila abre la lista de esas materias */}
-                    <View style={{ flexDirection: 'row', height: 20, borderRadius: 10, overflow: 'hidden', marginBottom: 10 }}>
+                    {materias.length > 0 && <View style={{ flexDirection: 'row', height: 20, borderRadius: 10, overflow: 'hidden', marginBottom: 10 }}>
                       {ORDEN_ESTADOS.map(e =>
                         conteo[e] > 0 ? (
                           <TouchableOpacity
@@ -913,7 +932,7 @@ export function MetricsScreen() {
                           />
                         ) : null
                       )}
-                    </View>
+                    </View>}
                     {ORDEN_ESTADOS.filter(e => conteo[e] > 0).map(e => (
                       <TouchableOpacity
                         key={e}
@@ -922,7 +941,7 @@ export function MetricsScreen() {
                         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}
                       >
                         <Text style={{ color: tema.texto, fontSize: 13 }}>{getIcono(e)} {getLabel(e)}</Text>
-                        <Text style={{ color: getColor(e), fontWeight: '700', fontSize: 13 }}>
+                        <Text style={{ color: legibleSobre(getColor(e), tema.tarjeta, 4.5), fontWeight: '700', fontSize: 13 }}>
                           {conteo[e]}  ({Math.round((conteo[e] / total) * 100)}%)  <Text style={{ color: tema.textoSecundario, fontWeight: '400' }}>›</Text>
                         </Text>
                       </TouchableOpacity>
@@ -1020,7 +1039,7 @@ export function MetricsScreen() {
                                 backgroundColor: '#FF980022', borderRadius: 10,
                                 paddingHorizontal: 8, paddingVertical: 2,
                               }}>
-                                <Text style={{ color: '#FF9800', fontSize: 11, fontWeight: '700' }}>
+                                <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 11, fontWeight: '700' }}>
                                   traba {(espera.get(mat.numero) ?? []).length}
                                 </Text>
                               </View>
@@ -1083,11 +1102,11 @@ export function MetricsScreen() {
                           {/* Punto 106: valor del punto tocado */}
                           <Text style={{ color: puntoPromedio !== null ? tema.texto : tema.textoSecundario, fontSize: 12, fontWeight: puntoPromedio !== null ? '700' : '400', marginBottom: 6, textAlign: 'center' }}>
                             {puntoPromedio !== null && datosLinea[puntoPromedio]
-                              ? `${datosLinea[puntoPromedio].label.replace('°', '')}° semestre · ${fmtNum(datosLinea[puntoPromedio].value, 2)}`
+                              ? `${datosLinea[puntoPromedio].label.replace('°', '')}° semestre · ${fmtNum(datosLinea[puntoPromedio].value)}`
                               : 'Tocá un punto o un semestre para ver su valor'}
                           </Text>
                           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            {ejeY(`Nota (/${config.notaMaxima})`)}
+                            {ejeY(`Nota (/${fmtNum(config.notaMaxima)})`)}
                             <View style={{ overflow: 'hidden', flex: 1 }}>
                               <LineChart
                                 data={datosLinea}
@@ -1095,17 +1114,20 @@ export function MetricsScreen() {
                                 height={150}
                                 maxValue={lineMax}
                                 noOfSections={lineSections}
+                                formatYLabel={v => fmtNum(Number(v))}
                                 color={tema.acentoGraficos ?? tema.acento}
                                 dataPointsColor={tema.acentoGraficos ?? tema.acento}
                                 dataPointsRadius={5}
                                 focusEnabled
-                                showDataPointOnFocus
+                                showDataPointOnFocus={datosLinea.length > 1}
                                 focusedDataPointRadius={7}
                                 focusedDataPointColor={tema.acentoTexto ?? tema.acento}
                                 onFocus={(_item: unknown, index: number) => setPuntoPromedio(index)}
                                 focusedDataPointIndex={puntoPromedio ?? -1}
                                 thickness={2.5}
                                 curved
+                                xAxisColor={tema.textoSecundario}
+                                yAxisColor={tema.textoSecundario}
                                 hideRules
                                 yAxisTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisLabelTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
@@ -1126,14 +1148,14 @@ export function MetricsScreen() {
                                   key={d.label}
                                   onPress={() => setPuntoPromedio(activo ? null : i)}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`${d.label.replace('°', '')}° semestre, promedio ${fmtNum(d.value, 2)}`}
+                                  accessibilityLabel={`${d.label.replace('°', '')}° semestre, promedio ${fmtNum(d.value)}`}
                                   style={{
                                     paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12,
                                     backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : tema.superficie,
                                     borderWidth: 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,
                                   }}
                                 >
-                                  <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 11, fontWeight: '600' }}>{d.label}</Text>
+                                  <Text style={{ color: activo ? tema.sobreAcento : tema.textoSecundario, fontSize: 11, fontWeight: '600' }}>{d.label}</Text>
                                 </TouchableOpacity>
                               );
                             })}
@@ -1220,8 +1242,11 @@ export function MetricsScreen() {
                                 width={chartWidth}
                                 maxValue={notasMax}
                                 noOfSections={notasSections}
+                                formatYLabel={v => fmtNum(Number(v))}
                                 yAxisTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisLabelTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
+                                xAxisColor={tema.textoSecundario}
+                                yAxisColor={tema.textoSecundario}
                                 hideRules
                                 barBorderRadius={4}
                               />
@@ -1230,8 +1255,8 @@ export function MetricsScreen() {
                           </View>
                           {ejeX(
                             notasModo === 'rangos'
-                              ? `Rango de nota (escala ${config.notaMaxima})`
-                              : `Nota obtenida (escala ${config.notaMaxima})`
+                              ? `Rango de nota (escala ${fmtNum(config.notaMaxima)})`
+                              : `Nota obtenida (escala ${fmtNum(config.notaMaxima)})`
                           )}
                           {lineasUmbral && (
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 6 }}>
@@ -1265,16 +1290,17 @@ export function MetricsScreen() {
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
                           <View style={{ flexDirection: 'row', gap: 6 }}>
                             <TouchableOpacity
+                              accessibilityRole="button" {...estadoA11y({ selected: semestreTorta === null })}
                               onPress={() => setSemestreTorta(null)}
                               style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
                                 backgroundColor: semestreTorta === null ? (tema.acentoFondo ?? tema.acento) : tema.superficie }}>
-                              <Text style={{ color: semestreTorta === null ? '#fff' : tema.textoSecundario, fontSize: 12 }}>Global</Text>
+                              <Text style={{ color: semestreTorta === null ? tema.sobreAcento : tema.textoSecundario, fontSize: 12 }}>Global</Text>
                             </TouchableOpacity>
                             {semestres.map(s => (
-                              <TouchableOpacity key={s} onPress={() => setSemestreTorta(s)}
+                              <TouchableOpacity accessibilityRole="button" {...estadoA11y({ selected: semestreTorta === s })} key={s} onPress={() => setSemestreTorta(s)}
                                 style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
                                   backgroundColor: semestreTorta === s ? (tema.acentoFondo ?? tema.acento) : tema.superficie }}>
-                                <Text style={{ color: semestreTorta === s ? '#fff' : tema.textoSecundario, fontSize: 12 }}>{s}° Sem</Text>
+                                <Text style={{ color: semestreTorta === s ? tema.sobreAcento : tema.textoSecundario, fontSize: 12 }}>{s}° Sem</Text>
                               </TouchableOpacity>
                             ))}
                           </View>
@@ -1286,6 +1312,7 @@ export function MetricsScreen() {
                                 data={datosTorta}
                                 radius={80}
                                 innerRadius={40}
+                                innerCircleColor={tema.tarjeta}
                                 centerLabelComponent={() => (
                                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14 }}>{materiasTorta.length}</Text>
                                 )}

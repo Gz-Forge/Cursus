@@ -3,6 +3,8 @@
  * desmarca sin haber cargado notas nuevas, no se recursó nada y vuelve todo a como estaba.
  */
 import { Materia } from '../types';
+import { inicioDeCursada } from './asistencia';
+import { hoyIso } from './calendario';
 
 /** Notas cargadas de la materia en un texto comparable. Una evaluación sin nota no cuenta: no se recursó nada. */
 function huellaNotas(m: Materia): string {
@@ -34,12 +36,14 @@ export function avisoFaltasAnteriores(m: Materia): string | null {
 }
 
 /** `conFaltas`: conserva las faltas cargadas. Al recursar son de la cursada anterior, y se arranca sin ellas. */
-export function empezarACursar(m: Materia, oportunidades: number, conFaltas = false): Materia {
+export function empezarACursar(m: Materia, oportunidades: number, conFaltas = false, hoy = hoyIso()): Materia {
   if (m.cursando) return m;
-  const { fechaInicioPlazo, faltas, ...resto } = m;
+  const { fechaInicioPlazo, faltas, clasesDesde, ...resto } = m;
   const viejas = !conFaltas && faltas && faltas.length > 0;
+  const desde = conFaltas ? clasesDesde : inicioDeCursada(m.bloques, hoy);
   return {
     ...resto,
+    ...(desde ? { clasesDesde: desde } : {}),
     ...(faltas && !viejas ? { faltas } : {}),
     cursando: true,
     usosAnteriores: m.historialOportunidades?.length ?? 0,
@@ -50,6 +54,7 @@ export function empezarACursar(m: Materia, oportunidades: number, conFaltas = fa
       notas: huellaNotas(m),
       ...(fechaInicioPlazo ? { fechaInicioPlazo } : {}),
       ...(viejas ? { faltas } : {}),
+      ...(clasesDesde ? { clasesDesde } : {}),
       ...(m.usosAnteriores !== undefined ? { usosAnteriores: m.usosAnteriores } : {}),
     },
   };
@@ -60,7 +65,12 @@ export function dejarDeCursar(m: Materia): Materia {
   const base: Materia = { ...resto, cursando: false };
   // Con notas nuevas, o si se cambiaron las oportunidades a mano, vale lo que hay ahora.
   if (!antes || typeof antes.oportunidades !== 'number' || huellaActual(antes.notas) !== huellaNotas(m)) return base;
-  if (Array.isArray(antes.faltas) && (m.faltas ?? []).length === 0) base.faltas = antes.faltas;
+  delete base.clasesDesde;
+  if (antes.clasesDesde) base.clasesDesde = antes.clasesDesde;
+  if (Array.isArray(antes.faltas)) {
+    const nuevas = m.faltas ?? [];
+    base.faltas = [...antes.faltas.filter(a => !nuevas.some(n => n.id === a.id)), ...nuevas];
+  }
   if (m.oportunidadesExamen !== antes.repuestas) return base;
   const { usosAnteriores: _usos, ...sinUsos } = base;
   return {

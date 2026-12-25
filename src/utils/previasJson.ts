@@ -7,7 +7,7 @@ import { sinAcentos } from './previas';
 
 const exacto = (s: string) => s.trim();
 export const claveNombre = (s: string) => s.trim().toLowerCase();
-const plano = (s: string) => sinAcentos(s).replace(/\s+/g, ' ');
+export const plano = (s: string) => sinAcentos(s).replace(/\s+/g, ' ');
 
 const numeroValido = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
@@ -49,16 +49,21 @@ type ConNombre = { nombre: string; semestre: number };
  * primero las del mismo semestre y después en orden; las que sobran quedan sin pareja.
  */
 export function emparejarPorNombre<T extends ConNombre>(actuales: T[], nuevas: ConNombre[]): (T | undefined)[] {
-  const libres = new Map<string, T[]>();
-  for (const m of actuales) libres.set(claveNombre(m.nombre), [...(libres.get(claveNombre(m.nombre)) ?? []), m]);
   const pares: (T | undefined)[] = nuevas.map(() => undefined);
-  for (const mismoSemestre of [true, false]) {
-    nuevas.forEach((d, i) => {
-      if (pares[i]) return;
-      const lista = libres.get(claveNombre(d.nombre)) ?? [];
-      const k = lista.findIndex(m => !mismoSemestre || m.semestre === d.semestre);
-      if (k >= 0) pares[i] = lista.splice(k, 1)[0];
-    });
+  let quedan = actuales;
+  // Las que quedan sin pareja se buscan sin tildes ni espacios de más: "Calculo I" es "Cálculo I".
+  for (const clave of [claveNombre, plano]) {
+    const libres = new Map<string, T[]>();
+    for (const m of quedan) libres.set(clave(m.nombre), [...(libres.get(clave(m.nombre)) ?? []), m]);
+    for (const mismoSemestre of [true, false]) {
+      nuevas.forEach((d, i) => {
+        if (pares[i]) return;
+        const lista = libres.get(clave(d.nombre)) ?? [];
+        const k = lista.findIndex(m => !mismoSemestre || m.semestre === d.semestre);
+        if (k >= 0) pares[i] = lista.splice(k, 1)[0];
+      });
+    }
+    quedan = [...libres.values()].flat();
   }
   return pares;
 }

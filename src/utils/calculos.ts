@@ -118,9 +118,12 @@ export function asignadoGrupo(grupo: GrupoEvaluacion): { asignado: number; total
 /** Aviso sobre la suma de pesos de las evaluaciones obligatorias; null si suman 100 o no hay evaluaciones. */
 export function avisoPeso(evaluaciones: Evaluacion[]): string | null {
   if (evaluaciones.length === 0) return null;
-  const suma = evaluaciones.filter(ev => !ev.opcional).reduce((a, ev) => a + ev.pesoEnMateria, 0);
+  const obligatorias = evaluaciones.filter(ev => !ev.opcional);
+  if (obligatorias.length === 0) return 'Las opcionales no cuentan para el 100%: falta cargar las obligatorias';
+  const suma = obligatorias.reduce((a, ev) => a + ev.pesoEnMateria, 0);
   const dif = 100 - suma;
-  if (Math.abs(dif) <= 0.01) return null;
+  // Lo que se muestra va con un decimal: 3 × 33,33 no es "Faltan 0%".
+  if (Math.abs(dif) < 0.05) return null;
   const n = String(Math.round(Math.abs(dif) * 10) / 10).replace('.', ',');
   return dif > 0 ? `Faltan ${n}% para llegar al 100%` : `Sobran ${n}%`;
 }
@@ -205,6 +208,9 @@ export function calcularTramosBarra(
   return tramos.filter(t => t.hasta > t.desde);
 }
 
+/** Quita solo la cola de la coma flotante. */
+const sinCola = (n: number) => Math.round(n * 1e9) / 1e9;
+
 export function convertirNotaDeTipo(
   nota: number | null,
   notaMaxima: number,
@@ -212,9 +218,9 @@ export function convertirNotaDeTipo(
   maximoNumero = 10,
 ): { nota: number | null; notaMaxima: number } {
   if (nuevoTipo === 'porcentaje') {
-    return { nota: nota !== null ? Math.round((nota / notaMaxima) * 10000) / 100 : null, notaMaxima: 100 };
+    return { nota: nota !== null ? sinCola((nota / notaMaxima) * 100) : null, notaMaxima: 100 };
   }
-  return { nota: nota !== null ? Math.round((nota / 100) * maximoNumero * 100) / 100 : null, notaMaxima: maximoNumero };
+  return { nota: nota !== null ? sinCola((nota / 100) * maximoNumero) : null, notaMaxima: maximoNumero };
 }
 
 export function derivarEstado(
@@ -519,13 +525,17 @@ export function semestreActual(materias: Materia[], config: Config): number | nu
   return cursando ?? actual;
 }
 
+/** Cuántos semestres mira el cuello de botella: de 1 a 6, como el selector. */
+export const semestresAMirar = (config: Config): number =>
+  Math.min(6, Math.max(1, Math.floor(config.cuelloBotellaSemestresAdelante ?? 1)));
+
 /**
  * Los N semestres siguientes al actual (N = config.cuelloBotellaSemestresAdelante, default 1):
  * semestres existentes (con materias) con número en (actual, actual + N]. El actual no se incluye.
  * Lista vacía si no hay siguiente.
  */
 export function semestresPorDelante(materias: Materia[], config: Config): number[] {
-  const n = Math.max(1, Math.floor(config.cuelloBotellaSemestresAdelante ?? 1));
+  const n = semestresAMirar(config);
   const actual = semestreActual(materias, config);
   if (actual === null) return [];
   const existentes = new Set<number>();
@@ -535,12 +545,14 @@ export function semestresPorDelante(materias: Materia[], config: Config): number
 
 /**
  * Números de las materias que esperan a cada una: como previa común o en un "una u otra" que todavía
- * no se cumplió con ninguna de sus opciones.
+ * no se cumplió con ninguna de sus opciones. Las que ya se salvaron no esperan nada.
  */
 export function dependientes(materias: Materia[], config: Config): Map<number, number[]> {
   const cumplidas = numerosCumplidos(materias, config);
-  const mapa = new Map(materias.map(m => [m.numero, new Set(m.esPreviaDe)]));
+  const salvadas = new Set(materias.filter(m => ['aprobado', 'exonerado'].includes(calcularEstadoFinal(m, config))).map(m => m.numero));
+  const mapa = new Map(materias.map(m => [m.numero, new Set(m.esPreviaDe.filter(n => !salvadas.has(n)))]));
   for (const m of materias) {
+    if (salvadas.has(m.numero)) continue;
     for (const grupo of m.previasOpciones ?? []) {
       if (grupo.some(n => cumplidas.has(n))) continue;
       grupo.forEach(n => mapa.get(n)?.add(m.numero));

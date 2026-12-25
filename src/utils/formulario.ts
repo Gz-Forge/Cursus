@@ -3,6 +3,7 @@
  */
 import { normalizarTipo } from './importExport';
 import { asignadoGrupo } from './calculos';
+import { unirConY } from './texto';
 import type { Evaluacion, Materia } from '../types';
 
 export type NivelContador = 'normal' | 'cerca' | 'lleno';
@@ -39,9 +40,51 @@ export function resolverTipoNuevo(texto: string, tipos: string[]): { tipo: strin
   return existente ? { tipo: existente, esNuevo: false } : { tipo: t, esNuevo: true };
 }
 
+const mismo = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Las dos versiones de una materia tienen los mismos datos. */
+export function mismaMateria(a: Materia, b: Materia): boolean {
+  return ([...new Set([...Object.keys(a), ...Object.keys(b)])] as (keyof Materia)[]).every(k => mismo(a[k], b[k]));
+}
+
+type ConId = { id: string };
+/** La lista si todos sus elementos tienen id (vacía si no hay); null si no es una lista así. */
+const conIds = (v: unknown): ConId[] | null =>
+  (v === undefined ? [] : Array.isArray(v) && v.every(x => typeof x?.id === 'string') ? v : null);
+
+/** De cada elemento manda la versión que cambió (la de acá si cambiaron las dos); lo borrado o agregado en cualquier lado, también. */
+function unirListas(base: ConId[], editada: ConId[], guardada: ConId[]): ConId[] {
+  const de = (l: ConId[], id: string) => l.find(x => x.id === id);
+  const juntas = editada.flatMap(x => {
+    const antes = de(base, x.id);
+    if (!antes || !mismo(antes, x)) return [x];
+    return de(guardada, x.id) ?? [];
+  });
+  return [...juntas, ...guardada.filter(x => !de(base, x.id) && !de(juntas, x.id))];
+}
+
+/**
+ * Junta lo que se está editando con una versión guardada desde otro lado (otra pestaña): de cada dato, manda lo
+ * que se cambió acá respecto de `base`; el resto se toma de `guardada`. Misma referencia si no cambia nada.
+ */
+export function unirCambios(base: Materia, editada: Materia, guardada: Materia): Materia {
+  const cambios: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(base), ...Object.keys(editada), ...Object.keys(guardada)]) as Set<keyof Materia>) {
+    if (mismo(editada[k], guardada[k]) || mismo(base[k], guardada[k])) continue;
+    if (mismo(base[k], editada[k])) { cambios[k] = guardada[k]; continue; }
+    // Se tocó en los dos lados: las evaluaciones, clases y faltas se juntan de a una.
+    const listas = [base[k], editada[k], guardada[k]].map(conIds);
+    if (listas.some(l => l === null)) continue;
+    const juntas = unirListas(listas[0]!, listas[1]!, listas[2]!);
+    if (!mismo(juntas, editada[k])) cambios[k] = juntas;
+  }
+  return Object.keys(cambios).length > 0 ? { ...editada, ...cambios } : editada;
+}
+
 /** Punto 31: cuántas materias usan cada tipo de formación. Las claves van normalizadas (ver `normalizarTipo`). */
 export function contarMateriasPorTipo(materias: { tipoFormacion?: string }[]): Record<string, number> {
-  const r: Record<string, number> = {};
+  // Sin prototipo: un tipo llamado "Constructor" ya existía en un objeto común.
+  const r: Record<string, number> = Object.create(null);
   for (const m of materias) {
     const t = normalizarTipo(m.tipoFormacion ?? '');
     if (t) r[t] = (r[t] ?? 0) + 1;
@@ -82,7 +125,7 @@ export function gruposQueExceden(evaluaciones: Evaluacion[]): string[] {
 
 /** Un faltante por cada grupo que se pasa de su %: `% del grupo "Prácticos"`. */
 export function faltantesGrupos(evaluaciones: Evaluacion[]): string[] {
-  return gruposQueExceden(evaluaciones).map(n => `${PREFIJO_GRUPO}${n}"`);
+  return gruposQueExceden(evaluaciones).map(n => n.trim() || 'sin nombre').map(n => `${PREFIJO_GRUPO}${n}"`);
 }
 
 /**
@@ -96,11 +139,11 @@ export function tituloFaltantes(faltantes: string[]): string {
   const partes = campos.map(f => `el ${f.toLowerCase()}`);
   let titulo = '';
   if (partes.length === 1) titulo = `Falta ${partes[0]}`;
-  else if (partes.length > 1) titulo = `Faltan ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+  else if (partes.length > 1) titulo = `Faltan ${unirConY(partes)}`;
   if (grupos.length === 0) return titulo;
   const rev = grupos.length === 1
     ? `el % del grupo ${grupos[0]}`
-    : `el % de los grupos ${grupos.slice(0, -1).join(', ')} y ${grupos[grupos.length - 1]}`;
+    : `el % de los grupos ${unirConY(grupos)}`;
   return titulo ? `${titulo}. Revisá ${rev}` : `Revisá ${rev}`;
 }
 

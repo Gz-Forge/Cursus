@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Config, Materia, MinimoTipo } from '../types';
 import { useTema } from '../theme/ThemeContext';
@@ -8,6 +9,8 @@ import { fmtNum } from '../utils/ayudas';
 import { tiposFaltantesDeMaterias } from '../utils/formulario';
 import { avisoSinTipo, creditosPorTipo, evaluarMinimos, limpiarMinimos, normalizarTipo, textoTipos } from '../utils/minimosTipo';
 import { CampoNumerico } from './CampoNumerico';
+import { estadoA11y } from '../utils/estadoA11y';
+import { creditosTxt } from '../utils/cantidad';
 
 interface Props {
   minimos?: MinimoTipo[];
@@ -82,8 +85,7 @@ export function MinimosTipoEditor({ minimos = [], onCambiar, materias, config, e
                   key={t}
                   onPress={() => editar(texto, activo ? tipos.filter(x => normalizarTipo(x) !== normalizarTipo(t)) : [...tipos, t])}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: activo }}
-                  aria-checked={activo}
+                  {...estadoA11y({ checked: activo })}
                   accessibilityLabel={`Contar ${t}`}
                   style={{
                     paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1,
@@ -91,7 +93,7 @@ export function MinimosTipoEditor({ minimos = [], onCambiar, materias, config, e
                     borderColor: activo ? (tema.acentoFondo ?? tema.acento) : tema.borde,
                   }}
                 >
-                  <Text style={{ color: activo ? '#fff' : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
+                  <Text style={{ color: activo ? tema.sobreAcento : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
                     {activo ? `✓ ${t}` : t}
                   </Text>
                 </TouchableOpacity>
@@ -130,14 +132,14 @@ export function MinimosTipoEditor({ minimos = [], onCambiar, materias, config, e
           <TouchableOpacity
             onPress={() => abrir(i)}
             accessibilityRole="button"
-            accessibilityLabel={`Editar mínimo: ${fmtNum(m.creditos)} créditos de ${textoTipos(m.tipos)}`}
+            accessibilityLabel={`Editar mínimo: ${creditosTxt(m.creditos)} de ${textoTipos(m.tipos)}`}
             style={{ flex: 1, minWidth: 0 }}
           >
             <Text style={{ color: tema.texto, fontSize: 14 }}>
               <Text style={{ fontWeight: '700' }}>{fmtNum(m.creditos)}</Text> de {textoTipos(m.tipos)}
             </Text>
-            <Text style={{ color: m.faltan === 0 ? tema.textoSecundario : '#FF9800', fontSize: 12, marginTop: 2 }}>
-              Tenés {fmtNum(m.tenes)}{m.faltan === 0 ? ' · cumplido' : ` · faltan ${fmtNum(m.faltan)}`}
+            <Text style={{ color: m.faltan === 0 ? tema.textoSecundario : naranjaAviso(tema.fondo), fontSize: 12, marginTop: 2 }}>
+              Tenés {fmtNum(m.tenes)}{m.faltan === 0 ? ' · cumplido' : ` · ${m.faltan === 1 ? 'falta' : 'faltan'} ${fmtNum(m.faltan)}`}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity

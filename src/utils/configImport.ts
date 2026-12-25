@@ -1,5 +1,6 @@
-import { Config, EstadoMateria, TemaPersonalizado, TipoBloque } from '../types';
+import { Config, EstadoMateria, TemaGuardado, TemaPersonalizado, TipoBloque } from '../types';
 import { esIsoValida } from './calendario';
+import { normalizarTipo } from './minimosTipo';
 import { quitarUmbralesInvalidos } from './numerosNotas';
 
 /**
@@ -36,6 +37,10 @@ const entero = (min: number, max: number): Validador => v =>
 
 const texto = (max = MAX_TEXTO): Validador => v =>
   typeof v === 'string' && v.length <= max ? v : INVALIDO;
+
+/** Texto que no puede quedar vacío. */
+const conTexto = (max: number): Validador => v =>
+  typeof v === 'string' && v.trim() && v.length <= max ? v : INVALIDO;
 
 const uno = (...opciones: string[]): Validador => v =>
   typeof v === 'string' && opciones.includes(v) ? v : INVALIDO;
@@ -81,7 +86,9 @@ const forma = (
   return out;
 };
 
-const color = texto(64);
+/** Un color que la app sabe pintar: #RGB, #RRGGBB (con o sin transparencia), rgb(), hsl() o transparent. */
+const RE_COLOR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([\d\s.,%/]+\)|transparent)$/i;
+const color: Validador = v => (typeof v === 'string' && v.length <= 64 && RE_COLOR.test(v.trim()) ? v : INVALIDO);
 const colorBloque = forma({ fondo: color, texto: color });
 
 /** Una imagen de fondo solo sirve en otro dispositivo si es una URL web o viene embebida. */
@@ -135,6 +142,19 @@ const temaGuardado: Validador = v => {
   return { ...(r as object), base };
 };
 
+/** Dos temas con el mismo id se elegían y se renombraban juntos: el segundo recibe otro. */
+function temasSinRepetir(temas: TemaGuardado[]): TemaGuardado[] {
+  const usados = new Set(temas.map(t => t.id));
+  if (usados.size === temas.length) return temas;
+  const vistos = new Set<string>();
+  return temas.map(t => {
+    let id = t.id;
+    for (let n = 2; vistos.has(id) || (id !== t.id && usados.has(id)); n++) id = `${t.id.slice(0, 60)}-${n}`;
+    vistos.add(id);
+    return id === t.id ? t : { ...t, id };
+  });
+}
+
 const fechaIso: Validador = v =>
   typeof v === 'string' && esIsoValida(v) ? v : INVALIDO;
 
@@ -157,6 +177,19 @@ const periodoExamen: Validador = v => {
   return dia(inicio) <= dia(fin) || dia(fin) + 366 - dia(inicio) <= 183 ? r : INVALIDO;
 };
 
+export const fechaExamenValida = (f: unknown, ciclo: boolean): boolean =>
+  typeof f === 'string' && (ciclo ? esDdmmValida(f) : fechaIso(f) !== INVALIDO);
+
+export const periodoExamenValido = (p: unknown, ciclo: boolean): boolean =>
+  esObjeto(p) && fechaExamenValida(p.inicio, ciclo) && fechaExamenValida(p.fin, ciclo) && periodoExamen(p) !== INVALIDO;
+
+const tiposSinRepetir: Validador = v => {
+  const r = arr(conTexto(100), 50)(v);
+  if (r === INVALIDO) return INVALIDO;
+  const vistos = new Set<string>();
+  return (r as string[]).map(t => t.trim()).filter(t => !vistos.has(normalizarTipo(t)) && vistos.add(normalizarTipo(t)));
+};
+
 /** Logro del perfil: tipo válido, número entero ≥ 1 y fecha ISO. Los ítems inválidos se descartan. */
 const logro: Validador = forma({
   tipo: uno('semestre', 'anio', 'carrera'),
@@ -167,7 +200,7 @@ const logro: Validador = forma({
 const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   tema: uno('oscuro', 'claro', 'personalizado'),
   temaPersonalizado,
-  temasGuardados: arr(temaGuardado, 50),
+  temasGuardados: v => { const r = arr(temaGuardado, 50)(v); return r === INVALIDO ? r : temasSinRepetir(r as TemaGuardado[]); },
   temaGuardadoActivoId: texto(64),
   notaMaxima: num(1, 1000),
   umbralExoneracion: num(0, 100),
@@ -178,15 +211,15 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   usarEstadoAprobado: bool,
   aprobadoHabilitaPrevias: bool,
   oportunidadesExamenDefault: entero(1, 99),
-  tiposFormacion: arr(texto(100), 50),
+  tiposFormacion: tiposSinRepetir,
   abrevTeorica: texto(3),
   abrevPractica: texto(3),
   abrevParcial: texto(3),
   abrevOtro: texto(3),
-  labelTeorica: texto(60),
-  labelPractica: texto(60),
-  labelParcial: texto(60),
-  labelOtro: texto(60),
+  labelTeorica: conTexto(60),
+  labelPractica: conTexto(60),
+  labelParcial: conTexto(60),
+  labelOtro: conTexto(60),
   mostrarNombreCompletoEnBloque: bool,
   modoExamen: uno('manual', 'automatico'),
   fechasLimiteExamen: arr(fechaLimite, 100), // deprecado: se convierte a periodosExamen
@@ -263,6 +296,108 @@ const ESQUEMA: { [K in keyof Required<Config>]: Validador } = {
   logros: arr(logro, 500),
 };
 
+const esTexto = (v: unknown): v is string => typeof v === 'string';
+const positivo = (v: unknown) => typeof v === 'number' && isFinite(v) && v > 0;
+const noNegativo = (v: unknown) => typeof v === 'number' && isFinite(v) && v >= 0;
+const todoTexto = (v: unknown) => esObjeto(v) && Object.values(v).every(esTexto);
+
+/** Un tema con sus colores base; lo demás se quita si tiene otra forma. Null si no se puede pintar. */
+function repararColores(v: unknown): Record<string, unknown> | null {
+  if (!esObjeto(v) || !['fondo', 'tarjeta', 'texto', 'textoSecundario', 'acento', 'borde'].every(k => esTexto(v[k]))) return null;
+  const bien = (k: string, x: unknown): boolean => {
+    if (x === undefined) return true;
+    if (k.startsWith('fondo') && k !== 'fondo') return esObjeto(x) && esTexto(x.valor);
+    if (k === 'coloresSemestres') return esObjeto(x) && esTexto(x.modo) && (x.porSemestre === undefined || todoTexto(x.porSemestre));
+    if (k.startsWith('colores')) return todoTexto(x);
+    return k === 'opacidadSuperficie' ? noNegativo(x) : esTexto(x);
+  };
+  const entradas = Object.entries(v);
+  const buenas = entradas.filter(([k, x]) => bien(k, x));
+  return buenas.length === entradas.length ? v : Object.fromEntries(buenas);
+}
+
+function repararTemaGuardado(v: unknown): unknown {
+  if (!esObjeto(v) || !esTexto(v.id) || !v.id || !esTexto(v.nombre)) return INVALIDO;
+  if (v.colores === undefined) return v;
+  const colores = repararColores(v.colores);
+  if (!colores) return INVALIDO;
+  return colores === v.colores ? v : { ...v, colores };
+}
+
+const si = (vale: (v: any) => boolean): Validador => v => (vale(v) ? v : INVALIDO);
+const cadaItem = (item: Validador): Validador => v => {
+  if (!Array.isArray(v)) return INVALIDO;
+  const r = v.map(item);
+  return r.every((x, i) => x === v[i]) ? v : r.filter(x => x !== INVALIDO);
+};
+const cadaValor = (valor: Validador): Validador => v => {
+  if (!esObjeto(v)) return INVALIDO;
+  const r = Object.entries(v).map(([k, x]) => [k, valor(x)] as const);
+  return r.every(([k, x]) => x === v[k]) ? v : Object.fromEntries(r.filter(([, x]) => x !== INVALIDO));
+};
+const textos = cadaItem(si(esTexto));
+const numeros = cadaItem(si(noNegativo));
+const banderas = cadaValor(si(v => typeof v === 'boolean'));
+const colores = cadaValor(si(todoTexto));
+
+/**
+ * Los campos donde lo guardado puede ser válido aunque el importador lo rechace (una imagen de este dispositivo,
+ * un número fuera del rango de hoy): se mira solo la forma. Los demás son interruptores y opciones: vale el ESQUEMA.
+ */
+const FORMA: Partial<Record<keyof Config, Validador>> = {
+  notaMaxima: si(positivo), umbralExoneracion: si(noNegativo), umbralAprobacion: si(noNegativo),
+  umbralPorExamen: si(noNegativo), umbralExamenExoneracion: si(noNegativo), oportunidadesExamenDefault: si(positivo),
+  horarioFontSize: si(positivo), horariosPorPagina: si(positivo), cuelloBotellaUmbral: si(positivo),
+  cuelloBotellaSemestresAdelante: si(positivo), plazoExamenAnios: si(noNegativo),
+  abrevTeorica: si(esTexto), abrevPractica: si(esTexto), abrevParcial: si(esTexto), abrevOtro: si(esTexto),
+  labelTeorica: si(esTexto), labelPractica: si(esTexto), labelParcial: si(esTexto), labelOtro: si(esTexto),
+  temaGuardadoActivoId: si(esTexto),
+  temaPersonalizado: v => repararColores(v) ?? INVALIDO,
+  temasGuardados: v => { const r = cadaItem(repararTemaGuardado)(v); return r === INVALIDO ? r : temasSinRepetir(r as TemaGuardado[]); },
+  tiposFormacion: textos, metricasOcultas: textos, metricasOrden: textos, fechasLimiteExamen: textos, fechasEjecutadas: textos,
+  horarioFiltroOcultos: textos, carreraFiltroEstadosOcultos: textos,
+  periodosExamen: cadaItem(si(p => esObjeto(p) && esTexto(p.inicio) && esTexto(p.fin))),
+  frasesUsadas: numeros, frasesAnioUsadas: numeros,
+  logros: cadaItem(si(l => esObjeto(l) && esTexto(l.tipo) && noNegativo(l.numero) && esTexto(l.fecha))),
+  semestreExpandidoMap: banderas, evaluacionesColapsadas: banderas,
+  coloresHorario: cadaValor(cadaValor(si(todoTexto))),
+  coloresEvaluacionesGrupales: si(todoTexto), coloresGruposEvaluacion: colores, coloresEvaluacionesSimples: colores,
+  estadoColoresPersonalizados: cadaValor(si(esTexto)), estadoIconosPersonalizados: cadaValor(si(esTexto)),
+  estadoNombresPersonalizados: cadaValor(si(esTexto)),
+};
+
+/**
+ * Configuración guardada en el dispositivo: quita lo que tiene otra forma (la app no abría) y queda el valor de fábrica.
+ * Si está bien devuelve el mismo objeto.
+ */
+export function repararConfig(config: unknown): Config {
+  if (!esObjeto(config)) return {} as Config;
+  const out: Record<string, unknown> = {};
+  let igual = true;
+  for (const [k, v] of Object.entries(config)) {
+    const validar = v === undefined ? undefined : FORMA[k as keyof Config] ?? (ESQUEMA as Record<string, Validador | undefined>)[k];
+    const r = validar ? validar(v) : v;
+    if (r !== v) igual = false;
+    if (r !== INVALIDO) out[k] = r;
+  }
+  return (igual ? config : out) as unknown as Config;
+}
+
+/** Ajustes que el archivo de configuración lleva tal cual, si se cambiaron. */
+export const CAMPOS_EXTRA_CONFIG = [
+  'estadoNombresPersonalizados', 'estadoColoresPersonalizados', 'estadoIconosPersonalizados',
+  'horarioFontSize', 'horariosPorPagina', 'vistaMesPuntos',
+  'notasObtenidasModo', 'notasObtenidasRedondeo', 'metricasOcultas', 'metricasOrden',
+  'cuelloBotellaUmbral', 'cuelloBotellaSoloSiguiente',
+  'mostrarFelicitaciones', 'mostrarFelicitacionesAnio',
+] as const satisfies readonly (keyof Config)[];
+
+/** El valor ya limpio de un campo de Config; undefined si no sirve. */
+export function valorConfigValido(campo: keyof Config, v: unknown): unknown {
+  const r = ESQUEMA[campo](v);
+  return r === INVALIDO ? undefined : r;
+}
+
 export interface ConfigImportada {
   /** Solo los campos válidos presentes en el archivo. */
   config: Partial<Config>;
@@ -300,6 +435,15 @@ export function sanitizarConfigImportada(raw: unknown): ConfigImportada {
       const fondo = tpRaw[f];
       return esObjeto(fondo) && fondo.tipo === 'imagen' && !esImagenPortable(fondo.valor);
     });
+  }
+
+  // El tema activo tiene que ser uno de los que trae el archivo.
+  const temas = config.temasGuardados as TemaGuardado[] | undefined;
+  if (temas && !temas.some(t => t.id === config.temaGuardadoActivoId)) {
+    if (config.temaGuardadoActivoId !== undefined) ignorados.push('temaGuardadoActivoId');
+    config.temaGuardadoActivoId = temas.find(t => (t.modo === 'personalizado'
+      ? config.tema === 'personalizado' && JSON.stringify(t.colores) === JSON.stringify(config.temaPersonalizado)
+      : t.modo === config.tema))?.id;
   }
 
   // Las fechas de examen deben coincidir con el modo "repetir cada año" que queda vigente.

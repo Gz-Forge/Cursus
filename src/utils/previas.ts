@@ -4,6 +4,7 @@
 import { Materia, EstadoMateria } from '../types';
 import { sinRuido } from './decimal';
 import { unirConO } from './texto';
+import { coincideMateria } from './busqueda';
 import { creditosPorTipo, evaluarMinimos, MinimoEvaluado } from './minimosTipo';
 
 export { unirConO };
@@ -15,7 +16,7 @@ export function sinAcentos(s: string): string {
 
 /**
  * Busca materias para agregar como previa: por número (que empiece con lo escrito)
- * o por nombre (que contenga lo escrito). Excluye la propia materia y las ya agregadas.
+ * o por nombre (como el buscador de Carrera: las palabras en cualquier orden). Excluye la propia materia y las ya agregadas.
  */
 export function buscarPrevias(
   materias: Pick<Materia, 'id' | 'numero' | 'nombre'>[],
@@ -24,11 +25,12 @@ export function buscarPrevias(
   yaAgregadas: number[],
   max = 6,
 ) {
-  const q = sinAcentos(texto);
+  const q = sinAcentos(texto).replace(/^#\s*/, '').replace(/\s+/g, ' ');
   if (!q) return [];
+  const soloNumero = /^\d+$/.test(q);
   return materias
     .filter(m => m.id !== excluirId && !yaAgregadas.includes(m.numero))
-    .filter(m => String(m.numero).startsWith(q) || sinAcentos(m.nombre).includes(q))
+    .filter(m => String(m.numero).startsWith(q) || (soloNumero ? sinAcentos(m.nombre).includes(q) : coincideMateria(m, q)))
     .sort((a, b) => {
       // primero las que coinciden por número, después por orden de número
       const na = String(a.numero).startsWith(q) ? 0 : 1;
@@ -195,6 +197,12 @@ export function grupoCumplido<T>(g: GrupoPrevias<T>, cumplida: (x: T) => boolean
   return (g.juntas.length > 0 && g.juntas.every(cumplida)) || g.sueltas.some(cumplida);
 }
 
+/** De "A y B, o C" con A hecha, falta "B o C". */
+export function loQueFalta<T>(g: GrupoPrevias<T>, cumplida: (x: T) => boolean): GrupoPrevias<T> {
+  const juntas = g.juntas.filter(x => !cumplida(x));
+  return juntas.length === g.juntas.length || juntas.length === 0 ? g : { juntas: [], sueltas: [...juntas, ...g.sueltas] };
+}
+
 /** Una previa sin cumplir. `aLaVez`: alcanza con empezar a cursarla. */
 export interface PreviaFaltante { numero: number; materia?: Materia; aLaVez?: true }
 
@@ -234,11 +242,7 @@ export function requisitosFaltantes(
   const opciones = leerGrupos(materia.previasOpciones)
     .map(g => ({ juntas: g.juntas.map(buscar), sueltas: g.sueltas.map(buscar) }))
     .filter(g => !grupoCumplido(g, p => !pendiente(p)))
-    // De "A y B, o C" con A hecha, falta "B o C".
-    .map(g => {
-      const juntas = g.juntas.filter(pendiente);
-      return juntas.length === 2 ? { juntas, sueltas: g.sueltas } : { juntas: [], sueltas: [...juntas, ...g.sueltas] };
-    });
+    .map(g => loQueFalta(g, p => !pendiente(p)));
   const obtenidos = creditosPorTipo(materia.creditosPorTipo ? materias : [], estadoDe);
   const minimos = evaluarMinimos(materia.creditosPorTipo, obtenidos).filter(m => m.faltan > 0);
   return {

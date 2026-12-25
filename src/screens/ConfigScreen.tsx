@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, Animated, useWindowDimensions } from 'react-native';
+import { ConTeclado } from '../components/ConTeclado';
+import { useGuardarAlSalir } from '../hooks/useGuardarAlSalir';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, Animated, Keyboard, useWindowDimensions } from 'react-native';
 import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { MenuTutorial } from '../tutorial/CapaTutorial';
 import { Modal } from '../components/ModalApp';
@@ -8,6 +10,7 @@ import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
 import { useStore } from '../store/useStore';
 import { showAviso } from '../utils/avisos';
 import { TextoAlSalir } from '../components/TextoAlSalir';
+import { formatearDecimal } from '../utils/decimal';
 import { recortarIcono } from '../utils/iconoEstado';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
@@ -36,6 +39,8 @@ import { abrirNovedadesActuales } from '../components/NovedadesModal';
 import { SelectorDesplegable } from '../components/SelectorDesplegable';
 import { buscarAjustes, NOMBRE_PANEL } from '../utils/buscadorAjustes';
 import { logrosOrdenados, textoLogro } from '../utils/logros';
+import { estadoA11y } from '../utils/estadoA11y';
+import { rielApagado, textoSobre } from '../theme/contraste';
 
 // ── Anclas: cada ajuste del buscador registra su posición para poder llevar el scroll hasta él ──
 interface AnclasCtxValor {
@@ -98,13 +103,14 @@ function TabBar({ activa, onCambiar, tema }: { activa: Tab; onCambiar: (t: Tab) 
     <View style={{ flexDirection: 'row', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
       {tabs.map(t => (
         <TouchableOpacity
+          accessibilityRole="button" {...estadoA11y({ selected: activa === t.id })}
           key={t.id}
           ref={ancla(`panel-${t.id}`)}
           onPress={() => onCambiar(t.id)}
           style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
         >
           <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-          <Text style={{
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{
             color: activa === t.id ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario,
             fontSize: 11,
             fontWeight: activa === t.id ? '700' : '400',
@@ -158,12 +164,17 @@ export function ConfigScreen() {
   // Punto 29: color elegido para aplicar a todas las evaluaciones individuales de una materia
   const [colorLote, setColorLote] = useState<Record<string, ColorBloque>>({});
   const [estadoExpandido, setEstadoExpandido] = useState<EstadoMateria | null>(null);
-  const { getColor, getIcono, getLabel } = useEstadoEstilo();
+  const { getColor, getIcono, getLabel, getLabelSingular } = useEstadoEstilo();
   // "Aprobado" solo se puede personalizar si el estado está encendido en Notas (igual que en la tabla de umbrales).
   const ORDEN_ESTADOS_CONFIG: EstadoMateria[] = (['exonerado', 'aprobado', 'cursando', 'reprobado', 'recursar', 'por_cursar'] as EstadoMateria[])
     .filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
   const navigation = useNavigation<any>();
   const scrollConfigRef = useRef<any>(null);
+  const edicionCancelada = useRef(false);
+  /** Guarda el tipo que se está renombrando, también si se sale sin sacar el foco del campo. */
+  const confirmarTipo = useRef<(() => void) | null>(null);
+  confirmarTipo.current = null; // la carga la fila en edición, más abajo
+  useGuardarAlSalir(() => confirmarTipo.current?.());
   desplazable('Ajustes', scrollConfigRef);
   const [mostrarLogros, setMostrarLogros] = useState(false);
   // Buscador de ajustes + anclas
@@ -187,6 +198,7 @@ export function ConfigScreen() {
   const resultadosBusqueda = buscarAjustes(busqueda);
   const irAAjuste = (id: string, panel: Tab) => {
     setBusqueda('');
+    Keyboard.dismiss(); // con el resultado elegido, el teclado solo tapa
     setTabActiva(panel);
     setIrA({ id, n: Date.now() });
   };
@@ -222,9 +234,9 @@ export function ConfigScreen() {
   const nombrePerfilActivo = perfiles.find(pp => pp.id === perfilActivoId)?.nombre ?? 'Perfil';
   // Estado local para los campos numéricos — permite editar libremente sin que el TextInput
   // controlado revierta el texto mientras el usuario escribe (ej: borrar "12" para tipear "5")
-  const [notaMaxStr, setNotaMaxStr] = useState(() => String(config.notaMaxima));
+  const [notaMaxStr, setNotaMaxStr] = useState(() => formatearDecimal(config.notaMaxima, 4));
   const [oportStr, setOportStr] = useState(() => String(config.oportunidadesExamenDefault));
-  React.useEffect(() => { setNotaMaxStr(String(config.notaMaxima)); }, [config.notaMaxima]);
+  React.useEffect(() => { setNotaMaxStr(formatearDecimal(config.notaMaxima, 4)); }, [config.notaMaxima]);
   React.useEffect(() => { setOportStr(String(config.oportunidadesExamenDefault)); }, [config.oportunidadesExamenDefault]);
   const [plazoStr, setPlazoStr] = useState(() => String(config.plazoExamenAnios ?? 0));
   React.useEffect(() => { setPlazoStr(String(config.plazoExamenAnios ?? 0)); }, [config.plazoExamenAnios]);
@@ -304,6 +316,7 @@ export function ConfigScreen() {
             texto={str}
             min={min}
             max={max}
+            decimal={key === 'notaMaxima'}
             error={conError}
             onTexto={v => {
               setStr(v);
@@ -337,18 +350,18 @@ export function ConfigScreen() {
           <TouchableOpacity
             accessibilityRole="switch"
             accessibilityLabel={label}
-            accessibilityState={{ checked: !!val }}
+            {...estadoA11y({ checked: !!val })}
             onPress={() => actualizarConfig({ [key]: !val } as any)}
             style={{
               width: 50, height: 28, borderRadius: 14,
-              backgroundColor: val ? (tema.acentoFondo ?? tema.acento) : tema.borde,
+              backgroundColor: val ? (tema.acentoFondo ?? tema.acento) : rielApagado(tema.borde),
               justifyContent: 'center',
               paddingHorizontal: 3,
             }}
           >
             <View style={{
               width: 22, height: 22, borderRadius: 11,
-              backgroundColor: '#fff',
+              backgroundColor: val ? textoSobre(tema.acentoFondo ?? tema.acento) : '#fff',
               alignSelf: val ? 'flex-end' : 'flex-start',
             }} />
           </TouchableOpacity>
@@ -367,9 +380,12 @@ export function ConfigScreen() {
   );
   const innerContent = (
     <View style={{ flex: 1, backgroundColor: fondoPantalla ? 'transparent' : tema.fondo }}>
+      <ConTeclado>
       <Animated.ScrollView
         ref={scrollConfigRef}
         contentContainerStyle={{ padding: 16 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollAnim } } }],
           { useNativeDriver: true },
@@ -445,11 +461,11 @@ export function ConfigScreen() {
                     } else actualizarConfig({ tema: t });
                   }}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: config.tema === t }}
+                  {...estadoA11y({ checked: config.tema === t })}
                   // "Personalizado" es más largo: se le da más ancho para que entre también con letra grande.
                   style={{ flex: t === 'personalizado' ? 1.5 : 1, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: config.tema === t ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
                 >
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: config.tema === t ? '#fff' : tema.textoSecundario, fontWeight: '600', fontSize: 12, textAlign: 'center' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: config.tema === t ? tema.sobreAcento : tema.textoSecundario, fontWeight: '600', fontSize: 12, textAlign: 'center' }}>
                     {t === 'claro' ? 'Claro' : t === 'oscuro' ? 'Oscuro' : 'Personalizado'}
                   </Text>
                 </TouchableOpacity>
@@ -472,6 +488,7 @@ export function ConfigScreen() {
           {(() => {
             const chip = (activo: boolean, label: string, onPress: () => void) => (
               <TouchableOpacity
+                accessibilityRole="button" {...estadoA11y({ selected: activo })}
                 key={label}
                 onPress={onPress}
                 style={{
@@ -480,7 +497,7 @@ export function ConfigScreen() {
                   borderWidth: 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,
                 }}
               >
-                <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
+                <Text style={{ color: activo ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
               </TouchableOpacity>
             );
             const estiloEnc = config.encabezadoSemestreEstilo ?? 'materias';
@@ -561,6 +578,7 @@ export function ConfigScreen() {
           <Ancla id="tarjetas-materia">
             <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14, fontWeight: '600', marginBottom: 10 }}>TARJETAS DE MATERIA</Text>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => navigation.navigate('TarjetaConfig')}
               style={{ backgroundColor: tema.tarjeta, padding: 14, borderRadius: 10, alignItems: 'center', marginBottom: 20 }}
             >
@@ -589,6 +607,7 @@ export function ConfigScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14, fontWeight: '600' }}>ESTADOS DE MATERIA</Text>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => showConfirm(
                 '¿Restaurar todos los estados?',
                 'Se pierden los nombres, colores e íconos personalizados de todos los estados. Esta acción no se puede deshacer.',
@@ -653,6 +672,7 @@ export function ConfigScreen() {
                         <Text style={{ color: tema.textoSecundario, fontSize: 12, width: 52 }}>Nombre</Text>
                         <View style={{ flex: 1 }}>
                           <TextoAlSalir
+                            accessibilityLabel={`Nombre del estado ${ESTADO_NOMBRES[estado]}`}
                             style={{
                               flex: 1, backgroundColor: tema.superficie,
                               color: tema.texto, padding: 8, borderRadius: 6,
@@ -680,7 +700,7 @@ export function ConfigScreen() {
                       {/* Color picker */}
                       <ColorInput
                         label="Color"
-                        value={config.estadoColoresPersonalizados?.[estado] ?? estadoColores[estado]}
+                        value={config.estadoColoresPersonalizados?.[estado] || estadoColores[estado]}
                         onChange={v => actualizarConfig({
                           estadoColoresPersonalizados: {
                             ...config.estadoColoresPersonalizados,
@@ -693,6 +713,7 @@ export function ConfigScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 8 }}>
                         <Text style={{ color: tema.textoSecundario, fontSize: 12, width: 52 }}>Icono</Text>
                         <TextInput
+                          accessibilityLabel={`Ícono del estado ${ESTADO_NOMBRES[estado]}`}
                           style={{
                             flex: 1, backgroundColor: tema.superficie,
                             color: tema.texto, padding: 8, borderRadius: 6,
@@ -821,14 +842,14 @@ export function ConfigScreen() {
                           key={op.valor}
                           onPress={() => actualizarConfig({ plazoExamenAplica: op.valor })}
                           accessibilityRole="button"
-                          accessibilityState={{ selected: activo }}
+                          {...estadoA11y({ selected: activo })}
                           style={{
                             paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1,
                             borderColor: activo ? (tema.acentoFondo ?? tema.acento) : tema.borde,
                             backgroundColor: activo ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                           }}
                         >
-                          <Text style={{ color: activo ? '#fff' : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '400' }}>{op.label}</Text>
+                          <Text style={{ color: activo ? tema.sobreAcento : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '400' }}>{op.label}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -859,7 +880,7 @@ export function ConfigScreen() {
             <TablaUmbrales />
           </Ancla>
           <Ancla id="nota-minima-examen"><CampoUmbralExamen label="Nota mínima para salvar examen ≥" clave="umbralExamenExoneracion" /></Ancla>
-          <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 16 }}>⚠️ Por debajo de "Oportunidad de Examen" se recursa directamente</Text>
+          <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 16 }}>{`⚠️ Por debajo de "${getLabelSingular('reprobado')}" se recursa directamente`}</Text>
 
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14, fontWeight: '600', marginBottom: 10 }}>ESTADOS</Text>
           <Ancla id="estado-aprobado">
@@ -895,6 +916,7 @@ export function ConfigScreen() {
                   const activo = (config.cuantoNecesitasVista ?? 'escalera') === v;
                   return (
                     <TouchableOpacity
+                      accessibilityRole="button" {...estadoA11y({ selected: activo })}
                       key={v}
                       onPress={() => actualizarConfig({ cuantoNecesitasVista: v })}
                       style={{
@@ -903,7 +925,7 @@ export function ConfigScreen() {
                         borderWidth: 1, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde,
                       }}
                     >
-                      <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+                      <Text style={{ color: activo ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{label}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -922,6 +944,8 @@ export function ConfigScreen() {
               const cantidadUso = usoPorTipo[normalizarTipo(tipo)] ?? 0;
 
               const confirmarEdicion = () => {
+                // La ✕ también saca el foco del campo: cancelar no puede guardar.
+                if (edicionCancelada.current) return;
                 const nuevo = textoEdicion.trim();
                 if (!nuevo || nuevo === tipo) { setEditandoTipo(null); return; }
                 if (config.tiposFormacion.some((t, j) => j !== i && normalizarTipo(t) === normalizarTipo(nuevo))) {
@@ -932,12 +956,14 @@ export function ConfigScreen() {
                 cambiarTipo(tipo, nuevo);
                 setEditandoTipo(null);
               };
+              if (estaEditando) confirmarTipo.current = confirmarEdicion;
 
               return (
                 <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                   {estaEditando ? (
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <TextInput
+                        accessibilityLabel="Nombre del tipo de formación"
                         autoFocus
                         style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 6, borderRadius: 6, fontSize: 14, borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}
                         value={textoEdicion}
@@ -952,7 +978,7 @@ export function ConfigScreen() {
                       </Text>
                     </View>
                   ) : (
-                    <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => { setEditandoTipo(tipo); setTextoEdicion(tipo); }}>
+                    <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => { edicionCancelada.current = false; setEditandoTipo(tipo); setTextoEdicion(tipo); }}>
                       <Text style={{ color: tema.texto, fontSize: 14, flexShrink: 1 }}>{tipo}</Text>
                       {/* Punto 31: cuántas materias del perfil usan este tipo */}
                       <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>
@@ -960,8 +986,11 @@ export function ConfigScreen() {
                       </Text>
                     </TouchableOpacity>
                   )}
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={estaEditando ? 'Cancelar edición' : `Borrar tipo ${tipo}`} onPress={() => {
-                    if (estaEditando) { setEditandoTipo(null); return; }
+                  <TouchableOpacity
+                    // En web el foco se pierde al apretar, antes de onPress: así el campo no llega a confirmar.
+                    {...(estaEditando && Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}
+                    accessibilityRole="button" accessibilityLabel={estaEditando ? 'Cancelar edición' : `Borrar tipo ${tipo}`} onPress={() => {
+                    if (estaEditando) { edicionCancelada.current = true; setEditandoTipo(null); return; }
                     const usadas = materias.filter(m => m.tipoFormacion && normalizarTipo(m.tipoFormacion) === normalizarTipo(tipo)).length;
                     const enMinimos = materias.filter(m => m.creditosPorTipo?.some(x => x.tipos.some(t => normalizarTipo(t) === normalizarTipo(tipo)))).length;
                     const eliminar = () => {
@@ -990,6 +1019,7 @@ export function ConfigScreen() {
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               <View style={{ flex: 1 }}>
                 <TextInput
+                  accessibilityLabel="Nuevo tipo de formación"
                   placeholder="Nuevo tipo..."
                   placeholderTextColor={tema.textoSecundario}
                   style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 8 }}
@@ -1026,7 +1056,7 @@ export function ConfigScreen() {
                 }}
                 style={{ backgroundColor: tema.acentoFondo ?? tema.acento, padding: 8, borderRadius: 8, justifyContent: 'center' }}
               >
-                <Text style={{ color: '#fff', fontWeight: '700' }}>+ Agregar</Text>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>+ Agregar</Text>
               </TouchableOpacity>
               </View>
             </View>
@@ -1053,6 +1083,7 @@ export function ConfigScreen() {
               <View key={abrevKey} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <View style={{ flex: 1 }}>
                   <TextInput
+                    accessibilityLabel={`Nombre del tipo ${labelKey.replace('label', '')}`}
                     style={{ backgroundColor: tema.fondo, color: tema.texto, padding: 8, borderRadius: 8, fontSize: 14 }}
                     value={String(config[labelKey] ?? '')}
                     onChangeText={v => actualizarConfig({ [labelKey]: v } as any)}
@@ -1065,6 +1096,7 @@ export function ConfigScreen() {
                   </Text>
                 </View>
                 <TextInput
+                  accessibilityLabel={`Sigla de ${config[labelKey] || labelKey.replace('label', '')}`}
                   style={{
                     backgroundColor: tema.fondo, color: tema.texto,
                     padding: 8, borderRadius: 8, fontSize: 15,
@@ -1108,6 +1140,7 @@ export function ConfigScreen() {
             <View style={{ flexDirection: 'row', backgroundColor: tema.tarjeta, borderRadius: 8, overflow: 'hidden' }}>
               {(['lunes', 'domingo'] as const).map(opcion => (
                 <TouchableOpacity
+                  accessibilityRole="button" {...estadoA11y({ selected: config.horarioPrimerDia === opcion })}
                   key={opcion}
                   onPress={() => actualizarConfig({ horarioPrimerDia: opcion })}
                   style={{
@@ -1116,7 +1149,7 @@ export function ConfigScreen() {
                   }}
                 >
                   <Text style={{
-                    color: config.horarioPrimerDia === opcion ? '#fff' : tema.textoSecundario,
+                    color: config.horarioPrimerDia === opcion ? tema.sobreAcento : tema.textoSecundario,
                     fontWeight: '600', fontSize: 13,
                   }}>
                     {opcion === 'lunes' ? 'Lun → Dom' : 'Dom → Sáb'}
@@ -1306,7 +1339,7 @@ export function ConfigScreen() {
                                           }}
                                           style={{ alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: tema.acentoFondo ?? tema.acento }}
                                         >
-                                          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Aplicar a las {n}</Text>
+                                          <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 13 }}>Aplicar a las {n}</Text>
                                         </TouchableOpacity>
                                       </View>
                                     )}
@@ -1451,7 +1484,7 @@ export function ConfigScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde, borderRadius: 12, padding: 14, marginBottom: 10 }}
               >
                 <View style={{ width: 34, height: 34, borderRadius: 17, marginRight: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.acentoFondo ?? tema.acento }}>
-                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>{(config.logros ?? []).length}</Text>
+                  <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 14 }}>{(config.logros ?? []).length}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>Registro de logros</Text>
@@ -1490,6 +1523,7 @@ export function ConfigScreen() {
         </View>
         </AnclasCtx.Provider>
       </Animated.ScrollView>
+      </ConTeclado>
 
       <Modal visible={mostrarLogros} transparent animationType="fade" onRequestClose={() => setMostrarLogros(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
@@ -1514,7 +1548,7 @@ export function ConfigScreen() {
               accessibilityRole="button"
               style={{ backgroundColor: tema.acentoFondo ?? tema.acento, paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Cerrar</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Cerrar</Text>
             </TouchableOpacity>
           </View>
         </View>

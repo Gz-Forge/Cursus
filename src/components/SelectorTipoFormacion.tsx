@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, TextInput } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import { opcionesTipoFormacion, resolverTipoNuevo } from '../utils/formulario';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   tipos: string[];
@@ -36,7 +37,7 @@ export function SelectorTipoFormacion({ tipos, valor, onCambiar, onAgregarTipo }
       key={label}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
+      {...estadoA11y({ selected: activo })}
       style={{
         paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16,
         backgroundColor: activo ? acento : tema.tarjeta,
@@ -45,7 +46,7 @@ export function SelectorTipoFormacion({ tipos, valor, onCambiar, onAgregarTipo }
         borderStyle: punteado ? 'dashed' : 'solid',
       }}
     >
-      <Text style={{ color: activo ? '#fff' : punteado ? (tema.acentoTexto ?? tema.acento) : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
+      <Text style={{ color: activo ? tema.sobreAcento : punteado ? (tema.acentoTexto ?? tema.acento) : tema.texto, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
         {activo ? `✓ ${label}` : label}
       </Text>
     </TouchableOpacity>
@@ -62,6 +63,7 @@ export function SelectorTipoFormacion({ tipos, valor, onCambiar, onAgregarTipo }
       {escribiendo && (
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <TextInput
+            accessibilityLabel="Nombre del tipo de formación"
             autoFocus
             placeholder="Nombre del tipo, ej: Formación básica"
             placeholderTextColor={tema.textoSecundario}
@@ -77,7 +79,7 @@ export function SelectorTipoFormacion({ tipos, valor, onCambiar, onAgregarTipo }
             disabled={!texto.trim()}
             style={{ backgroundColor: texto.trim() ? acento : tema.borde, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Agregar</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Agregar</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => { setTexto(''); setEscribiendo(false); }}

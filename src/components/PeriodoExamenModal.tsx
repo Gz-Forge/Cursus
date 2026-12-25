@@ -1,16 +1,20 @@
 // Cursus/src/components/PeriodoExamenModal.tsx
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Platform, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
-import { useStore } from '../store/useStore';
+import { modificarPerfil, useStore } from '../store/useStore';
 import { PeriodoExamen } from '../types';
-import { periodoSinCiclo, ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, periodosTerminadosPendientes } from '../utils/periodosExamen';
+import { periodoSinCiclo, ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, pasarAAutomatico, periodosTerminadosPendientes } from '../utils/periodosExamen';
 import {
   grillaMes, encabezadoDias, sumarMeses, tituloMes, hoyIso, mismoMes, isoAFecha, fechaLarga,
 } from '../utils/calendario';
+import { estadoA11y } from '../utils/estadoA11y';
+import { contar } from '../utils/cantidad';
+import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
+import { Interruptor } from './Interruptor';
 
 interface Props {
   visible: boolean;
@@ -46,8 +50,8 @@ function LineaDelAnio({ periodos, ciclo, anio }: { periodos: PeriodoExamen[]; ci
   const acento = tema.acentoFondo ?? tema.acento;
   const total = diaDelAnio(`${anio}-12-31`) + 1;
   // El que cruza fin de año se dibuja en dos partes.
-  const partes = periodos.flatMap(p => (cruzaAnio(p, ciclo)
-    ? [{ inicio: p.inicio, fin: '31-12' }, { inicio: '01-01', fin: p.fin }] : [p]));
+  const partes = periodos.flatMap((p, de) => (cruzaAnio(p, ciclo)
+    ? [{ inicio: p.inicio, fin: '31-12', de }, { inicio: '01-01', fin: p.fin, de }] : [{ ...p, de }]));
   const tramos = partes.flatMap(p => {
     let ini = inicioAIso(p.inicio, ciclo, anio);
     let fin = finAIso(p.fin, ciclo, anio);
@@ -56,10 +60,10 @@ function LineaDelAnio({ periodos, ciclo, anio }: { periodos: PeriodoExamen[]; ci
     if (fin > `${anio}-12-31`) fin = `${anio}-12-31`;
     const desde = diaDelAnio(ini);
     const largo = Math.max(1, diaDelAnio(fin) - desde + 1);
-    return [{ key: `${p.inicio}_${p.fin}`, izq: (desde / total) * 100, ancho: Math.max((largo / total) * 100, 1.2) }];
+    return [{ key: `${p.inicio}_${p.fin}`, de: p.de, izq: (desde / total) * 100, ancho: Math.max((largo / total) * 100, 1.2) }];
   });
   return (
-    <View style={{ marginBottom: 14 }} accessibilityLabel={`Línea del año ${anio} con ${tramos.length} períodos`}>
+    <View style={{ marginBottom: 14 }} accessibilityLabel={`Línea del año ${anio} con ${contar(new Set(tramos.map(t => t.de)).size, 'período', 'períodos')}`}>
       <Text style={{ color: tema.textoSecundario, fontSize: 11, marginBottom: 4 }}>{ciclo ? 'Cada año' : `Año ${anio}`}</Text>
       <View style={{ height: 14, backgroundColor: tema.tarjeta, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' }}>
         {MESES_INICIAL.map((_, i) => (
@@ -88,6 +92,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
   const { bottom: bottomInset } = useSafeAreaInsets();
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
+  const { estadosConExamen } = useEstadoEstilo();
   const { config, actualizarConfig } = useStore();
   const hoy = hoyIso();
   const [ancla, setAncla] = useState<string>(`${hoy.slice(0, 7)}-01`);
@@ -103,8 +108,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
   const primerDia = config.horarioPrimerDia ?? 'lunes';
 
   const setModo = (m: 'manual' | 'automatico') => actualizarConfig(
-    // Al pasar a automático se cuenta desde hoy: lo anterior ya se descontó a mano.
-    m === 'automatico' && modo !== m ? { modoExamen: m, examenRevisadoHasta: hoy } : { modoExamen: m },
+    m === 'automatico' && modo !== m ? pasarAAutomatico(config, hoy) : { modoExamen: m },
   );
 
   const limpiarSeleccion = () => { setSelInicio(null); setSelFin(null); };
@@ -153,18 +157,17 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
     const perfil = useStore.getState().perfilActivoId;
     showAviso('Período de examen borrado', '', {
       label: 'Deshacer',
-      onPress: () => {
-        const { config: ahora, perfilActivoId } = useStore.getState();
+      onPress: () => void modificarPerfil(perfil, ({ materias, config: ahora }) => {
         // Al cambiar "repetir cada año" las fechas pasan a otro formato: ya no es el mismo período.
-        if (perfilActivoId !== perfil || (ahora.examenRepetirCiclo ?? false) !== ciclo) return;
+        if ((ahora.examenRepetirCiclo ?? false) !== ciclo) return null;
         const lista = ahora.periodosExamen ?? [];
-        if (lista.some(x => x.inicio === p.inicio && x.fin === p.fin)) return;
-        actualizarConfig({
+        if (lista.some(x => x.inicio === p.inicio && x.fin === p.fin)) return null;
+        return { materias, config: { ...ahora,
           periodosExamen: ordenarPeriodos([...lista, p]),
           // Sin esto, el período volvería a descontar una oportunidad que ya se descontó.
           ...(yaDescontado ? { fechasEjecutadas: [...new Set([...ahora.fechasEjecutadas, finEjecutado])] } : {}),
-        });
-      },
+        } };
+      }),
     });
   };
 
@@ -195,11 +198,12 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
       <View style={{ flexDirection: 'row', backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 20, overflow: 'hidden' }}>
         {(['manual', 'automatico'] as const).map(m => (
           <TouchableOpacity
+            accessibilityRole="button" {...estadoA11y({ selected: modo === m })}
             key={m}
             onPress={() => setModo(m)}
             style={{ flex: 1, padding: 10, alignItems: 'center', backgroundColor: modo === m ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
           >
-            <Text style={{ color: modo === m ? '#fff' : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
+            <Text style={{ color: modo === m ? tema.sobreAcento : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
               {m === 'manual' ? '✋ Manual' : '🗓️ Automático'}
             </Text>
           </TouchableOpacity>
@@ -210,7 +214,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
         <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
           <Text style={{ color: tema.texto, fontWeight: '600', marginBottom: 6 }}>Modo manual</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 13, lineHeight: 20 }}>
-            El botón "📅 Período de examen" en la pantalla Carrera descuenta manualmente 1 oportunidad a cada materia aprobada o reprobada, cada vez que lo presionás.
+            El botón "📅 Período de examen" en la pantalla Carrera descuenta manualmente 1 oportunidad a cada materia en estado {estadosConExamen}, cada vez que lo presionás.
           </Text>
         </View>
       ) : (
@@ -218,7 +222,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
             <Text style={{ color: tema.texto, fontWeight: '600', marginBottom: 6 }}>Modo automático</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 13, lineHeight: 20 }}>
-              Al abrir la app después de terminar un período, se descuenta automáticamente 1 oportunidad. El botón manual desaparece del FAB.
+              Al abrir la app después de terminar un período, se descuenta automáticamente 1 oportunidad. El botón "📅 Período de examen" deja de aparecer en Carrera.
             </Text>
           </View>
 
@@ -231,10 +235,11 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
                 {ciclo ? 'Los períodos se repiten cada año automáticamente.' : 'Los períodos son de un año puntual.'}
               </Text>
             </View>
-            <Switch
+            <Interruptor
+              accessibilityLabel="Repetir ciclo"
               value={ciclo}
               onValueChange={cambiarCiclo}
-              trackColor={{ true: acento }}
+              color={acento}
             />
           </View>
 
@@ -279,7 +284,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
                       key={dia}
                       onPress={() => tocarDia(dia)}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: enRango }}
+                      {...estadoA11y({ selected: enRango })}
                       accessibilityLabel={fechaLarga(dia)}
                       style={{ flex: 1, alignItems: 'center', paddingVertical: 2, backgroundColor: enRango && !extremo ? acento + '33' : 'transparent' }}
                     >
@@ -289,7 +294,7 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
                         borderWidth: dia === hoy && !extremo ? 1 : 0, borderColor: tema.acentoLineas ?? tema.acento,
                       }}>
                         <Text style={{
-                          color: extremo ? '#fff' : fuera ? tema.textoSecundario : tema.texto,
+                          color: extremo ? tema.sobreAcento : fuera ? tema.textoSecundario : tema.texto,
                           opacity: fuera && !extremo ? 0.45 : 1,
                           fontSize: 13, fontWeight: extremo || dia === hoy ? '700' : '400',
                         }}>
@@ -314,10 +319,10 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
             onPress={agregarPeriodo}
             disabled={!selInicio}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !selInicio }}
+            {...estadoA11y({ disabled: !selInicio })}
             style={{ backgroundColor: acento, paddingVertical: 10, borderRadius: 8, alignItems: 'center', opacity: selInicio ? 1 : 0.4, marginBottom: 16 }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Agregar período</Text>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Agregar período</Text>
           </TouchableOpacity>
 
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>
@@ -369,8 +374,8 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
           accessibilityLabel="Cerrar"
           onPress={onCerrar}
         >
-          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-            <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: 420, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: 420, maxWidth: '92%' }}>
+            <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}>
               <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 16 }}>
                 Períodos de examen
               </Text>

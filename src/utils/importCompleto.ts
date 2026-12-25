@@ -5,8 +5,11 @@ import { sinPreviasInexistentes } from './previas';
 import { limpiarMinimos } from './minimosTipo';
 import { aNumero, repararMaterias } from './repararMaterias';
 import { leerBloque } from './bloques';
+import { enUnRenglon } from './texto';
+import { MAX_SEMESTRE } from './decimal';
 import { quitarUmbralesInvalidos } from './numerosNotas';
 import { sanitizarConfigImportada, asegurarTemaCoherente } from './configImport';
+import { contar } from './cantidad';
 
 /** Un perfil leído de un archivo de exportación completa, listo para elegir dónde importarlo. */
 export interface PerfilImportable {
@@ -56,7 +59,7 @@ const entre = (n: number, min: number, max: number) => Math.max(min, Math.min(ma
 function limitarNumeros(m: Materia): Materia {
   return {
     ...m,
-    semestre: Math.max(1, Math.round(m.semestre)),
+    semestre: entre(Math.round(m.semestre), 1, MAX_SEMESTRE),
     creditosQueDA: Math.max(0, m.creditosQueDA),
     creditosNecesarios: Math.max(0, m.creditosNecesarios),
     oportunidadesExamen: entre(Math.round(m.oportunidadesExamen), 0, 99),
@@ -75,14 +78,18 @@ function sinNumerosRepetidos(materias: Materia[]): Materia[] {
   });
 }
 
-/** Grupos de opciones de un archivo: solo los que tienen dos números o más. */
-function limpiarOpciones(valor: unknown): number[][] | undefined {
-  if (!Array.isArray(valor)) return undefined;
-  const grupos = valor
-    .map(listaDeNumeros)
-    .filter(g => g.length > 1);
-  return grupos.length > 0 ? grupos : undefined;
+/** Previas de un archivo. Un grupo "una u otra" con una sola opción es una previa común. */
+function limpiarPrevias(comunes: unknown, opciones: unknown): Pick<Materia, 'previasNecesarias' | 'previasOpciones'> {
+  const grupos = Array.isArray(opciones) ? opciones.map(listaDeNumeros) : [];
+  const deAUna = grupos.filter(g => g.length === 1).flat();
+  const varias = grupos.filter(g => g.length > 1);
+  return {
+    previasNecesarias: [...new Set([...listaDeNumeros(comunes), ...deAUna])],
+    ...(opciones !== undefined ? { previasOpciones: varias.length > 0 ? varias : undefined } : {}),
+  };
 }
+
+const claveViejo = (m: { numero?: unknown; nombre: string }) => `${aNumero(m.numero)}|${m.nombre}`;
 
 export function reconstruirMaterias(perfil: unknown, oportunidades: number): Materia[] {
   if (!esObjeto(perfil) || !Array.isArray(perfil.materias) || perfil.materias.length === 0) return [];
@@ -90,14 +97,14 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
     (m: unknown) => esObjeto(m) && typeof m.nombre === 'string' && m.nombre.trim() !== '',
   );
   if (lista.length === 0) return [];
-  const primera = lista[0];
 
-  if ('cursando' in primera && 'id' in primera && 'evaluaciones' in primera) {
-    // Formato actual: Materia[] completa
+  // Formato actual: Materia[] completa. El viejo no trae "cursando" en ninguna; mirar solo la primera, o pedirle
+  // evaluaciones, hacía leer como viejo un archivo al que le falta un dato y se perdían las notas.
+  if (lista.some((m: Record<string, any>) => 'cursando' in m && 'id' in m)) {
     return sinPreviasInexistentes(sinNumerosRepetidos((repararMaterias(lista, oportunidades) ?? []).map(limitarNumeros).map(m => sanitizarCamposMateriaV21({
       ...m,
-      previasNecesarias: listaDeNumeros(m.previasNecesarias),
-      ...(m.previasOpciones !== undefined ? { previasOpciones: limpiarOpciones(m.previasOpciones) } : {}),
+      nombre: enUnRenglon(m.nombre),
+      ...limpiarPrevias(m.previasNecesarias, m.previasOpciones),
       ...(m.previasSimultaneas !== undefined ? {
         previasSimultaneas: Array.isArray(m.previasSimultaneas) ? listaDeNumeros(m.previasSimultaneas) : undefined,
       } : {}),
@@ -112,21 +119,23 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
   }
 
   // Formato viejo: materias en formato carrera (MateriaJson)
-  // Mapa nombre → Materia completa desde horarios (solo las cursando que tenían bloques)
+  // Mapa número y nombre → Materia completa desde horarios (solo las cursando que tenían bloques)
   const mapaDesdeHorarios = new Map<string, Materia>();
   for (const bloque of Array.isArray(perfil.horarios) ? perfil.horarios : []) {
     const m = bloque?.materia;
-    if (!m?.nombre || mapaDesdeHorarios.has(m.nombre)) continue;
+    if (!m?.nombre || mapaDesdeHorarios.has(claveViejo(m))) continue;
     const leida = repararMaterias([m], oportunidades)?.[0];
     if (!leida) continue;
     const reparada = { ...limitarNumeros(leida), evaluaciones: normalizarEvaluacionesImportadas(leida.evaluaciones) };
-    mapaDesdeHorarios.set(m.nombre, sanitizarCamposMateriaV21({ ...reparada, bloques: limpiarBloques(m.bloques) }));
+    mapaDesdeHorarios.set(claveViejo(m), sanitizarCamposMateriaV21({ ...reparada, bloques: limpiarBloques(m.bloques) }));
   }
   const todas = jsonAMaterias(lista as MateriaJson[], oportunidades);
   const notasRecord = perfil.notas as Record<string, number | null> | undefined;
   const evalsRecord = perfil.evaluaciones as Record<string, any[]> | undefined;
   return todas.map(m => {
-    const desdeHorarios = mapaDesdeHorarios.get(m.nombre);
+    // Dos materias pueden llamarse igual ("Electiva"): el nombre solo alcanza si no se repite.
+    const desdeHorarios = mapaDesdeHorarios.get(claveViejo(m))
+      ?? (todas.filter(x => x.nombre === m.nombre).length === 1 ? [...mapaDesdeHorarios.values()].find(x => x.nombre === m.nombre) : undefined);
     if (desdeHorarios) return desdeHorarios;
     const cruda = notasRecord?.[m.id];
     const leida = aNumero(cruda);
@@ -145,7 +154,7 @@ export function reconstruirMaterias(perfil: unknown, oportunidades: number): Mat
 
 /**
  * Lee un archivo de exportación completa y devuelve TODOS los perfiles que trae
- * (solo los que tienen materias). No aplica nada: el llamador decide qué importar y dónde.
+ * (solo los que tienen materias o configuración). No aplica nada: el llamador decide qué importar y dónde.
  */
 export function leerExportacionCompleta(datos: unknown, oportunidadesPorDefecto: number): PerfilImportable[] {
   if (!esExportacionCompleta(datos)) return [];
@@ -161,7 +170,8 @@ export function leerExportacionCompleta(datos: unknown, oportunidadesPorDefecto:
     const leida = rawConfig ? sanitizarConfigImportada(rawConfig) : undefined;
     const oportunidades = leida?.config.oportunidadesExamenDefault ?? oportunidadesPorDefecto;
     const materias = reconstruirMaterias(p, oportunidades);
-    if (materias.length === 0) return;
+    // Un perfil recién armado puede traer solo su configuración.
+    if (materias.length === 0 && Object.keys(leida?.config ?? {}).length === 0) return;
     resultado.push({
       nombre: typeof p.nombre === 'string' && p.nombre.trim() ? p.nombre.trim() : 'Perfil importado',
       materias,
@@ -217,9 +227,9 @@ export function combinarConfig(base: Config, perfil: Pick<PerfilImportable, 'con
 export function resumenConfig(perfil: PerfilImportable): string {
   if (!perfil.config) return 'El archivo no incluye configuración: se mantiene la del perfil.';
   const aplicados = Object.keys(perfil.config).length;
-  const lineas = [`⚙️ ${aplicados} ajuste(s) de configuración aplicados.`];
+  const lineas = [`⚙️ ${contar(aplicados, 'ajuste de configuración aplicado', 'ajustes de configuración aplicados')}.`];
   if (perfil.configIgnorados.length > 0) {
-    lineas.push(`⚠️ ${perfil.configIgnorados.length} ajuste(s) no se pudieron aplicar: ${perfil.configIgnorados.join(', ')}.`);
+    lineas.push(`⚠️ ${contar(perfil.configIgnorados.length, 'ajuste no se pudo', 'ajustes no se pudieron')} aplicar: ${perfil.configIgnorados.join(', ')}.`);
   }
   if (perfil.imagenesDescartadas) {
     lineas.push('🖼️ Las imágenes de fondo no se importan: son archivos del otro dispositivo.');

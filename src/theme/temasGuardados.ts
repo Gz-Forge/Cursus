@@ -95,3 +95,35 @@ export function guardarColoresEnTema(temas: TemaGuardado[], id: string, colores:
 export function puedeRestaurar(t: TemaGuardado): boolean {
   return buscarPrearmadoPorBase(t.base) !== undefined;
 }
+
+/**
+ * Suma a los temas propios los que se cambiaron en otro perfil (el del tutorial), sin pisar ninguno: solo se
+ * reemplaza el que sigue de fábrica. Si los dos tocaron el mismo, el otro entra como uno más.
+ */
+export function sumarTemas(propios: TemaGuardado[], otros: TemaGuardado[], activoOtro: string | undefined): {
+  temasGuardados: TemaGuardado[]; temaGuardadoActivoId: string | undefined;
+} {
+  const datos = (t: TemaGuardado | undefined) => t && JSON.stringify([t.nombre, t.modo, t.colores ?? null]);
+  const fabrica = (t: TemaGuardado) => {
+    const p = buscarPrearmadoPorBase(t.base);
+    return p && datos(desdePrearmado(p));
+  };
+  let temas = propios;
+  let activo = propios.some(t => t.id === activoOtro) ? activoOtro : undefined;
+  for (const t of otros) {
+    const propio = temas.find(x => x.id === t.id);
+    if (datos(propio) === datos(t) || (datos(t) === fabrica(t) && t.id !== activoOtro)) continue;
+    let id = t.id;
+    if (!propio) temas = [...temas, t];
+    else if (datos(propio) === fabrica(propio)) temas = temas.map(x => (x.id === id ? t : x));
+    else {
+      for (let n = 2; temas.some(x => x.id === id); n++) id = `${t.id}-${n}`;
+      const nombres = new Set(temas.map(x => x.nombre));
+      let nombre = t.nombre;
+      for (let n = 2; nombres.has(nombre); n++) nombre = `${t.nombre.slice(0, MAX_NOMBRE_TEMA - 3)} ${n}`;
+      temas = [...temas, { ...t, id, nombre }];
+    }
+    if (t.id === activoOtro) activo = id;
+  }
+  return { temasGuardados: temas, temaGuardadoActivoId: activo };
+}

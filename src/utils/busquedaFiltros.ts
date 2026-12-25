@@ -35,7 +35,8 @@ export function pasaFiltrosVista(
     case 'cursando':
       return estado === 'cursando';
     case 'para_cursar':
-      if (estado === 'cursando') return false;
+      // La que está para examen se ve en "Para examen", como en "Disponibles".
+      if (estado === 'cursando' || estado === 'reprobado') return false;
       return disponibles.has(m.numero) || (usarEstadoAprobado && estado === 'aprobado');
     case 'para_examen':
       return estado === 'reprobado' || estado === 'aprobado';
@@ -88,7 +89,7 @@ export function textoPillFiltro(prefijo: string, seleccion: string[], etiqueta: 
 
 /** Cantidad de materias por estado. */
 export function contarPorEstado(estados: string[]): Record<string, number> {
-  const r: Record<string, number> = {};
+  const r: Record<string, number> = Object.create(null);
   for (const e of estados) r[e] = (r[e] ?? 0) + 1;
   return r;
 }

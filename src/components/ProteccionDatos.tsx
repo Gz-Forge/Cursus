@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { materiasTxt } from '../utils/cantidad';
 import { Modal } from './ModalApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardador, useStore } from '../store/useStore';
@@ -118,7 +119,7 @@ function PerfilDanadoModal() {
       borderWidth: 1, borderColor: principal ? 'transparent' : tema.borde,
       backgroundColor: principal ? (tema.acentoFondo ?? tema.acento) : 'transparent',
     }}>
-      <Text style={{ color: principal ? '#fff' : tema.texto, fontWeight: '700' }}>{texto}</Text>
+      <Text style={{ color: principal ? tema.sobreAcento : tema.texto, fontWeight: '700' }}>{texto}</Text>
     </TouchableOpacity>
   );
 
@@ -131,7 +132,7 @@ function PerfilDanadoModal() {
             {confirmarVacio
               ? 'El perfil va a quedar sin materias. Los datos que no pudimos leer se guardan aparte en este dispositivo.'
               : copia === undefined ? 'Buscando la última copia…'
-              : copia ? `Los datos guardados están dañados. La última copia es del ${formatearFechaHora(copia.fecha)} y tiene ${copia.perfil.materias.length} materias.`
+              : copia ? `Los datos guardados están dañados. La última copia es del ${formatearFechaHora(copia.fecha)} y tiene ${materiasTxt(copia.perfil.materias.length)}.`
               : 'Los datos guardados están dañados y no hay copias de este perfil. Si guardaste una en Drive, empezá sin datos y después cargala desde Ajustes.'}
           </Text>
           {error !== '' && <Text style={{ color: '#F44336', fontSize: 13, marginTop: 8 }}>{error}</Text>}

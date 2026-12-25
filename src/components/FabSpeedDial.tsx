@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useAtras } from '../hooks/useAtras';
 import { View, Text, TouchableOpacity, Animated, Pressable, StyleSheet } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { useTema } from '../theme/ThemeContext';
@@ -16,6 +17,9 @@ interface Props {
 export function FabSpeedDial({ acciones }: Props) {
   const [abierto, setAbierto] = useState(false);
   const tema = useTema();
+  const [alto, setAlto] = useState(0);
+  // En pantallas bajas (dividida, letra grande) las acciones se juntan para que la última no quede fuera.
+  const paso = alto > 0 ? Math.max(46, Math.min(64, (alto - ABAJO - 44 - 8) / acciones.length)) : 64;
   const rotacion = useRef(new Animated.Value(0)).current;
   // Map label → { escala, traduccion } para que los AnimatedValues sean estables
   // aunque la lista cambie de largo o de orden (evita crash en Concurrent Mode)
@@ -40,10 +44,13 @@ export function FabSpeedDial({ acciones }: Props) {
     });
   };
 
+  useAtras(abierto, () => animar(false));
+
   const rotar = rotacion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] });
 
   return (
     <>
+      <View pointerEvents="none" style={StyleSheet.absoluteFillObject} onLayout={e => setAlto(e.nativeEvent.layout.height)} />
       {abierto && (
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar menú de acciones" style={StyleSheet.absoluteFillObject} onPress={() => animar(false)} />
       )}
@@ -54,19 +61,23 @@ export function FabSpeedDial({ acciones }: Props) {
           if (!vals) return null;
           const offsetY = vals.traduccion.interpolate({
             inputRange: [0, 1],
-            outputRange: [0, -((i + 1) * 64)],
+            outputRange: [0, -((i + 1) * paso)],
           });
           return (
             <Animated.View
               key={accion.label}
+              // Cerrado sigue montado, en tamaño cero: que no lo encuentren el teclado ni el lector de pantalla.
+              aria-hidden={!abierto}
+              importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}
               style={[s.miniContenedor, { transform: [{ translateY: offsetY }, { scale: vals.escala }] }]}
             >
-              <Text style={[s.miniLabel, { color: tema.texto, backgroundColor: tema.tarjeta }]}>
+              <Text style={[s.miniLabel, { color: tema.texto, backgroundColor: tema.tarjeta, borderColor: tema.acentoLineas ?? tema.acento }]}>
                 {accion.label}
               </Text>
               <TouchableOpacity
                 ref={accion.label === 'Agregar Materia/s' && abierto ? ancla('fab-agregar') : undefined}
                 style={[s.miniBoton, { backgroundColor: tema.superficie, borderColor: tema.acentoLineas ?? tema.acento }]}
+                disabled={!abierto}
                 onPress={() => { animar(false); accion.onPress(); }}
                 accessibilityLabel={accion.label}
                 accessibilityRole="button"
@@ -86,7 +97,7 @@ export function FabSpeedDial({ acciones }: Props) {
           accessibilityRole="button"
         >
           <Animated.View style={{ transform: [{ rotate: rotar }], width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 26, lineHeight: 26, color: '#fff', textAlign: 'center', includeFontPadding: false }}>+</Text>
+            <Text style={{ fontSize: 26, lineHeight: 26, color: tema.sobreAcento, textAlign: 'center', includeFontPadding: false }}>+</Text>
           </Animated.View>
         </TouchableOpacity>
       </View>
@@ -94,10 +105,13 @@ export function FabSpeedDial({ acciones }: Props) {
   );
 }
 
+/** Separación del botón con el borde de abajo. */
+const ABAJO = 24;
+
 const s = StyleSheet.create({
   contenedor: {
     position: 'absolute',
-    bottom: 24,
+    bottom: ABAJO,
     right: 20,
     alignItems: 'flex-end',
     width: 220,
@@ -136,6 +150,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+    borderWidth: 1,
     overflow: 'hidden',
   },
 });

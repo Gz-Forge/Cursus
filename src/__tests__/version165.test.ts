@@ -37,11 +37,11 @@ describe('zonas y posiciones de las referencias (108)', () => {
   const umbrales = { aprobacion: 7.2, exoneracion: 10.2, usarAprobado: true };
 
   it('zona de cada barra', () => {
-    expect(zonaBarra(6, 'exacta', umbrales)).toBe('debajo');
-    expect(zonaBarra(8, 'exacta', umbrales)).toBe('aprobado');
-    expect(zonaBarra(11, 'exacta', umbrales)).toBe('exonerado');
-    expect(zonaBarra(10, 'rangos', umbrales)).toBe('exonerado'); // 10-11 → punto medio 10,5
-    expect(zonaBarra(8, 'exacta', { ...umbrales, usarAprobado: false })).toBe('debajo');
+    expect(zonaBarra(6, umbrales)).toBe('debajo');
+    expect(zonaBarra(8, umbrales)).toBe('aprobado');
+    expect(zonaBarra(11, umbrales)).toBe('exonerado');
+    expect(zonaBarra(10.5, umbrales)).toBe('exonerado'); // la nota real, también en rangos
+    expect(zonaBarra(8, { ...umbrales, usarAprobado: false })).toBe('debajo');
   });
 
   it('fracción del ancho: en exacta, al centro de la columna; en rangos, en el borde entre rangos', () => {

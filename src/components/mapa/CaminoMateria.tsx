@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { naranjaAviso } from '../../theme/contraste';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Config, Materia } from '../../types';
 import { useTema } from '../../theme/ThemeContext';
@@ -9,6 +10,7 @@ import { caminoA } from '../../utils/mapaPrevias';
 import { fmtNum } from '../../utils/ayudas';
 import { avisoSinTipo, creditosPorTipo, evaluarMinimos, textoFaltan } from '../../utils/minimosTipo';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
+import { creditosTxt } from '../../utils/cantidad';
 
 interface Props {
   materias: Materia[];
@@ -46,7 +48,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
   const obtenidos = creditosPorTipo(materias.filter(m => m.id !== materia.id), m => calcularEstadoFinal(m, config));
   const minimos = evaluarMinimos(materia.creditosPorTipo, obtenidos).filter(m => m.faltan > 0);
   const creditos = [
-    faltanCreditos > 0 ? `Pide ${fmtNum(materia.creditosNecesarios)} créditos: te faltan ${fmtNum(faltanCreditos)}` : '',
+    faltanCreditos > 0 ? `Pide ${creditosTxt(materia.creditosNecesarios)}: te ${fmtNum(faltanCreditos) === '1' ? 'falta' : 'faltan'} ${fmtNum(faltanCreditos)}` : '',
     ...minimos.map(m => textoFaltan(m)),
     minimos.length > 0 ? avisoSinTipo(obtenidos.sinTipo) : '',
   ].filter(Boolean).join('\n');
@@ -108,7 +110,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
         </Text>
       )}
       {camino.circular && (
-        <Text style={{ color: '#FF9800', fontSize: 13, marginBottom: 12 }}>
+        <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 13, marginBottom: 12 }}>
           Hay materias que se piden entre sí como previas. Revisalas en "Editar".
         </Text>
       )}
@@ -116,7 +118,7 @@ export function CaminoMateria({ materias, config, elegidaId, onElegir }: Props) 
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ alignItems: 'center' }}>
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: tema.acentoFondo ?? tema.acento, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{i + 1}</Text>
+              <Text style={{ color: tema.sobreAcento, fontSize: 14, fontWeight: '700' }}>{i + 1}</Text>
             </View>
             {i < etapas - 1 && <View style={{ width: 2, flex: 1, backgroundColor: tema.borde }} />}
           </View>

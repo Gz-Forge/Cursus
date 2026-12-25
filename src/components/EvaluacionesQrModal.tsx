@@ -5,6 +5,7 @@ import { Modal } from './ModalApp';
 import { QrGrande } from './QrGrande';
 import { codificarEvaluacionesQr } from '../utils/qrPayload';
 import { useTema } from '../theme/ThemeContext';
+import { contar } from '../utils/cantidad';
 import { Evaluacion } from '../types';
 
 interface Props {
@@ -54,7 +55,7 @@ export function EvaluacionesQrModal({ visible, evaluaciones, onCerrar }: Props) 
                 <QrGrande value={qrData} />
               </View>
               <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center' }}>
-                {evaluaciones.length} evaluación{evaluaciones.length !== 1 ? 'es' : ''}
+                {contar(evaluaciones.length, 'evaluación', 'evaluaciones')}
               </Text>
             </>
           )}

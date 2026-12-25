@@ -1,3 +1,4 @@
+import { repararConfig } from './configImport';
 import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
 import { AppState, Perfil, PerfilesMeta } from '../types';
@@ -19,6 +20,28 @@ export function recortarNombre(nombre: string): string {
 
 type ConMarca = { id: string; tutorial?: boolean };
 /** Perfiles del usuario: sin el del tutorial. */
+/** Hay otro perfil propio con ese nombre (sin mirar mayúsculas ni tildes). */
+export function nombreRepetido(nombre: string, ps: (ConMarca & { id: string; nombre: string })[], salvo?: string): boolean {
+  const igual = (s: string) => recortarNombre(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return ps.some(p => !p.tutorial && p.id !== salvo && igual(p.nombre) === igual(nombre));
+}
+
+/** El nombre, o "Nombre 2", "Nombre 3"… si ya hay un perfil que se llama así. */
+export function nombreLibre(nombre: string, ps: (ConMarca & { id: string; nombre: string })[], salvo?: string): string {
+  const base = recortarNombre(nombre);
+  let libre = base;
+  for (let n = 2; nombreRepetido(libre, ps, salvo); n++) {
+    const fin = ` ${n}`;
+    let corto = '';
+    for (const letra of base) {
+      if (corto.length + letra.length + fin.length > MAX_NOMBRE) break;
+      corto += letra;
+    }
+    libre = corto.trim() + fin;
+  }
+  return libre;
+}
+
 export const perfilesPropios = <T extends ConMarca>(ps: T[]): T[] => ps.filter(p => !p.tutorial);
 /** Para el selector: los propios, más el del tutorial solo mientras se está en él. */
 export const perfilesALaVista = <T extends ConMarca>(ps: T[], activoId: string): T[] =>
@@ -92,7 +115,8 @@ function interpretarEstado(raw: string): AppState | null {
     if (!e || typeof e !== 'object' || !Array.isArray(e.materias)) return null;
     const materias = repararMaterias(e.materias);
     if (!materias) return null;
-    return materias === e.materias ? (e as AppState) : { ...e, materias };
+    const config = repararConfig(e.config);
+    return materias === e.materias && config === e.config ? (e as AppState) : { ...e, materias, config };
   } catch {
     return null;
   }

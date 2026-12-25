@@ -2,6 +2,7 @@
  * Lógica pura del SelectorHorario (selector de hora D, plan_selector_hora_D.md).
  * Minutos desde 00:00; paso de 15; fin máximo 24:00 (1440); nada da la vuelta.
  */
+import { unirConY } from './texto';
 import { BloqueHorario, Materia } from '../types';
 
 export const PASO_MIN = 15;
@@ -36,7 +37,7 @@ export function moverInicio(inicio: number, fin: number, delta: number): { inici
 
 /** Cambia solo el fin (respeta la duración mínima y el fin del día). */
 export function moverFin(inicio: number, fin: number, delta: number): { inicio: number; fin: number } {
-  return { inicio, fin: limitar(redondear15(fin + delta), inicio + DURACION_MIN, FIN_DIA) };
+  return { inicio, fin: limitar(redondear15(fin + delta), Math.min(FIN_DIA, inicio + DURACION_MIN), FIN_DIA) };
 }
 
 /** Suma minutos exactos al inicio, al fin o a los dos, sin redondear: 08:50 sigue siendo 08:50. */
@@ -107,14 +108,11 @@ export function horariosSugeridos(
 }
 
 /** "Lun y Jue", "Lun, Mar y Jue" */
-export function unirConY(partes: string[]): string {
-  if (partes.length <= 1) return partes.join('');
-  return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
-}
+export { unirConY };
 
 /**
- * Horarios ocupados ese día por bloques y evaluaciones de las materias en curso,
- * sin el que se está editando. Una evaluación sin fin ocupa 1 h (como en la grilla).
+ * Horarios ocupados ese día por los bloques de las materias en curso y las evaluaciones de todas
+ * (el examen de una que ya no se cursa también ocupa), sin el que se está editando. Una evaluación sin fin ocupa 1 h (como en la grilla).
  */
 export function horariosOcupados(
   materias: Pick<Materia, 'cursando' | 'bloques' | 'evaluaciones'>[],
@@ -124,8 +122,7 @@ export function horariosOcupados(
   if (!fecha) return [];
   const r: { inicio: number; fin: number }[] = [];
   for (const m of materias) {
-    if (!m.cursando) continue;
-    for (const b of m.bloques ?? []) {
+    for (const b of m.cursando ? m.bloques ?? [] : []) {
       if (b.fecha === fecha && b.id !== excluirId) r.push({ inicio: b.horaInicio, fin: b.horaFin });
     }
     for (const ev of m.evaluaciones ?? []) {
@@ -142,4 +139,20 @@ export function horariosOcupados(
 
 export function seSuperpone(inicio: number, fin: number, ocupados: { inicio: number; fin: number }[]): boolean {
   return ocupados.some(o => inicio < o.fin && fin > o.inicio);
+}
+
+/** Qué se agarra al tocar la línea de tiempo: un borde (44 px de zona táctil), el bloque o nada. */
+export function zonaToque(min: number, inicio: number, fin: number, pxMin: number): 'inicio' | 'fin' | 'cuerpo' | 'afuera' {
+  const afuera = 22 / pxMin;
+  // Hacia adentro, un borde toma como mucho un tercio: si no, un bloque corto era todo borde y no se podía mover.
+  const adentro = Math.min(afuera, (fin - inicio) / 3);
+  if (min >= inicio - afuera && min <= inicio + adentro) return 'inicio';
+  if (min >= fin - adentro && min <= fin + afuera) return 'fin';
+  return min > inicio && min < fin ? 'cuerpo' : 'afuera';
+}
+
+/** Alto del borde para estirar un bloque de la grilla, dejando siempre lugar para moverlo desde el medio. */
+export function altoAsa(altoBloque: number, lado: 'arriba' | 'abajo'): number {
+  if (lado === 'arriba' && altoBloque < 32) return 0; // muy corto: se estira solo desde abajo
+  return Math.min(16, Math.floor(altoBloque / 3));
 }

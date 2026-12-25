@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import { estadoAsistencia, COLOR_ASISTENCIA } from '../utils/asistencia';
+import { formatearDecimal, parsearDecimal, textoConTope } from '../utils/decimal';
 import { CampoNumerico } from './CampoNumerico';
+import { estadoA11y } from '../utils/estadoA11y';
+import { legibleSobre } from '../theme/contraste';
 
 interface Props {
   label: string;
@@ -30,9 +33,10 @@ const LIMITE_MAXIMO = 99;
 export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'numero', onCambiarModo, asistenciaMin, onCambiarAsistenciaMin, totalClases = 0 }: Props) {
   const tema = useTema();
   const porcentaje = modo === 'porcentaje';
-  const [textoPct, setTextoPct] = useState<string>(asistenciaMin !== undefined ? String(asistenciaMin) : '');
+  const [textoPct, setTextoPct] = useState<string>(asistenciaMin !== undefined ? formatearDecimal(asistenciaMin) : '');
   const est = estadoAsistencia(faltas, max);
   const color = COLOR_ASISTENCIA[est.color];
+  const colorTexto = legibleSobre(color, tema.tarjeta, 4.5);
   const plural = (n: number) => (n === 1 ? 'falta' : 'faltas');
 
   const boton = (texto: string, onPress: () => void, deshabilitado: boolean, a11y: string) => (
@@ -41,7 +45,7 @@ export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'nu
       disabled={deshabilitado}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      accessibilityState={{ disabled: deshabilitado }}
+      {...estadoA11y({ disabled: deshabilitado })}
       style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fondo, opacity: deshabilitado ? 0.4 : 1 }}
     >
       <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700' }}>{texto}</Text>
@@ -55,13 +59,13 @@ export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'nu
         {est.restantes === null ? (
           <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Sin límite</Text>
         ) : est.sinFaltasRestantes && est.restantes >= 0 ? (
-          <Text style={{ color: '#F44336', fontSize: 13, fontWeight: '700' }}>No podés faltar más</Text>
+          <Text style={{ color: colorTexto, fontSize: 13, fontWeight: '700' }}>No podés faltar más</Text>
         ) : est.restantes >= 0 ? (
-          <Text style={{ color, fontSize: 13 }}>
+          <Text style={{ color: colorTexto, fontSize: 13 }}>
             te {est.restantes === 1 ? 'queda' : 'quedan'} <Text style={{ fontWeight: '800', fontSize: 15 }}>{est.restantes}</Text>
           </Text>
         ) : (
-          <Text style={{ color, fontSize: 13, fontWeight: '700' }}>te pasaste por {-est.restantes}</Text>
+          <Text style={{ color: colorTexto, fontSize: 13, fontWeight: '700' }}>te pasaste por {-est.restantes}</Text>
         )}
       </View>
 
@@ -74,10 +78,10 @@ export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'nu
                 key={valor}
                 onPress={() => { if (!sel) onCambiarModo(valor); }}
                 accessibilityRole="button"
-                accessibilityState={{ selected: sel }}
+                {...estadoA11y({ selected: sel })}
                 style={{ flex: 1, paddingVertical: 6, borderRadius: 6, alignItems: 'center', backgroundColor: sel ? (tema.acentoFondo ?? tema.acento) : tema.fondo }}
               >
-                <Text style={{ color: sel ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{etiqueta}</Text>
+                <Text style={{ color: sel ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }}>{etiqueta}</Text>
               </TouchableOpacity>
             );
           })}
@@ -93,12 +97,12 @@ export function MedidorAsistencia({ label, faltas, max, onCambiarMax, modo = 'nu
               min={0}
               max={100}
               paso={5}
+              decimal
               placeholder="Ej: 75"
               onTexto={v => {
-                const n = parseInt(v, 10);
-                setTextoPct(n > 100 ? '100' : v);
-                if (v.trim() === '') onCambiarAsistenciaMin(undefined);
-                else if (!isNaN(n)) onCambiarAsistenciaMin(Math.max(0, Math.min(100, n)));
+                const texto = textoConTope(v, 2, 100);
+                setTextoPct(texto);
+                onCambiarAsistenciaMin(parsearDecimal(texto) ?? undefined);
               }}
             />
           </View>

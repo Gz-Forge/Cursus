@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { materiasTxt } from '../utils/cantidad';
 import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { useNavigation } from '@react-navigation/native';
 import { useTemaPantalla } from '../utils/useFondoPantalla';
@@ -15,6 +16,8 @@ import { borrarCopia, borrarTodasLasCopias, copiaManual, leerCopiaInterna, resta
 import { formatearTamano } from '../utils/exportPayload';
 import { formatearFechaHora } from '../utils/fecha';
 import { isTauri } from '../utils/platform';
+import { estadoA11y } from '../utils/estadoA11y';
+import { ConTeclado } from '../components/ConTeclado';
 
 const UBICACION = Platform.OS === 'ios'
   ? 'En este iPhone, en la app Archivos → En mi iPhone → Cursus → Copias.'
@@ -123,7 +126,7 @@ export function CopiasScreen() {
     showConfirm(
       perfil ? `¿Restaurar "${perfil.nombre}"?` : '¿Restaurar toda la copia?',
       (perfil
-        ? `Ese perfil vuelve a como estaba, con ${perfil.materias.length} materias. Los otros no cambian.`
+        ? `Ese perfil vuelve a como estaba, con ${materiasTxt(perfil.materias.length)}. Los otros no cambian.`
         : `Quedan solo los perfiles de la copia: ${archivo.perfiles.map(p => p.nombre).join(', ')}.`)
         + ' Antes guardamos una copia de lo que tenés ahora.',
       async () => {
@@ -161,22 +164,23 @@ export function CopiasScreen() {
       padding: 13, borderRadius: 10, alignItems: 'center', marginBottom: 8, opacity: ocupado ? 0.5 : 1,
       borderWidth: 1, borderColor: principal ? acento : tema.borde, backgroundColor: principal ? acento : tema.tarjeta,
     }}>
-      <Text style={{ color: principal ? '#fff' : tema.texto, fontWeight: '700', fontSize: 14 }}>{t}</Text>
+      <Text style={{ color: principal ? tema.sobreAcento : tema.texto, fontWeight: '700', fontSize: 14 }}>{t}</Text>
     </TouchableOpacity>
   );
   const chip = (t: string, activo: boolean, onPress: () => void) => (
-    <TouchableOpacity key={t} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: activo }} style={{
+    <TouchableOpacity key={t} onPress={onPress} accessibilityRole="radio" {...estadoA11y({ checked: activo })} style={{
       paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1,
       borderColor: activo ? acento : tema.borde, backgroundColor: activo ? acento : tema.tarjeta,
     }}>
-      <Text style={{ color: activo ? '#fff' : tema.texto, fontSize: 13 }}>{t}</Text>
+      <Text style={{ color: activo ? tema.sobreAcento : tema.texto, fontSize: 13 }}>{t}</Text>
     </TouchableOpacity>
   );
   const ultima = copias?.find(c => c.sana);
   const archivoAbierto = abierta?.archivo ?? null;
 
   return (
-    <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: tema.fondo }} contentContainerStyle={{ padding: 16, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+    <ConTeclado>
+    <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={{ flex: 1, backgroundColor: tema.fondo }} contentContainerStyle={{ padding: 16, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
       <Text style={{ color: tema.texto, fontSize: 15 }}>
         {copias === null ? 'Buscando copias…' : ultima ? `Última copia: ${formatearFechaHora(ultima.fecha)}` : 'Todavía no hay copias'}
       </Text>
@@ -225,17 +229,17 @@ export function CopiasScreen() {
       {copias?.map(c => (
         <View key={c.id} style={{ backgroundColor: tema.tarjeta, borderWidth: 1, borderColor: tema.borde, borderRadius: 12, padding: 14, marginBottom: 8 }}>
           <TouchableOpacity onPress={() => abrir(c)} disabled={ocupado} accessibilityRole="button"
-            accessibilityState={{ expanded: abierta?.id === c.id }}>
+            {...estadoA11y({ expanded: abierta?.id === c.id })}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14 }}>{formatearFechaHora(c.fecha)}</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 13, marginTop: 2 }}>
-              {c.sana ? `${TEXTO_MOTIVO[c.motivo]} · ${c.materias} materias · ${formatearTamano(c.caracteres)}` : 'Dañada: no se puede restaurar'}
+              {c.sana ? `${TEXTO_MOTIVO[c.motivo]} · ${materiasTxt(c.materias)} · ${formatearTamano(c.caracteres)}` : 'Dañada: no se puede restaurar'}
             </Text>
           </TouchableOpacity>
           {abierta?.id === c.id && (
             <View style={{ marginTop: 12 }}>
               {archivoAbierto && boton('Restaurar todo', () => restaurar(archivoAbierto), true)}
               {archivoAbierto?.perfiles.map(p => (
-                <View key={p.id}>{boton(`Solo "${p.nombre}" (${p.materias.length} materias)`, () => restaurar(archivoAbierto, p))}</View>
+                <View key={p.id}>{boton(`Solo "${p.nombre}" (${materiasTxt(p.materias.length)})`, () => restaurar(archivoAbierto, p))}</View>
               ))}
               {botonBorrar('Borrar esta copia', () => confirmarBorrarUna(c))}
             </View>
@@ -247,5 +251,6 @@ export function CopiasScreen() {
       {boton('Exportar eligiendo qué incluir', () => navigation.navigate('ImportarExportar', { tab: 'exportar' }))}
       {(copias?.length ?? 0) > 0 && <View style={{ marginTop: 16 }}>{botonBorrar('Borrar todas las copias', confirmarBorrarTodas)}</View>}
     </ScrollView>
+    </ConTeclado>
   );
 }

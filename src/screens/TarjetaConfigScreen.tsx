@@ -8,6 +8,8 @@ import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { MateriaCard } from '../components/MateriaCard';
 import { Materia } from '../types';
+import { estadoA11y } from '../utils/estadoA11y';
+import { rielApagado, textoSobre } from '../theme/contraste';
 
 type SegOpt<T extends string> = { valor: T; label: string };
 
@@ -19,12 +21,13 @@ function Segmentado<T extends string>({
     <View style={{ flexDirection: 'row', backgroundColor: tema.tarjeta, borderRadius: 8, overflow: 'hidden', marginBottom: 14 }}>
       {opciones.map(o => (
         <TouchableOpacity
+          accessibilityRole="button" {...estadoA11y({ selected: valor === o.valor })}
           key={o.valor}
           onPress={() => onChange(o.valor)}
           style={{ flex: 1, paddingVertical: 9, alignItems: 'center',
-            backgroundColor: valor === o.valor ? tema.acento : 'transparent' }}
+            backgroundColor: valor === o.valor ? (tema.acentoFondo ?? tema.acento) : 'transparent' }}
         >
-          <Text style={{ color: valor === o.valor ? '#fff' : tema.textoSecundario, fontSize: 13, fontWeight: '600' }}>
+          <Text style={{ color: valor === o.valor ? tema.sobreAcento : tema.textoSecundario, fontSize: 13, fontWeight: '600' }}>
             {o.label}
           </Text>
         </TouchableOpacity>
@@ -46,13 +49,13 @@ function ToggleFila({ label, valor, onChange, descripcion }: {
       <TouchableOpacity
         accessibilityRole="switch"
         accessibilityLabel={label}
-        accessibilityState={{ checked: valor }}
+        {...estadoA11y({ checked: valor })}
         onPress={() => onChange(!valor)}
         style={{ width: 50, height: 28, borderRadius: 14,
-          backgroundColor: valor ? tema.acento : tema.borde,
+          backgroundColor: valor ? tema.acento : rielApagado(tema.borde),
           justifyContent: 'center', paddingHorizontal: 3 }}
       >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff',
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: valor ? textoSobre(tema.acento) : '#fff',
           alignSelf: valor ? 'flex-end' : 'flex-start' }} />
       </TouchableOpacity>
     </View>
@@ -85,11 +88,12 @@ export function TarjetaConfigScreen() {
   const { height } = useWindowDimensions();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       {/* ── Selector de panel ── */}
       <View ref={ancla('vista-tarjeta')} collapsable={false} style={{ flexDirection: 'row', backgroundColor: tema.fondo, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
         {(['colapsada', 'extendida'] as Panel[]).map(p => (
           <TouchableOpacity
+            accessibilityRole="button" {...estadoA11y({ selected: panel === p })}
             key={p}
             onPress={() => setPanel(p)}
             style={{
@@ -113,12 +117,14 @@ export function TarjetaConfigScreen() {
             <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '600', marginBottom: 2 }}>Vista previa</Text>
             {MATERIAS_EJEMPLO.map(m => (
               <MateriaCard
-                key={m.id}
+                key={`${m.id}-${panel}`}
+                abiertaAlInicio={panel === 'extendida'}
                 materia={m}
                 todasLasMaterias={MATERIAS_EJEMPLO}
                 config={config}
                 onEditar={() => {}}
-                mostrarToggleCursando={false}
+                onToggleCursando={() => {}}
+                mostrarToggleCursando={config.tarjetaMostrarToggleCursando ?? true}
               />
             ))}
           </View>

@@ -6,6 +6,7 @@ import { Materia } from '../types';
 import { gruposDuplicados, tituloGrupo, conservarElegidas, conservarTodas } from '../utils/duplicados';
 import { esALaVez, leerGrupos, textoGrupo } from '../utils/previas';
 import { fmtNum } from '../utils/ayudas';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   visible: boolean;
@@ -69,8 +70,7 @@ export function DuplicadosModal({ visible, materias, onAplicar, onCancel }: Prop
                         key={indice}
                         onPress={() => setElegidas(e => ({ ...e, [g.id]: indice }))}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: marcada }}
-                        aria-checked={marcada}
+                        {...estadoA11y({ selected: marcada }, true)}
                         accessibilityLabel={`Opción ${k + 1}: ${m.numero} ${m.nombre}, semestre ${m.semestre}`}
                         style={{
                           flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -105,13 +105,13 @@ export function DuplicadosModal({ visible, materias, onAplicar, onCancel }: Prop
           <TouchableOpacity
             onPress={() => onAplicar(conservarElegidas(materias, elegidas))}
             disabled={!todasElegidas}
-            accessibilityState={{ disabled: !todasElegidas }}
+            {...estadoA11y({ disabled: !todasElegidas })}
             style={{
               marginTop: 8, alignItems: 'center', padding: 12, borderRadius: 8,
               backgroundColor: todasElegidas ? acento : tema.borde,
             }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>
+            <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
               {grupos.length > 1 ? 'Quedarme con las seleccionadas' : 'Quedarme con la seleccionada'}
             </Text>
           </TouchableOpacity>

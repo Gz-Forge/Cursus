@@ -10,7 +10,8 @@ const TIPOS: TipoBloque[] = ['teorica', 'practica', 'parcial', 'otro'];
  */
 export function problemaDeBloque(b: unknown): string | null {
   if (!b || typeof b !== 'object') return 'incompleto';
-  const { fecha, horaInicio, horaFin } = b as Record<string, unknown>;
+  const { fecha, horaInicio: desde, horaFin: hasta } = b as Record<string, unknown>;
+  const [horaInicio, horaFin] = [desde, hasta].map(h => (typeof h === 'number' ? Math.round(h) : h));
   if (typeof fecha !== 'string' || typeof horaInicio !== 'number' || typeof horaFin !== 'number') {
     return 'incompleto — requiere fecha (string), horaInicio y horaFin (number)';
   }
@@ -26,13 +27,13 @@ export function problemaDeBloque(b: unknown): string | null {
 export function leerBloque(b: unknown, idSiFalta: string): BloqueHorario | null {
   if (problemaDeBloque(b) !== null) return null;
   const x = b as Record<string, any>;
-  const salon = typeof x.salon === 'string' ? x.salon.trim() : '';
+  const salon = typeof x.salon === 'string' ? x.salon.trim().slice(0, 100) : '';
   const descripcion = typeof x.descripcion === 'string' ? x.descripcion.trim().slice(0, 150) : '';
   return {
     id: typeof x.id === 'string' && x.id ? x.id : idSiFalta,
     fecha: x.fecha,
-    horaInicio: x.horaInicio,
-    horaFin: Math.min(MINUTOS_DIA, x.horaFin),
+    horaInicio: Math.round(x.horaInicio),
+    horaFin: Math.min(MINUTOS_DIA, Math.round(x.horaFin)),
     tipo: TIPOS.includes(x.tipo) ? x.tipo : 'otro',
     ...(salon ? { salon } : {}),
     ...(descripcion ? { descripcion } : {}),

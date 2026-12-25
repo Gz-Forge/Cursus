@@ -91,9 +91,9 @@ export function AvisoRequisitosModal({ faltantes, labelCursando, onCancelar, onM
             <TouchableOpacity
               onPress={onMarcarIgual}
               accessibilityRole="button"
-              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: tema.acento }}
+              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: (tema.acentoFondo ?? tema.acento) }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Marcar igual</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Marcar igual</Text>
             </TouchableOpacity>
           </View>
         </View>

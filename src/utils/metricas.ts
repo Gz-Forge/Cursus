@@ -1,6 +1,7 @@
 /**
  * Cálculos puros de Métricas (versión 1.6.5), separados de la pantalla para poder testearlos.
  */
+import { formatearDecimal } from './decimal';
 
 export interface BarraNota<T> {
   /** Nota (modo exacta) o piso del rango (modo rangos), en la escala de la carrera. */
@@ -12,6 +13,9 @@ export interface BarraNota<T> {
 
 /** Más que la nota máxima que se puede poner en Ajustes (1000). */
 const MAX_COLUMNAS = 1001;
+
+/** Cada cuánto va una barra. Con una escala chica, de a 1 entraban dos barras y la última pasaba del máximo. */
+export const pasoDeNotas = (notaMaxima: number): number => (notaMaxima >= 3 ? 1 : notaMaxima > 1 ? 0.5 : 0.1);
 
 /**
  * Barras de "Notas obtenidas".
@@ -33,22 +37,24 @@ export function barrasNotasObtenidas<T>(
   const fn = modo === 'rangos'
     ? Math.floor
     : redondeo === 'abajo' ? Math.floor : redondeo === 'arriba' ? Math.ceil : Math.round;
+  const paso = pasoDeNotas(notaMaxima);
   const mapa = new Map<number, T[]>();
   // La nota se guarda en % y al volver a la escala un 8 puede dar 7,999999999999998.
   const limpio = (v: number) => Math.round(v * 1e6) / 1e6;
   for (const { valor, item } of notas) {
-    let k = fn(limpio(valor));
+    let k = fn(limpio(valor / paso));
     // En rangos, la nota máxima exacta cae en el último rango (11-12, no 12-13)
-    if (modo === 'rangos' && k >= notaMaxima) k = Math.max(0, Math.ceil(notaMaxima) - 1);
+    if (modo === 'rangos' && k >= limpio(notaMaxima / paso)) k = Math.max(0, Math.ceil(limpio(notaMaxima / paso)) - 1);
     mapa.set(k, [...(mapa.get(k) ?? []), item]);
   }
-  const etiqueta = (k: number) => (modo === 'rangos' ? `${k}-${k + 1}` : String(k));
+  const enTexto = (k: number) => formatearDecimal(k * paso);
+  const etiqueta = (k: number) => (modo === 'rangos' ? `${enTexto(k)}-${enTexto(k + 1)}` : enTexto(k));
   // Con máximo 7,5 redondeado a 8 hace falta la columna del 8. El tope evita colgar la app con un máximo absurdo.
-  const columnas = Math.min(MAX_COLUMNAS, modo === 'rangos' ? Math.ceil(notaMaxima) : fn(limpio(notaMaxima)) + 1);
+  const columnas = Math.min(MAX_COLUMNAS, modo === 'rangos' ? Math.ceil(limpio(notaMaxima / paso)) : fn(limpio(notaMaxima / paso)) + 1);
   const claves = eje === 'completo'
     ? Array.from({ length: columnas }, (_, i) => i)
     : [...mapa.keys()].sort((a, b) => a - b);
-  return claves.map(k => ({ clave: k, label: etiqueta(k), cantidad: mapa.get(k)?.length ?? 0, items: mapa.get(k) ?? [] }));
+  return claves.map(k => ({ clave: limpio(k * paso), label: etiqueta(k), cantidad: mapa.get(k)?.length ?? 0, items: mapa.get(k) ?? [] }));
 }
 
 /** Promedio ponderado por créditos. Si ninguna suma créditos, el promedio común. null sin notas. */
@@ -64,15 +70,14 @@ export type ZonaNota = 'exonerado' | 'aprobado' | 'debajo';
 
 /**
  * Punto 108 con eje "con datos": en qué zona cae una barra, para pintarla.
- * `clave` es la nota (exacta) o el piso del rango (rangos); en rangos se usa el
- * punto medio del rango para decidir.
+ * `nota` es la nota real en la escala, sin redondear a la barra.
  */
 export function zonaBarra(
-  clave: number,
-  modo: 'exacta' | 'rangos',
+  nota: number,
   umbrales: { aprobacion: number; exoneracion: number; usarAprobado: boolean },
 ): ZonaNota {
-  const v = modo === 'rangos' ? clave + 0.5 : clave;
+  // La nota se guarda en % y al volver a la escala un 6 puede dar 5,999999999999999.
+  const v = Math.round(nota * 1e6) / 1e6;
   if (v >= umbrales.exoneracion) return 'exonerado';
   if (umbrales.usarAprobado && v >= umbrales.aprobacion) return 'aprobado';
   return 'debajo';
@@ -84,9 +89,9 @@ export function zonaBarra(
  * - exacta: la columna k está centrada en la nota k → (nota + 0,5) / cantidad.
  * - rangos: la columna k cubre [k, k+1) → nota / cantidad.
  */
-export function fraccionNota(nota: number, modo: 'exacta' | 'rangos', cantidad: number): number {
+export function fraccionNota(nota: number, modo: 'exacta' | 'rangos', cantidad: number, paso = 1): number {
   const n = Math.max(1, cantidad);
-  const f = modo === 'rangos' ? nota / n : (nota + 0.5) / n;
+  const f = modo === 'rangos' ? nota / paso / n : (nota / paso + 0.5) / n;
   return Math.max(0, Math.min(1, f));
 }
 

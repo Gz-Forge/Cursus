@@ -10,6 +10,7 @@ import {
   claveMeta,
   clavePerfil,
   recortarNombre,
+  nombreLibre,
   hayLugarParaPerfil,
   perfilesPropios,
 } from '../utils/perfiles';
@@ -20,6 +21,7 @@ import { migrarTemas } from '../theme/temasGuardados';
 import { registrarUso } from '../utils/oportunidades';
 import { crearGuardador } from '../utils/guardador';
 import { restaurarMateria } from '../utils/deshacer';
+import { showAviso } from '../utils/avisos';
 
 export const CONFIG_DEFAULT: Config = {
   tema: 'oscuro',
@@ -143,6 +145,16 @@ function configDeEstado(estado: AppState): { config: Config; migrada: boolean; m
   };
 }
 
+let ultimaAccion: Promise<unknown> = Promise.resolve();
+/** Las acciones sobre la lista de perfiles van de a una: cada una la lee y la escribe entera. */
+function enFila<A extends unknown[]>(accion: (...a: A) => Promise<void>): (...a: A) => Promise<void> {
+  return (...a) => {
+    const turno = ultimaAccion.then(() => accion(...a));
+    ultimaAccion = turno.catch(() => {});
+    return turno;
+  };
+}
+
 /** Fecha de hoy 'YYYY-MM-DD' en hora local. */
 function hoyLocalIso(): string {
   const d = new Date();
@@ -248,14 +260,14 @@ export const useStore = create<Store>((set, get) => ({
 
     const borrada = materias.find(m => m.id === id && m.numero === numero);
     return () => {
-      const ahora = get();
-      if (!borrada || ahora.perfilActivoId !== perfilActivoId) return;
-      // Si nada cambió desde entonces, vuelve todo exactamente igual.
-      const restauradas = ahora.materias === nuevas
-        ? materias
-        : ajustarFechasPlazo(restaurarMateria(ahora.materias, materias, borrada), ahora.config);
-      set({ materias: restauradas });
-      guardador.encolar(perfilActivoId, { materias: restauradas, config: ahora.config });
+      if (!borrada) return;
+      void modificarPerfil(perfilActivoId, ahora => (ahora.materias.some(m => m.id === borrada.id) ? null : {
+        config: ahora.config,
+        // Si nada cambió desde entonces, vuelve todo exactamente igual.
+        materias: ahora.materias === nuevas
+          ? materias
+          : ajustarFechasPlazo(restaurarMateria(ahora.materias, materias, borrada), ahora.config),
+      }));
     };
   },
 
@@ -292,13 +304,14 @@ export const useStore = create<Store>((set, get) => ({
     );
   },
 
-  cambiarPerfil: async (id) => {
+  cambiarPerfil: enFila(async (id: string) => {
     const { perfilActivoId } = get();
     if (id === perfilActivoId) return;
     if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     // No se persiste el perfil activo aquí: cada mutación (guardarMateria, eliminarMateria,
     // actualizarConfig) ya persiste al storage inmediatamente. Un save redundante aquí
     // compite en escritura async con esas mutaciones (race condition R3-06).
+    if (!(await cargarMeta()).perfiles.some(p => p.id === id)) return; // se borró mientras esperaba
     const estado = await cargarPerfilEstado(id);
     const { config, migrada, materias: materiasMigradas } = configDeEstado(estado);
     if (migrada) {
@@ -311,20 +324,22 @@ export const useStore = create<Store>((set, get) => ({
       config,
       perfilActivoId: id,
     });
-  },
+  }),
 
-  crearPerfil: async (nombre, extra) => {
+  crearPerfil: enFila(async (nombre: string, extra?: Pick<Perfil, 'tutorial'>) => {
     if (!(await guardador.vaciar())) throw new Error('Hay cambios sin guardar');
     const meta = await cargarMeta();
     if (!extra?.tutorial && !hayLugarParaPerfil(meta.perfiles)) return;
-    const id = `p${Date.now()}`;
+    let n = Date.now();
+    while (meta.perfiles.some(p => p.id === `p${n}`)) n++;
+    const id = `p${n}`;
     const nuevoEstado: AppState = { materias: [], config: CONFIG_DEFAULT };
     // guardar estado actual antes de cambiar
     await guardarPerfilEstado(get().perfilActivoId, { materias: get().materias, config: get().config }, { marcarModificado: false });
     await guardarPerfilEstado(id, nuevoEstado);
     const nuevaMeta: PerfilesMeta = {
       activoId: id,
-      perfiles: [...meta.perfiles, { id, nombre: recortarNombre(nombre), ...extra }],
+      perfiles: [...meta.perfiles, { id, nombre: extra?.tutorial ? recortarNombre(nombre) : nombreLibre(nombre, meta.perfiles), ...extra }],
     };
     await guardarMeta(nuevaMeta);
     set({
@@ -333,21 +348,21 @@ export const useStore = create<Store>((set, get) => ({
       perfilActivoId: id,
       perfiles: nuevaMeta.perfiles,
     });
-  },
+  }),
 
-  renombrarPerfil: async (id, nombre) => {
+  renombrarPerfil: enFila(async (id: string, nombre: string) => {
     const meta = await cargarMeta();
     const nuevaMeta = {
       ...meta,
       perfiles: meta.perfiles.map(p =>
-        p.id === id ? { ...p, nombre: recortarNombre(nombre) } : p,
+        p.id === id ? { ...p, nombre: nombreLibre(nombre, meta.perfiles, id) } : p,
       ),
     };
     await guardarMeta(nuevaMeta);
     set({ perfiles: nuevaMeta.perfiles });
-  },
+  }),
 
-  eliminarPerfil: async (id) => {
+  eliminarPerfil: enFila(async (id: string) => {
     const meta = await cargarMeta();
     const borrado = meta.perfiles.find(p => p.id === id);
     if (!borrado) return;
@@ -355,11 +370,13 @@ export const useStore = create<Store>((set, get) => ({
     if (!borrado.tutorial && perfilesPropios(meta.perfiles).length <= 1) return;
     await guardador.vaciar();
     const nuevosPerfiles = meta.perfiles.filter(p => p.id !== id);
+    // Con dos pestañas, el perfil en uso acá puede no ser el último que se guardó como activo.
+    const enUso = get().perfilActivoId === id;
     const nuevoActivoId =
-      meta.activoId === id ? (perfilesPropios(nuevosPerfiles)[0] ?? nuevosPerfiles[0]).id : meta.activoId;
+      nuevosPerfiles.some(p => p.id === meta.activoId) ? meta.activoId : (perfilesPropios(nuevosPerfiles)[0] ?? nuevosPerfiles[0]).id;
     const nuevaMeta: PerfilesMeta = { activoId: nuevoActivoId, perfiles: nuevosPerfiles };
     // El que queda en uso se lee antes de borrar: si falla, no se borró nada.
-    const siguiente = meta.activoId === id ? configDeEstado(await cargarPerfilEstado(nuevoActivoId)) : null;
+    const siguiente = enUso ? configDeEstado(await cargarPerfilEstado(nuevoActivoId)) : null;
     guardador.olvidar(id);
     await eliminarPerfilEstado(id);
     await guardarMeta(nuevaMeta);
@@ -377,8 +394,37 @@ export const useStore = create<Store>((set, get) => ({
     } else {
       set({ perfiles: nuevosPerfiles });
     }
-  },
+  }),
 }));
+
+/**
+ * Cambia los datos de un perfil, esté en uso o no: "Deshacer" puede tocarse después de cambiar de perfil.
+ * `cambiar` devuelve null si no hay nada que hacer. Con otro perfil en uso, avisa dónde quedó el cambio.
+ */
+export async function modificarPerfil(id: string, cambiar: (estado: AppState) => AppState | null): Promise<void> {
+  const enUso = (): boolean => {
+    const { perfilActivoId, materias, config } = useStore.getState();
+    if (perfilActivoId !== id) return false;
+    const nuevo = cambiar({ materias, config });
+    if (nuevo) {
+      useStore.setState(nuevo);
+      guardador.encolar(id, nuevo);
+    }
+    return true;
+  };
+  if (enUso()) return;
+  const perfil = (await cargarMeta()).perfiles.find(p => p.id === id);
+  if (!perfil) {
+    showAviso('No se pudo deshacer', 'Ese perfil ya no existe.');
+    return;
+  }
+  const { materias, config } = configDeEstado(await cargarPerfilEstado(id));
+  if (enUso()) return; // mientras se leía, se volvió a ese perfil
+  const nuevo = cambiar({ materias, config });
+  if (!nuevo) return;
+  await guardarPerfilEstado(id, nuevo);
+  showAviso(`Recuperado en "${perfil.nombre}"`, '');
+}
 
 // re-export type helper
 type PerfilesMeta = import('../types').PerfilesMeta;

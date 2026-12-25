@@ -1,5 +1,7 @@
 import { Config, Materia } from '../types';
 import { obtenerNotaFinal } from './calculos';
+import { sinRuido } from './decimal';
+import { pasoDeNotas } from './metricas';
 
 /** Número con coma decimal y como mucho `dec` decimales: 6.6 → "6,6", 12 → "12". */
 export function fmtNum(n: number, dec = 2): string {
@@ -9,7 +11,9 @@ export function fmtNum(n: number, dec = 2): string {
 
 /** "55% (6,6 / 12)" */
 function umbral(pct: number, notaMaxima: number): string {
-  return `${fmtNum(pct)}% (${fmtNum((pct / 100) * notaMaxima)} / ${fmtNum(notaMaxima)})`;
+  // Hacia arriba: es un mínimo, y 1,27 de 1,5 no llega al 85%.
+  const nota = Math.ceil(pct * notaMaxima - 1e-6) / 100;
+  return `${fmtNum(pct)}% (${fmtNum(nota)} / ${fmtNum(notaMaxima)})`;
 }
 
 /** Punto 63: explica en palabras qué significa "Esta nota es de examen", con los valores de la config. */
@@ -32,19 +36,20 @@ export function ejemploRedondeo(
 ): string {
   const fn = redondeo === 'abajo' ? Math.floor : redondeo === 'arriba' ? Math.ceil : Math.round;
   let nombre: string | null = null;
+  const paso = pasoDeNotas(notaMaxima);
   let valor = (notaMaxima * 10.75) / 12;
   for (const m of materias) {
     const n = obtenerNotaFinal(m, config);
     if (n === null) continue;
     const escala = (n / 100) * notaMaxima;
-    if (Math.abs(escala - Math.round(escala)) > 0.001) {
+    if (Math.abs(escala - Math.round(escala / paso) * paso) > 0.001) {
       nombre = m.nombre;
       valor = escala;
       break;
     }
   }
   const origen = nombre ? `${nombre}: ` : 'nota ';
-  return `Ej.: ${origen}${fmtNum(valor)} → ${fmtNum(fn(valor), 0)}`;
+  return `Ej.: ${origen}${fmtNum(valor)} → ${fmtNum(fn(sinRuido(valor / paso)) * paso, paso === 1 ? 0 : 1)}`;
 }
 
 /**

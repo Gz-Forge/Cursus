@@ -1,3 +1,5 @@
+import { textoSobre } from '../theme/contraste';
+import { colorSemestre } from '../theme/sanitizarTema';
 import { useStore } from '../store/useStore';
 import { FondoPantalla, ColoresScreen, ColoresSemestres } from '../types';
 import { temaOscuro, temaClaro, Tema } from '../theme/colors';
@@ -42,6 +44,7 @@ export function useTemaPantalla(pagina: PaginaFondo): Tema {
     case 'config':   overrides = tp.coloresConfig;   break;
   }
   if (!overrides) return base;
+  const fondoBoton = overrides.acentoFondo || base.acentoFondo || overrides.acento || base.acento;
   return {
     ...base,
     ...(overrides.tarjeta         ? { tarjeta:         overrides.tarjeta }         : {}),
@@ -52,6 +55,7 @@ export function useTemaPantalla(pagina: PaginaFondo): Tema {
     ...(overrides.acentoFondo     ? { acentoFondo:     overrides.acentoFondo }     : {}),
     ...(overrides.acentoLineas    ? { acentoLineas:    overrides.acentoLineas }    : {}),
     ...(overrides.acentoGraficos  ? { acentoGraficos:  overrides.acentoGraficos }  : {}),
+    sobreAcento: textoSobre(fondoBoton),
     ...(overrides.borde           ? { borde:           overrides.borde }           : {}),
   };
 }
@@ -69,6 +73,7 @@ export function hexOpacity(pct: number): string {
 export function useColoresSemestres(semNums: number[]): string[] {
   const config = useStore(s => s.config);
 
+  const tema = useTemaPantalla('carrera');
   const basePalette =
     config.tema === 'claro' ? temaClaro.semestres : temaOscuro.semestres;
 
@@ -77,15 +82,6 @@ export function useColoresSemestres(semNums: number[]): string[] {
       ? config.temaPersonalizado?.coloresSemestres
       : undefined;
 
-  if (!cs || cs.modo === 'paleta') {
-    return semNums.map((_, i) => basePalette[i % basePalette.length]);
-  }
-  if (cs.modo === 'unico') {
-    const color = cs.colorUnico ?? basePalette[0];
-    return semNums.map(() => color);
-  }
-  // por_semestre
-  return semNums.map((sem, i) =>
-    cs.porSemestre?.[sem.toString()] ?? basePalette[i % basePalette.length],
-  );
+  // Los de fábrica se ajustan al fondo: el azul oscuro no se leía sobre negro. Los que elige la persona, no.
+  return semNums.map((sem, i) => colorSemestre(cs, sem, i, basePalette, tema.fondo));
 }

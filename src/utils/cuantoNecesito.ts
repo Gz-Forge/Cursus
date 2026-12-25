@@ -106,11 +106,12 @@ export interface AnalisisObjetivo {
   maximo: number;
 }
 
+/** La nota de la materia se calcula con 3 decimales: acá se compara igual, para no decir que no se llega por ruido. */
+const redondo = (n: number) => Math.round(n * 1000) / 1000;
+
 /** Cuánto hay que sacar (fracción de cada evaluación pendiente) para llegar al umbral U (%). */
 export function analizarUmbral(obtenido: number, pesoPendiente: number, U: number): AnalisisObjetivo {
   const maximo = obtenido + pesoPendiente;
-  // La nota de la materia se calcula con 3 decimales: acá se compara igual, para no decir que no se llega por ruido.
-  const redondo = (n: number) => Math.round(n * 1000) / 1000;
   if (redondo(obtenido) >= U) return { tipo: 'asegurado', necesario: 0, maximo };
   if (!(pesoPendiente > 0)) return { tipo: 'imposible', necesario: Infinity, maximo };
   const exacto = (U - obtenido) / pesoPendiente;
@@ -212,8 +213,7 @@ export function completarLoJusto(U: number, obtenido: number, filas: FilaSimulad
   const n = pesoLibre > 0 ? (U - base) / pesoLibre : (U - base <= 0 ? 0 : Infinity);
   const clamp = Math.max(0, Math.min(1, n));
   const valores = filas.map(f => (f.fijo ? f.valor : redondearArriba(clamp, f.item)));
-  // Con tolerancia: 1,0000000001 es el ruido de los decimales, no que falte nota.
-  if (n > 1 + 1e-9) return { valores, estado: 'noSeLlega', maximo: base + pesoLibre };
-  if (n <= 1e-9) return { valores, estado: 'yaLlega' };
+  if (n > 1 + 1e-9 && redondo(base + pesoLibre) < U) return { valores, estado: 'noSeLlega', maximo: base + pesoLibre };
+  if (redondo(base) >= U) return { valores: filas.map(f => (f.fijo ? f.valor : 0)), estado: 'yaLlega' };
   return { valores, estado: 'ok' };
 }

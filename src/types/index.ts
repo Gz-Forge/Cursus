@@ -127,11 +127,13 @@ export interface Materia {
   /** 2.1.0: fecha 'YYYY-MM-DD' desde la que corre el plazo para dar examen. */
   fechaInicioPlazo?: string;
   faltas?: RegistroFalta[];
+  /** 2.2.1: al recursar, desde qué día son las clases de esta cursada ('YYYY-MM-DD'). */
+  clasesDesde?: string;
   historialOportunidades?: UsoOportunidad[]; // 2.0.0: usos de oportunidades de examen (más viejo primero)
   /** 2.2.1: lo que había al marcar "Cursando", para reponerlo si se desmarca sin notas nuevas. */
   antesDeCursar?: {
     oportunidades: number; repuestas: number; notas: string; fechaInicioPlazo?: string;
-    faltas?: RegistroFalta[]; usosAnteriores?: number;
+    faltas?: RegistroFalta[]; usosAnteriores?: number; clasesDesde?: string;
   };
   /** 2.2.1: cuántos usos del historial son de cursadas anteriores (al recursar se reponen las oportunidades). */
   usosAnteriores?: number;

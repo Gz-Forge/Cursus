@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as web from './fileIOWeb';
 import { isTauri } from './platform';
+import { leerTextoTelefono } from './textoArchivo';
 
 async function exportarArchivoNativo(nombre: string, contenido: string): Promise<void> {
   const FileSystem = await import('expo-file-system/legacy');
@@ -24,7 +25,7 @@ async function importarArchivoNativo(): Promise<string | null> {
   });
   if (resultado.canceled) return null;
   const asset = resultado.assets[0];
-  return FileSystem.readAsStringAsync(asset.uri);
+  return leerTextoTelefono(FileSystem.readAsStringAsync, asset.uri);
 }
 
 async function exportarArchivoTauri(nombre: string, contenido: string): Promise<void> {
@@ -40,13 +41,13 @@ async function exportarArchivoTauri(nombre: string, contenido: string): Promise<
 
 async function importarArchivoTauri(): Promise<string | null> {
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const { readTextFile } = await import('@tauri-apps/plugin-fs');
+  const { leerTextoEscritorio } = await import('./textoArchivoEscritorio');
   const ruta = await open({
     multiple: false,
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
   if (!ruta || typeof ruta !== 'string') return null;
-  return readTextFile(ruta);
+  return leerTextoEscritorio(ruta);
 }
 
 export const fileIO = isTauri()

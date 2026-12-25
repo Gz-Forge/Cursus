@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import { View, Text, TouchableOpacity, PanResponder } from 'react-native';
 import { useTema } from '../theme/ThemeContext';
 import {
-  correr, moverRango, moverInicio, moverFin, rangoLinea, fmtMin, fmtDuracion,
+  correr, moverRango, zonaToque, moverInicio, moverFin, rangoLinea, fmtMin, fmtDuracion,
   seSuperpone, unirConY, redondear15, FIN_DIA, HorarioSugerido,
 } from '../utils/horarioSelector';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   inicio: number;
@@ -58,12 +60,8 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
       pistaRef.current?.measureInWindow?.((px: number) => { if (typeof px === 'number') pistaX.current = px; });
       const minToque = a.desde + (g.x0 - pistaX.current) / a.pxMin;
       const finA = a.fin ?? a.inicio;
-      const margen = 22 / a.pxMin; // 44 px de zona táctil en los bordes
-      let zona: Zona = 'cuerpo';
-      if (a.sinFin) zona = 'inicio';
-      else if (Math.abs(minToque - a.inicio) <= margen && minToque < (a.inicio + finA) / 2) zona = 'inicio';
-      else if (Math.abs(minToque - finA) <= margen) zona = 'fin';
-      else if (minToque < a.inicio || minToque > finA) {
+      const toque = a.sinFin ? 'inicio' : zonaToque(minToque, a.inicio, finA, a.pxMin);
+      if (toque === 'afuera') {
         // Tocar afuera del bloque lo lleva ahí (centrado), manteniendo la duración
         const dur = finA - a.inicio;
         const nuevo = moverRango(a.inicio, finA, minToque - dur / 2 - a.inicio);
@@ -71,7 +69,7 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
         arrastre.current = { zona: 'cuerpo', inicio: a.sinFin ? redondear15(minToque) : nuevo.inicio, fin: a.sinFin ? redondear15(minToque) : nuevo.fin };
         return;
       }
-      arrastre.current = { zona, inicio: a.inicio, fin: finA };
+      arrastre.current = { zona: toque, inicio: a.inicio, fin: finA };
     },
     onPanResponderMove: (_e, g) => {
       const a = actual.current;
@@ -115,13 +113,13 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
       key={key}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
+      {...estadoA11y({ selected: activo })}
       style={{
         paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14,
         backgroundColor: activo ? acento : tema.fondo, borderWidth: 1, borderColor: activo ? acento : tema.borde,
       }}
     >
-      <Text style={{ color: activo ? '#fff' : tema.texto, fontSize: 12, fontWeight: activo ? '700' : '500' }}>{texto}</Text>
+      <Text style={{ color: activo ? tema.sobreAcento : tema.texto, fontSize: 12, fontWeight: activo ? '700' : '500' }}>{texto}</Text>
     </TouchableOpacity>
   );
 
@@ -228,7 +226,7 @@ export function SelectorHorario({ inicio, fin, onCambiar, sugeridos = [], ocupad
           </View>
 
           {superpone && (
-            <Text style={{ color: '#FF9800', fontSize: 12, marginTop: 8 }}>
+            <Text style={{ color: naranjaAviso(tema.tarjeta), fontSize: 12, marginTop: 8 }}>
               ⚠ Se superpone con otro bloque de ese día. Podés guardarlo igual.
             </Text>
           )}

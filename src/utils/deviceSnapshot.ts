@@ -1,7 +1,9 @@
 // src/utils/deviceSnapshot.ts
+import { repararConfig } from './configImport';
+import { repararMaterias } from './repararMaterias';
 import LZString from 'lz-string';
 import { Config, Materia } from '../types';
-import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado, perfilesPropios } from './perfiles';
+import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado, nombreLibre, perfilesPropios } from './perfiles';
 import { useStore } from '../store/useStore';
 import { asegurarTemaCoherente } from './configImport';
 
@@ -103,7 +105,7 @@ export async function aplicarPerfilSync(
       await guardarPerfilEstado(nuevoId, { materias: estadoEmisor.materias, config: configFinal });
       await guardarMeta({
         activoId: nuevoId,
-        perfiles: [...meta.perfiles, { id: nuevoId, nombre: perfilEmisor.nombre }],
+        perfiles: [...meta.perfiles, { id: nuevoId, nombre: nombreLibre(perfilEmisor.nombre, meta.perfiles) }],
       });
     } else {
       const estadoActual = await cargarPerfilEstado(target);
@@ -117,7 +119,7 @@ export async function aplicarPerfilSync(
       await guardarMeta({
         ...meta,
         perfiles: meta.perfiles.map(p =>
-          p.id === target ? { ...p, nombre: perfilEmisor.nombre } : p
+          p.id === target ? { ...p, nombre: nombreLibre(perfilEmisor.nombre, meta.perfiles, target) } : p
         ),
       });
     }
@@ -139,14 +141,19 @@ export function descomprimirPayload(compressed: string): DeviceSyncPayload {
     payload.version !== 2 ||
     payload.type !== 'cursus-device-sync' ||
     !Array.isArray(payload.estados) ||
-    !payload.meta
+    !Array.isArray(payload.meta?.perfiles) ||
+    !payload.meta.perfiles.every((p: any) => typeof p?.id === 'string' && typeof p?.nombre === 'string')
   ) {
     throw new Error('Formato de sincronización incompatible. Asegurate de que ambos dispositivos usen la misma versión de Cursus.');
   }
+  // Se guarda encima de un perfil: tiene que poder leerse después.
   for (const e of payload.estados) {
-    if (!e || typeof e.perfilId !== 'string' || !Array.isArray(e.materias) || !e.config) {
+    const materias = Array.isArray(e?.materias) ? repararMaterias(e.materias) : null;
+    if (typeof e?.perfilId !== 'string' || !materias || !e.config) {
       throw new Error('Payload de sincronización contiene un perfil con estructura inválida.');
     }
+    e.materias = materias;
+    e.config = repararConfig(e.config);
   }
   return payload as DeviceSyncPayload;
 }

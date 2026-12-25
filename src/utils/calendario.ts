@@ -52,20 +52,39 @@ export function fechaDeTexto(texto: string): string | null {
   return esIsoValida(iso) ? iso : null;
 }
 
+/** Pone las barras mientras se escribe una fecha: "0102" -> "01/02", "5/1" -> "05/1", "2027-01-05" -> "05/01/2027". */
+export function escribirFechaFiltro(texto: string): string {
+  const n = texto.trim()
+    .replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+    // Una barra después de un solo número lo cierra: borrándola, "5/1" quedaba "51".
+    .replace(/^([1-9])[/.-]/, '0$1/')
+    .replace(/^(\d{2})[/.-]?([1-9])[/.-]/, '$1/0$2/')
+    .replace(/\D/g, '').slice(0, 8);
+  return [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('/');
+}
+
 /**
- * Límites de un filtro escrito como "DD/MM", con el año de `hoy`. Si el final cae antes que el inicio,
+ * Límites de un filtro escrito como "DD/MM", con el año de `hoy`, o "DD/MM/AAAA". Si el final cae antes que el inicio,
  * el rango cruza fin de año: el que está en curso o el próximo. null = sin límite de ese lado.
  */
 export function rangoDeTexto(desde: string, hasta: string, hoy: string): { desde: string | null; hasta: string | null } {
   const leer = (s: string) => {
-    const m = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{0,4}))?$/);
     if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null;
-    return `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return { dia: `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, anio: m[3]?.length === 4 ? +m[3] : null };
   };
-  const d = leer(desde);
-  const h = leer(hasta);
+  const conAnio = [leer(desde), leer(hasta)];
+  const [d, h] = conAnio.map(x => x && x.dia);
+  const [ad, ah] = conAnio.map(x => x && x.anio);
   const anio = parseInt(hoy.slice(0, 4), 10);
   const cruza = d !== null && h !== null && h < d;
+  if (ad || ah) {
+    // Con el año escrito en un solo lado, el otro es el que queda al lado.
+    return {
+      desde: d && `${ad || ah! - (cruza ? 1 : 0)}-${d}`,
+      hasta: h && `${ah || ad! + (cruza ? 1 : 0)}-${h}`,
+    };
+  }
   const enCurso = cruza && hoy <= `${anio}-${h}`;
   return {
     desde: d && `${enCurso ? anio - 1 : anio}-${d}`,

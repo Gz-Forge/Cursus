@@ -24,8 +24,8 @@ export function GuardarAlSalirModal({ visible, nombre, onGuardar, onDescartar, o
             Todavía no guardaste "{nombre.trim()}". Si la descartás, se pierde lo que cargaste.
           </Text>
           <View style={{ gap: 10 }}>
-            <TouchableOpacity onPress={onGuardar} accessibilityRole="button" style={{ ...boton, backgroundColor: tema.acento }}>
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Guardar</Text>
+            <TouchableOpacity onPress={onGuardar} accessibilityRole="button" style={{ ...boton, backgroundColor: (tema.acentoFondo ?? tema.acento) }}>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Guardar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={onSeguir} accessibilityRole="button" style={{ ...boton, borderWidth: 1, borderColor: tema.borde }}>
               <Text style={{ color: tema.texto, fontWeight: '600' }}>Seguir editando</Text>

@@ -10,6 +10,7 @@ import { borrarDeCarpeta, escribirEnCarpeta } from './copiasDestino';
 import {
   PerfilDanadoError, hayLugarParaPerfil, apartarPerfilDanado, borrarDatosApartados, cargarMeta, cargarPerfilEstado,
   eliminarPerfilEstado, guardarMeta, guardarPerfilEstado, perfilesDanados,
+  nombreLibre,
 } from './perfiles';
 import { APP_VERSION } from './novedades';
 
@@ -137,7 +138,7 @@ export function restaurarPerfil(p: PerfilCopia): Promise<'ok' | 'sin_lugar'> {
     guardador.olvidar(p.id);
     await apartarPerfilDanado(p.id);
     await guardarPerfilEstado(p.id, estadoDe(p), { marcarModificado: false });
-    const ficha = { id: p.id, nombre: p.nombre };
+    const ficha = { id: p.id, nombre: nombreLibre(p.nombre, meta.perfiles, p.id) };
     await guardarMeta({
       ...meta,
       perfiles: existe ? meta.perfiles.map(x => (x.id === p.id ? ficha : x)) : [...meta.perfiles, ficha],

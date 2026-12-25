@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { naranjaAviso } from '../theme/contraste';
 import { AccessibilityInfo, Animated, AppState, Keyboard, Platform, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
@@ -11,9 +12,10 @@ import { pasoEn, resumenTemas, temasPorDefecto, ultimaBasica } from './motor';
 import { Caja, dondeEsta, marco, topVentana } from './posicion';
 import {
   abrirVentana, achicar, agregarCapaTutorial, avanzar, cerrarTutorial, cumplirPaso, empezarLeccion, empezarTemas, irALaPantalla,
-  omitirTutorial, prepararTutorial, quitarCapaTutorial, recibirAviso, retroceder, revisarPerfil, revisarRegla,
+  omitirTutorial, prepararTutorial, quitarCapaTutorial, recibirAviso, retroceder, perfilDeVuelta, revisarPerfil, revisarRegla,
   salirDelTutorial, useTutorial,
 } from './estadoTutorial';
+import { estadoA11y } from '../utils/estadoA11y';
 
 const ROJO = '#FF4B4B';
 const VERDE = '#4CC97A';
@@ -173,7 +175,7 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
           <Text
             accessibilityLiveRegion="polite"
             style={{
-              color: '#fff', fontSize: 14, fontWeight: '700', backgroundColor: tema.acentoFondo ?? tema.acento,
+              color: tema.sobreAcento, fontSize: 14, fontWeight: '700', backgroundColor: tema.acentoFondo ?? tema.acento,
               paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, overflow: 'hidden', elevation: 8,
             }}
           >
@@ -186,7 +188,7 @@ function Paso({ paso, enVentana }: { paso: PasoTutorial; enVentana: boolean }) {
           accessibilityRole="button"
           style={{ position: 'absolute', left: 12, top, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, backgroundColor: tema.acentoFondo ?? tema.acento, elevation: 8 }}
         >
-          <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Ver paso {lugar.paso + 1} de {LECCIONES[lugar.leccion].pasos.length}</Text>
+          <Text style={{ color: tema.sobreAcento, fontSize: 14, fontWeight: '700' }}>Ver paso {lugar.paso + 1} de {LECCIONES[lugar.leccion].pasos.length}</Text>
         </TouchableOpacity>
       ) : (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: costado ? Math.max(12, alto - altoVentana - 12) : top, alignItems: costado ? 'flex-start' : 'center', paddingHorizontal: 10 }}>
@@ -278,12 +280,12 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
       <ScrollView bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 2 }}>
       <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 9 }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: hecho ? '#1F8A4C' : (tema.acentoFondo ?? tema.acento) }}>
-          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{hecho ? '✓' : lugar.paso + 1}</Text>
+          <Text style={{ color: hecho ? '#fff' : tema.sobreAcento, fontSize: 13, fontWeight: '700' }}>{hecho ? '✓' : lugar.paso + 1}</Text>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: hecho ? VERDE : tema.texto, fontSize: 15, lineHeight: 21 }}>{texto}</Text>
           {detalle && <Text style={{ color: tema.textoSecundario, fontSize: 13, lineHeight: 18, marginTop: 4 }}>{detalle}</Text>}
-          {ayuda !== '' && !hecho && <Text style={{ color: '#FF9800', fontSize: 13, fontWeight: '600', marginTop: 6 }}>{ayuda}</Text>}
+          {ayuda !== '' && !hecho && <Text style={{ color: naranjaAviso(tema.superficie), fontSize: 13, fontWeight: '600', marginTop: 6 }}>{ayuda}</Text>}
         </View>
       </View>
       </ScrollView>
@@ -297,7 +299,7 @@ function Tarjeta({ paso, hecho, ayuda, llevame }: { paso: PasoTutorial; hecho: b
               accessibilityRole="button"
               style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 9, backgroundColor: tema.acentoFondo ?? tema.acento }}
             >
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{principal.label}</Text>
+              <Text style={{ color: tema.sobreAcento, fontSize: 14, fontWeight: '700' }}>{principal.label}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -320,8 +322,9 @@ function Ventanas() {
   const [temas, setTemas] = useState(() => temasPorDefecto(guardado.hechas));
   // Si la carrera propia ya tiene materias, seguramente también tiene sus ajustes: no se pisan sin querer.
   useEffect(() => {
-    if (ventana !== 'final' || !guardado.origen) return;
-    cargarPerfilEstado(guardado.origen).then(e => { if (e.materias.length > 0) setUsarAjustes(false); }).catch(() => {});
+    const destino = ventana === 'final' ? perfilDeVuelta() : undefined;
+    if (!destino) return;
+    cargarPerfilEstado(destino.id).then(e => { if (e.materias.length > 0) setUsarAjustes(false); }).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrirse
   }, []);
 
@@ -331,14 +334,14 @@ function Ventanas() {
       onPress={onPress}
       disabled={ocupado || !habilitado}
       accessibilityRole="button"
-      accessibilityState={{ disabled: ocupado || !habilitado }}
+      {...estadoA11y({ disabled: ocupado || !habilitado })}
       style={{
         minHeight: 48, justifyContent: 'center', borderRadius: 11, paddingVertical: 10, paddingHorizontal: 14, marginTop: 8, opacity: ocupado || !habilitado ? 0.6 : 1,
         backgroundColor: principal ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
         borderWidth: 1, borderColor: principal ? 'transparent' : tema.borde,
       }}
     >
-      <Text style={{ color: principal ? '#fff' : tema.texto, fontSize: 15, fontWeight: '700', textAlign: detalle ? 'left' : 'center' }}>{label}</Text>
+      <Text style={{ color: principal ? tema.sobreAcento : tema.texto, fontSize: 15, fontWeight: '700', textAlign: detalle ? 'left' : 'center' }}>{label}</Text>
       {detalle !== '' && <Text style={{ color: tema.textoSecundario, fontSize: 13, marginTop: 2 }}>{detalle}</Text>}
     </TouchableOpacity>
   );
@@ -347,15 +350,14 @@ function Ventanas() {
       key={label}
       onPress={onPress}
       accessibilityRole={rol}
-      accessibilityState={{ checked: marcada }}
-      aria-checked={marcada}
+      {...estadoA11y({ checked: marcada })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, marginTop: 6, paddingHorizontal: 12, borderRadius: 10, backgroundColor: tema.tarjeta }}
     >
       <View style={{
         width: 20, height: 20, borderRadius: rol === 'radio' ? 10 : 5, borderWidth: 2, borderColor: marcada ? (tema.acentoLineas ?? tema.acento) : tema.textoSecundario,
         backgroundColor: marcada ? (tema.acentoFondo ?? tema.acento) : 'transparent', alignItems: 'center', justifyContent: 'center',
       }}>
-        {marcada && <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 16 }}>✓</Text>}
+        {marcada && <Text allowFontScaling={false} style={{ color: tema.sobreAcento, fontSize: 12, fontWeight: '700', lineHeight: 16 }}>✓</Text>}
       </View>
       <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{label}</Text>
       {detalle !== '' && <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{detalle}</Text>}

@@ -7,6 +7,8 @@ import { esALaVez } from '../../utils/previas';
 import { fmtNum } from '../../utils/ayudas';
 import { textoTipos } from '../../utils/minimosTipo';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
+import { estadoA11y } from '../../utils/estadoA11y';
+import { creditosTxt } from '../../utils/cantidad';
 
 interface Props {
   materias: Materia[];
@@ -68,7 +70,7 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
     <TouchableOpacity
       onPress={alternar}
       accessibilityRole="button"
-      accessibilityState={{ expanded: abierto }}
+      {...estadoA11y({ expanded: abierto })}
       style={{ minHeight: 44, justifyContent: 'center' }}
     >
       <Text style={{ color: acento, fontSize: 14, fontWeight: '600' }}>{abierto ? 'Ocultar' : `${texto} (${cantidad})`}</Text>
@@ -117,8 +119,8 @@ export function CadenaPrevias({ materias, config, elegidaId, onElegir }: Props) 
         materia={materia}
         config={config}
         detalle={[
-          materia.creditosNecesarios > 0 ? `Pide ${fmtNum(materia.creditosNecesarios)} créditos` : '',
-          ...(materia.creditosPorTipo ?? []).map(m => `Pide ${fmtNum(m.creditos)} créditos de ${textoTipos(m.tipos)}`),
+          materia.creditosNecesarios > 0 ? `Pide ${creditosTxt(materia.creditosNecesarios)}` : '',
+          ...(materia.creditosPorTipo ?? []).map(m => `Pide ${creditosTxt(m.creditos)} de ${textoTipos(m.tipos)}`),
         ].filter(Boolean).join('\n')}
       />
       {cadena.habilita.length > 0 && union}

@@ -8,6 +8,7 @@ import { abrirUrl } from '../utils/abrirUrl';
 import { urlReporte } from '../utils/linkReporte';
 import { isTauri } from '../utils/platform';
 import { APP_VERSION } from '../utils/novedades';
+import { estadoA11y } from '../utils/estadoA11y';
 
 // ── Reemplazá estas URLs cuando estén disponibles ──────────────────────────
 const PAYPAL_URL        = 'https://www.paypal.com/donate/?hosted_button_id=VNC65GKZYCJWL';
@@ -53,6 +54,7 @@ function SliderTiendas({ indice, onCambiar, paginas, acento, texto, textoSecunda
           const activa = i === indice;
           return (
             <TouchableOpacity
+              accessibilityRole="button" {...estadoA11y({ selected: activa })}
               key={t.nombre}
               onPress={() => seleccionar(i)}
               activeOpacity={0.7}
@@ -104,7 +106,7 @@ export function DonacionScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tema.fondo }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       <ScrollView contentContainerStyle={{ padding: 28, alignItems: 'center' }}>
         <View style={isWeb ? { maxWidth: 480, width: '100%', alignItems: 'center' } : { width: '100%', alignItems: 'center' }}>
 

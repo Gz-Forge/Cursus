@@ -3,6 +3,7 @@
  * El archivo es una exportación completa (versión 2) con un campo extra `copia`,
  * así "Cargar datos" y las versiones anteriores de la app también lo pueden leer.
  */
+import { repararMaterias } from './repararMaterias';
 import { AppState, Config, Materia, Perfil } from '../types';
 
 export type MotivoCopia =
@@ -117,7 +118,7 @@ export function leerCopia(texto: string | null): ArchivoCopia | null {
     if (!Array.isArray(d.perfiles) || d.perfiles.length === 0) return null;
     const bien = d.perfiles.every((p: unknown) =>
       esObjeto(p) && typeof p.id === 'string' && typeof p.nombre === 'string' &&
-      Array.isArray(p.materias) && esObjeto(p.config));
+      Array.isArray(p.materias) && repararMaterias(p.materias) !== null && esObjeto(p.config));
     return bien ? (d as ArchivoCopia) : null;
   } catch {
     return null;

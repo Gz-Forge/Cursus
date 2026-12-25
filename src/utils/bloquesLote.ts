@@ -1,7 +1,8 @@
 /**
  * Puntos 73 y 75: cambios en lote y resumen de una importación de bloques.
  */
-import { BloqueHorario, TipoBloque } from '../types';
+import { BloqueHorario, Materia, TipoBloque } from '../types';
+import { horariosOcupados, seSuperpone } from './horarioSelector';
 
 export interface CambiosLote {
   salon?: string;          // '' = quitar el salón
@@ -23,6 +24,15 @@ export function aplicarLote(bloques: BloqueHorario[], ids: Set<string> | string[
     }
     return n;
   });
+}
+
+/** Cuántas de las elegidas quedarían a la misma hora que otra clase o evaluación, propia o de otra materia. */
+export function superpuestasEnLote(
+  materia: Materia, otras: Materia[], ids: Set<string>, horario: { horaInicio: number; horaFin: number },
+): number {
+  const bloques = aplicarLote(materia.bloques ?? [], ids, { horario });
+  const todas = [...otras, { ...materia, cursando: true, bloques }];
+  return bloques.filter(b => ids.has(b.id) && seSuperpone(b.horaInicio, b.horaFin, horariosOcupados(todas, b.fecha, b.id))).length;
 }
 
 export interface ResumenImportacion {

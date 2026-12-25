@@ -52,12 +52,12 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
         >
           <Text style={{ fontSize: 22 }}>{o.icono}</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: o.principal ? '#fff' : tema.texto, fontWeight: '700', fontSize: 15 }}>{o.titulo}</Text>
-            <Text style={{ color: o.principal ? 'rgba(255,255,255,0.8)' : tema.textoSecundario, fontSize: 12, marginTop: 1 }}>
+            <Text style={{ color: o.principal ? tema.sobreAcento : tema.texto, fontWeight: '700', fontSize: 15 }}>{o.titulo}</Text>
+            <Text style={{ color: o.principal ? tema.sobreAcento : tema.textoSecundario, opacity: o.principal ? 0.8 : 1, fontSize: 12, marginTop: 1 }}>
               {o.detalle}
             </Text>
           </View>
-          <Text style={{ color: o.principal ? '#fff' : tema.textoSecundario, fontSize: 16 }}>›</Text>
+          <Text style={{ color: o.principal ? tema.sobreAcento : tema.textoSecundario, fontSize: 16 }}>›</Text>
         </TouchableOpacity>
       ))}
 
@@ -75,8 +75,8 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
           activeOpacity={1}
           onPress={onCerrar}
         >
-          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-            <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: 360, maxWidth: '92%', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: 360, maxWidth: '92%' }}>
+            <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}>
               {contenido}
             </View>
           </TouchableOpacity>

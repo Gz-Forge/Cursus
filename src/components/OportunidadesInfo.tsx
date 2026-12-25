@@ -10,6 +10,8 @@ import { textoOportunidades, textoUso, totalOportunidades } from '../utils/oport
 import { estadoSinPlazo } from '../utils/calculos';
 import { aniosDePlazo, plazoAplica, fechaVencimientoPlazo, diasRestantesPlazo } from '../utils/plazoExamen';
 import { SelectorFecha } from './SelectorFecha';
+import { estadoA11y } from '../utils/estadoA11y';
+import { contar } from '../utils/cantidad';
 
 interface Props {
   materia: Materia;
@@ -52,7 +54,7 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
   const restantes = materia.oportunidadesExamen;
   const total = totalOportunidades(materia, config.oportunidadesExamenDefault);
   const historial = materia.historialOportunidades ?? [];
-  const texto = textoOportunidades(restantes, total, proximoPeriodo(config, hoyIso()));
+  const texto = textoOportunidades(restantes, total, proximoPeriodo(config, hoyIso()), hoyIso());
   const acento = tema.acentoTexto ?? tema.acento;
 
   // 2.1.0: plazo para dar examen (solo si está activo y la materia está aprobada/reprobada sin plazo)
@@ -86,7 +88,7 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
   return (
     <View style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <Text style={{ color: acento, fontSize: 14, letterSpacing: 2 }} accessibilityLabel={`${restantes} oportunidades restantes de ${total}`}>
+        <Text style={{ color: acento, fontSize: 14, letterSpacing: 2 }} accessibilityLabel={`${contar(restantes, 'oportunidad restante', 'oportunidades restantes')} de ${total}`}>
           {'●'.repeat(Math.min(restantes, 99))}
           <Text style={{ color: tema.textoSecundario }}>{'○'.repeat(Math.max(0, Math.min(total - restantes, 99)))}</Text>
         </Text>
@@ -122,7 +124,7 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
           <TouchableOpacity
             onPress={() => setAbierto(a => !a)}
             accessibilityRole="button"
-            accessibilityState={{ expanded: abierto }}
+            {...estadoA11y({ expanded: abierto })}
             style={{ paddingVertical: 6 }}
           >
             <Text style={{ color: acento, fontSize: 12, fontWeight: '600' }}>

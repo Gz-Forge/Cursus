@@ -64,7 +64,7 @@ export function TablaUmbrales() {
     setCampos(c => ({ ...c, [`${clave}:pct`]: txt }));
     const n = parseFloat(txt.replace(',', '.'));
     pendiente.current = isNaN(n) ? null : { clave, pct: n };
-    if (isNaN(n)) return;
+    if (isNaN(n)) { setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
     setCampos(c => ({ ...c, [`${clave}:nota`]: fmtNum(pctANota(n, max)) }));
   };
 
@@ -73,7 +73,7 @@ export function TablaUmbrales() {
     const n = parseFloat(txt.replace(',', '.'));
     const pct = notaAPct(n, max);
     pendiente.current = isNaN(n) ? null : { clave, pct };
-    if (isNaN(n)) return;
+    if (isNaN(n)) { setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
     setCampos(c => ({ ...c, [`${clave}:pct`]: fmtNum(pct) }));
   };
 
@@ -126,7 +126,7 @@ export function TablaUmbrales() {
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
           <Text style={{ flex: 1, color: tema.textoSecundario, fontSize: 11 }}>Estado</Text>
           <Text style={{ width: 64, color: tema.textoSecundario, fontSize: 11, textAlign: 'center' }}>desde %</Text>
-          <Text style={{ width: 64, marginLeft: 8, color: tema.textoSecundario, fontSize: 11, textAlign: 'center' }}>nota / {max}</Text>
+          <Text style={{ width: 64, marginLeft: 8, color: tema.textoSecundario, fontSize: 11, textAlign: 'center' }}>nota / {fmtNum(max)}</Text>
         </View>
         {filas.map(f => (
           <View key={f.clave} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borde }}>

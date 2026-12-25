@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props<K extends string> {
   opciones: { key: K; label: string }[];
@@ -47,7 +48,7 @@ export function SelectorDesplegable<K extends string>({ opciones, valor, onCambi
           onPress={abrir}
           accessibilityRole="button"
           accessibilityLabel={`${accesible}: ${actual}`}
-          accessibilityState={{ expanded: abierto }}
+          {...estadoA11y({ expanded: abierto })}
           style={{
             flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
             paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
@@ -87,7 +88,7 @@ export function SelectorDesplegable<K extends string>({ opciones, valor, onCambi
                 key={o.key}
                 onPress={() => { onCambiar(o.key); setAbierto(false); }}
                 accessibilityRole="button"
-                accessibilityState={{ selected: o.key === valor }}
+                {...estadoA11y({ selected: o.key === valor })}
                 style={{
                   height: ALTO_OPCION, justifyContent: 'center', paddingHorizontal: 12,
                   backgroundColor: o.key === valor ? (tema.acentoFondo ?? tema.acento) + '22' : 'transparent',

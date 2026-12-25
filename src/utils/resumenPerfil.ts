@@ -2,6 +2,7 @@
  * Resumen de un perfil para el selector de perfiles (punto 16):
  * "52/120 cr · modificado hoy".
  */
+import { materiasTxt } from './cantidad';
 import { AppState } from '../types';
 import { fmtNum } from './ayudas';
 import { calcularEstadoFinal } from './calculos';
@@ -41,9 +42,12 @@ export function creditosPerfil(estado: Pick<AppState, 'materias' | 'config'>): {
 
 /** Línea completa: "52/120 cr · modificado hoy", o solo los créditos si no hay fecha. */
 export function textoResumenPerfil(estado: AppState, ahora: number = Date.now()): string {
+  const materias = estado.materias ?? [];
   const { obtenidos, total } = creditosPerfil(estado);
   const partes = [
-    (estado.materias ?? []).length === 0 ? 'Sin materias' : `${fmtNum(obtenidos)}/${fmtNum(total)} cr`,
+    materias.length === 0 ? 'Sin materias'
+      : total > 0 ? `${fmtNum(obtenidos)}/${fmtNum(total)} cr`
+      : materiasTxt(materias.length, `${materias.filter(m => calcularEstadoFinal(m, estado.config) === 'exonerado').length}/${materias.length}`),
   ];
   if (estado.modificadoEn) partes.push(textoModificado(estado.modificadoEn, ahora));
   return partes.join(' · ');

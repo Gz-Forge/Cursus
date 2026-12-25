@@ -13,6 +13,8 @@ export interface OpcionesICS {
   nombreCalendario?: string;
   /** Nombres de los tipos de bloque que puso el usuario en Ajustes. */
   nombresTipo?: Partial<Record<TipoBloque, string>>;
+  /** Id del perfil: las materias importadas se llaman igual en todos y sus eventos se pisarían en el calendario. */
+  perfil?: string;
 }
 
 const NOMBRE_TIPO: Record<TipoBloque, string> = {
@@ -87,12 +89,15 @@ interface Evento {
   fin: string;    // línea completa DTEND...
 }
 
-function eventoDeBloque(m: Materia, b: BloqueHorario, nombres: OpcionesICS['nombresTipo']): Evento {
+const uidDe = (m: Materia, id: string, perfil?: string): string =>
+  `${perfil && m.id.startsWith('importada_') ? `${perfil}-` : ''}${m.id}-${id}@cursus`;
+
+function eventoDeBloque(m: Materia, b: BloqueHorario, nombres: OpcionesICS['nombresTipo'], perfil?: string): Evento {
   const tipo = nombres?.[b.tipo]?.trim() || (NOMBRE_TIPO[b.tipo] ?? NOMBRE_TIPO.otro);
   const desc = [`Materia: ${m.nombre}`, `Tipo: ${tipo}`];
   if (b.descripcion) desc.push(b.descripcion);
   return {
-    uid: `${m.id}-${b.id}@cursus`,
+    uid: uidDe(m, b.id, perfil),
     resumen: `${m.nombre} · ${tipo}`,
     descripcion: desc.join('\n'),
     salon: b.salon,
@@ -103,7 +108,7 @@ function eventoDeBloque(m: Materia, b: BloqueHorario, nombres: OpcionesICS['nomb
 
 function eventoDeEvaluacion(
   m: Materia, evaluacionId: string, nombre: string, fecha: string,
-  hora?: number, horaFin?: number, salon?: string,
+  hora?: number, horaFin?: number, salon?: string, perfil?: string,
 ): Evento {
   let inicio: string;
   let fin: string;
@@ -116,7 +121,7 @@ function eventoDeEvaluacion(
     fin = `DTEND:${fechaHora(fecha, hf)}`;
   }
   return {
-    uid: `${m.id}-${evaluacionId}@cursus`,
+    uid: uidDe(m, evaluacionId, perfil),
     resumen: `${nombre} · ${m.nombre}`,
     descripcion: `Evaluación de ${m.nombre}`,
     salon,
@@ -125,16 +130,16 @@ function eventoDeEvaluacion(
   };
 }
 
-function eventosDeMateria(m: Materia, { incluirEvaluaciones, nombresTipo }: OpcionesICS): Evento[] {
+function eventosDeMateria(m: Materia, { incluirEvaluaciones, nombresTipo, perfil }: OpcionesICS): Evento[] {
   const out: Evento[] = [];
-  for (const b of m.bloques ?? []) out.push(eventoDeBloque(m, b, nombresTipo));
+  for (const b of m.bloques ?? []) out.push(eventoDeBloque(m, b, nombresTipo, perfil));
   if (incluirEvaluaciones) {
     for (const ev of m.evaluaciones ?? []) {
       if (ev.tipo === 'simple') {
-        if (ev.fecha) out.push(eventoDeEvaluacion(m, ev.id, nombreEvaluacion(ev.nombre), ev.fecha, ev.hora, ev.horaFin, ev.salon));
+        if (ev.fecha) out.push(eventoDeEvaluacion(m, ev.id, nombreEvaluacion(ev.nombre), ev.fecha, ev.hora, ev.horaFin, ev.salon, perfil));
       } else {
         for (const s of ev.subEvaluaciones ?? []) {
-          if (s.fecha) out.push(eventoDeEvaluacion(m, s.id, nombreEvaluacion(ev.nombre, s.nombre), s.fecha, s.hora, s.horaFin, s.salon));
+          if (s.fecha) out.push(eventoDeEvaluacion(m, s.id, nombreEvaluacion(ev.nombre, s.nombre), s.fecha, s.hora, s.horaFin, s.salon, perfil));
         }
       }
     }

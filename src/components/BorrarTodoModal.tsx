@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { textoConfirmaBorrado } from '../utils/borrarTodo';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   visible: boolean;
@@ -32,7 +33,7 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
         <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>¿Borrar todo?</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 8 }}>
-            Se borran las {cantidadMaterias} materias de este perfil y la configuración vuelve a la de fábrica. Antes guardamos una copia en este dispositivo.
+            {cantidadMaterias === 1 ? 'Se borra la materia' : `Se borran las ${cantidadMaterias} materias`} de este perfil y la configuración vuelve a la de fábrica. Antes guardamos una copia en este dispositivo.
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
             <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Si querés, guardá otra fuera de la app. </Text>
@@ -41,6 +42,7 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
             </TouchableOpacity>
           </View>
           <TextInput
+            accessibilityLabel="Escribí BORRAR para confirmar"
             value={texto}
             onChangeText={setTexto}
             placeholder="Escribí BORRAR"
@@ -64,7 +66,7 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
               onPress={confirmar}
               disabled={!habilitado}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !habilitado }}
+              {...estadoA11y({ disabled: !habilitado })}
               style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: '#FF5722', opacity: habilitado ? 1 : 0.4 }}
             >
               <Text style={{ color: '#fff', fontWeight: '700' }}>Borrar todo</Text>

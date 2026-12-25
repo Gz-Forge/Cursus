@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { TopeOpcional } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
@@ -7,6 +7,8 @@ import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { topeEnPorcentaje } from '../utils/calculos';
 import { CampoNumerico } from './CampoNumerico';
 import { formatearDecimal, parsearDecimal, textoConTope } from '../utils/decimal';
+import { estadoA11y } from '../utils/estadoA11y';
+import { Interruptor } from './Interruptor';
 
 interface Props {
   opcional?: boolean;
@@ -68,15 +70,15 @@ export function OpcionalEditor({ opcional, topeOpcional, onCambiar }: Props) {
       key={key}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected: seleccionado }}
+      {...estadoA11y({ selected: seleccionado })}
       style={{
         flexGrow: 1, flexBasis: 70, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 6, alignItems: 'center',
         backgroundColor: seleccionado ? (tema.acentoFondo ?? tema.acento) : tema.fondo,
       }}
     >
-      <Text style={{ color: seleccionado ? '#fff' : tema.textoSecundario, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{etiqueta}</Text>
+      <Text style={{ color: seleccionado ? tema.sobreAcento : tema.textoSecundario, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{etiqueta}</Text>
       {ayuda !== null && (
-        <Text style={{ color: seleccionado ? '#fff' : tema.textoSecundario, fontSize: 10, opacity: 0.85 }}>{ayuda}</Text>
+        <Text style={{ color: seleccionado ? tema.sobreAcento : tema.textoSecundario, fontSize: 10, opacity: 0.85 }}>{ayuda}</Text>
       )}
     </TouchableOpacity>
   );
@@ -90,10 +92,9 @@ export function OpcionalEditor({ opcional, topeOpcional, onCambiar }: Props) {
           <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>Opcional</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>Suma a la nota sin pasar del tope que elijas.</Text>
         </View>
-        <Switch
+        <Interruptor
           value={!!opcional}
           onValueChange={activar}
-          trackColor={{ true: tema.acentoFondo ?? tema.acento }}
           accessibilityLabel="Evaluación opcional"
         />
       </View>

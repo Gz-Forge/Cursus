@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Animated, useWindowDimensions, TextInput, Switch } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Animated, useWindowDimensions, TextInput } from 'react-native';
+import { textoSobre } from '../theme/contraste';
 import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
@@ -50,8 +51,11 @@ import { MapaCompleto } from '../components/mapa/MapaCompleto';
 import { CadenaPrevias } from '../components/mapa/CadenaPrevias';
 import { CaminoMateria } from '../components/mapa/CaminoMateria';
 import { cadenaDe } from '../utils/mapaPrevias';
-import { periodosTerminadosPendientes, vecesADescontar } from '../utils/periodosExamen';
+import { periodosTerminadosPendientes, textoDescuento, vecesADescontar } from '../utils/periodosExamen';
 import { fmtNum } from '../utils/ayudas';
+import { estadoA11y } from '../utils/estadoA11y';
+import { creditosTxt } from '../utils/cantidad';
+import { Interruptor } from '../components/Interruptor';
 
 type Vista = 'carrera' | 'mapa' | 'busqueda';
 const VISTA_LABELS: Record<Vista, string> = {
@@ -83,8 +87,8 @@ export function CarreraScreen() {
   const [chipsSemAncho, setChipsSemAncho] = useState(0);
   const [materiaPinned, setMateriaPinned] = useState<typeof materias[0] | null>(null);
   // Lo elegido en Búsqueda es de este perfil: en otro, los números y los tipos son de otras materias.
-  useEffect(() => { setMateriaPinned(null); setFiltroTipos([]); setFiltroEstados([]); }, [perfilActivoId]);
-  const { getColor, getLabel, getLabelSingular, getIcono } = useEstadoEstilo();
+  useEffect(() => { setMateriaPinned(null); setTextoBusqueda(''); setFiltroTipos([]); setFiltroEstados([]); }, [perfilActivoId]);
+  const { getColor, getLabel, getLabelSingular, getIcono, estadosConExamen } = useEstadoEstilo();
   const [mostrarQrShare, setMostrarQrShare] = useState(false);
   const [mostrarQrScanner, setMostrarQrScanner] = useState(false);
   const [confirmImportar, setConfirmImportar] = useState<{ datos: CarreraImportada; nuevas: number; avisos: string[] } | null>(null);
@@ -131,6 +135,8 @@ export function CarreraScreen() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const isWeb = Platform.OS === 'web';
+  // En una ventana angosta el nombre se partía en tres renglones.
+  const dosColumnas = isWeb && screenWidth >= 480;
   const fondoPantalla = useFondoPantalla('carrera');
   const creditosIncluirAprobado = config.creditosModalIncluirAprobado ?? false;
   const agruparCreditos = config.creditosModalAgruparTipo ?? false;
@@ -193,7 +199,7 @@ export function CarreraScreen() {
         } : {})}
       />
     );
-    if (!isWeb) {
+    if (!dosColumnas) {
       return lista.map((m, idx) => <React.Fragment key={`${m.id}_${idx}`}>{tarjeta(m)}</React.Fragment>);
     }
     return (
@@ -218,6 +224,7 @@ export function CarreraScreen() {
   useEffect(() => {
     if (Platform.OS !== 'web' || !isFocused || !enSemestre) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (document.activeElement as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || hayVentanaAbierta()) return;
       const sems = semestresRef.current;
@@ -393,7 +400,10 @@ export function CarreraScreen() {
       if (config.examenRevisadoHasta !== hoy) actualizarConfig({ examenRevisadoHasta: hoy });
       return;
     }
+    const antes = useStore.getState().materias;
     const sinOportunidades = decrementarPeriodoExamen(vecesADescontar(config, pendientes));
+    const aviso = textoDescuento(antes, useStore.getState().materias);
+    if (aviso) showAviso('Terminó un período de examen', aviso);
     actualizarConfig({ fechasEjecutadas: [...config.fechasEjecutadas, ...pendientes], examenRevisadoHasta: hoy });
     if (sinOportunidades.length > 0) {
       const nombres = sinOportunidades.map(m => m.nombre).join(', ');
@@ -616,12 +626,13 @@ export function CarreraScreen() {
       <View style={{ flexDirection: 'row', backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
         {(Object.keys(VISTA_LABELS) as Vista[]).map(v => (
           <TouchableOpacity
+            accessibilityRole="button" {...estadoA11y({ selected: vista === v })}
             key={v}
             ref={ancla(`vista-${v}`)}
             onPress={() => setVista(v)}
             style={{ flex: 1, padding: 10, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: vista === v ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
           >
-            <Text style={{ color: vista === v ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>{VISTA_LABELS[v]}</Text>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: vista === v ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>{VISTA_LABELS[v]}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -636,7 +647,7 @@ export function CarreraScreen() {
                 ref={ancla(`mapa-${v}`)}
                 onPress={() => cambiarVistaMapa(v)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: vistaMapa === v }}
+                {...estadoA11y({ selected: vistaMapa === v })}
                 style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: vistaMapa === v ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
               >
                 <Text numberOfLines={1} style={{ color: vistaMapa === v ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
@@ -664,7 +675,7 @@ export function CarreraScreen() {
                       hitSlop={6}
                       style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: tema.acentoFondo ?? tema.acento }}
                     >
-                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Ver cadena</Text>
+                      <Text style={{ color: tema.sobreAcento, fontSize: 13, fontWeight: '600' }}>Ver cadena</Text>
                     </TouchableOpacity>
                   </>
                 ) : (
@@ -689,10 +700,10 @@ export function CarreraScreen() {
                   key={k}
                   onPress={() => { setMostrar(k); setMateriaPinned(null); }}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: mostrar === k }}
+                  {...estadoA11y({ selected: mostrar === k })}
                   style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: mostrar === k ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
                 >
-                  <Text numberOfLines={1} style={{ color: mostrar === k ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: mostrar === k ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600', fontSize: 13 }}>
                     {etiquetaMostrar[k]}
                   </Text>
                 </TouchableOpacity>
@@ -796,7 +807,7 @@ export function CarreraScreen() {
                   onVerCadena={m => abrirMapa(m, 'cadena')}
                   expandidoExterno={isExpandido(sem)}
                   onToggle={() => toggleSemestre(sem)}
-                  webGrid={isWeb}
+                  webGrid={dosColumnas}
                   onToggleCursando={handleToggleCursandoCard}
                   onAgregar={semestre => navigation.navigate('CrearMateria', {
                     // Punto 48: semestre y créditos necesarios precargados (editables)
@@ -815,7 +826,7 @@ export function CarreraScreen() {
                   onPress={limpiarFiltro}
                   style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, backgroundColor: tema.acentoFondo ?? tema.acento }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: '600' }}>Mostrar todos</Text>
+                  <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Mostrar todos</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -881,7 +892,7 @@ export function CarreraScreen() {
                         if (activo) centrarChipSem(sem, false);
                       }}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: activo }}
+                      {...estadoA11y({ selected: activo })}
                       accessibilityLabel={`${sem}° semestre`}
                       style={{
                         minWidth: 40, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, alignItems: 'center',
@@ -889,7 +900,7 @@ export function CarreraScreen() {
                         backgroundColor: activo ? colorSem : tema.tarjeta,
                       }}
                     >
-                      <Text style={{ color: activo ? '#fff' : tema.textoSecundario, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
+                      <Text style={{ color: activo ? textoSobre(colorSem) : tema.textoSecundario, fontSize: 13, fontWeight: activo ? '700' : '500' }}>
                         {sem}°
                       </Text>
                     </TouchableOpacity>
@@ -929,6 +940,7 @@ export function CarreraScreen() {
               <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 16 }}>🔍</Text>
                 <TextInput
+                  accessibilityLabel="Buscar materia"
                   style={{ flex: 1, minWidth: 0, color: tema.texto, fontSize: 14 }}
                   placeholder={placeholderBusqueda('nombre', materias)}
                   placeholderTextColor={tema.textoSecundario}
@@ -956,7 +968,7 @@ export function CarreraScreen() {
                     backgroundColor: tema.acentoFondo ?? tema.acento,
                   }}
                 >
-                  <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{etiquetaRelacion[relacionPrevias]}</Text>
+                  <Text style={{ color: tema.sobreAcento, fontSize: 13, fontWeight: '600' }}>{etiquetaRelacion[relacionPrevias]}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -1001,7 +1013,7 @@ export function CarreraScreen() {
                     }}
                     style={{ marginTop: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, backgroundColor: tema.acentoFondo ?? tema.acento }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '600' }}>
+                    <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
                       {filtrosVistaActivos ? 'Limpiar filtros' : 'Borrar búsqueda'}
                     </Text>
                   </TouchableOpacity>
@@ -1094,7 +1106,7 @@ export function CarreraScreen() {
       <ConfirmModal
         visible={showConfirmPeriodo}
         titulo="Período de examen"
-        mensaje="¿Pasó un período de examen? Se descontará 1 oportunidad a todas las materias aprobadas y reprobadas."
+        mensaje={`¿Pasó un período de examen? Se descontará 1 oportunidad a las materias en estado ${estadosConExamen}.`}
         labelConfirmar="Confirmar"
         onConfirmar={() => { setShowConfirmPeriodo(false); doDecrementar(); }}
         onCancelar={() => setShowConfirmPeriodo(false)}
@@ -1124,7 +1136,7 @@ export function CarreraScreen() {
               Créditos obtenidos
             </Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 10 }}>
-              {listaCreditosMostrados.length} materia{listaCreditosMostrados.length !== 1 ? 's' : ''} · {fmtNum(creditos)} créditos
+              {listaCreditosMostrados.length} materia{listaCreditosMostrados.length !== 1 ? 's' : ''} · {creditosTxt(creditos)}
             </Text>
 
             {config.usarEstadoAprobado && (
@@ -1132,22 +1144,22 @@ export function CarreraScreen() {
                 <Text style={{ color: tema.textoSecundario, fontSize: 13, flex: 1 }}>
                   Incluir {getLabel('aprobado')}
                 </Text>
-                <Switch
+                <Interruptor
+                  color={tema.acentoFondo ?? tema.acento}
+                  accessibilityLabel={`Incluir ${getLabel('aprobado')}`}
                   value={creditosIncluirAprobado}
                   onValueChange={v => actualizarConfig({ creditosModalIncluirAprobado: v })}
-                  trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                  thumbColor="#fff"
                 />
               </View>
             )}
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <Text style={{ color: tema.textoSecundario, fontSize: 13, flex: 1 }}>Agrupar por tipo</Text>
-              <Switch
+              <Interruptor
+                color={tema.acentoFondo ?? tema.acento}
+                accessibilityLabel="Agrupar por tipo"
                 value={agruparCreditos}
                 onValueChange={v => actualizarConfig({ creditosModalAgruparTipo: v })}
-                trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                thumbColor="#fff"
               />
             </View>
 
@@ -1198,7 +1210,7 @@ export function CarreraScreen() {
               onPress={() => setModalCreditos(false)}
               style={{ marginTop: 16, paddingVertical: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '600' }}>Cerrar</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Cerrar</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1261,7 +1273,7 @@ export function CarreraScreen() {
                     onPress={() => setModalExoneradas(false)}
                     style={{ marginTop: 16, paddingVertical: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '600' }}>Cerrar</Text>
+                    <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Cerrar</Text>
                   </TouchableOpacity>
                 </>
               );
@@ -1320,22 +1332,22 @@ export function CarreraScreen() {
                     {/* Por cursar */}
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Text style={{ color: tema.texto, fontSize: 13 }}>{getLabel('por_cursar')}</Text>
-                      <Switch
+                      <Interruptor
+                        color={tema.acentoFondo ?? tema.acento}
+                        accessibilityLabel={getLabel('por_cursar')}
                         value={dispIncluirPorCursar}
                         onValueChange={v => actualizarConfig({ disponiblesModalIncluirPorCursar: v })}
-                        trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                        thumbColor="#fff"
                       />
                     </View>
 
                     {/* Recursar */}
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Text style={{ color: tema.texto, fontSize: 13 }}>{getLabel('recursar')}</Text>
-                      <Switch
+                      <Interruptor
+                        color={tema.acentoFondo ?? tema.acento}
+                        accessibilityLabel={getLabel('recursar')}
                         value={dispIncluirRecursar}
                         onValueChange={v => actualizarConfig({ disponiblesModalIncluirRecursar: v })}
-                        trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                        thumbColor="#fff"
                       />
                     </View>
 
@@ -1343,11 +1355,11 @@ export function CarreraScreen() {
                     {config.usarEstadoAprobado && (
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Text style={{ color: tema.texto, fontSize: 13 }}>{getLabel('aprobado')}</Text>
-                        <Switch
+                        <Interruptor
+                          color={tema.acentoFondo ?? tema.acento}
+                          accessibilityLabel={getLabel('aprobado')}
                           value={dispIncluirAprobado}
                           onValueChange={v => actualizarConfig({ disponiblesModalIncluirAprobado: v })}
-                          trackColor={{ false: tema.borde, true: tema.acentoFondo ?? tema.acento }}
-                          thumbColor="#fff"
                         />
                       </View>
                     )}
@@ -1386,7 +1398,7 @@ export function CarreraScreen() {
                     onPress={() => setModalDisponibles(false)}
                     style={{ marginTop: 16, paddingVertical: 10, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '600' }}>Cerrar</Text>
+                    <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Cerrar</Text>
                   </TouchableOpacity>
                 </>
               );
@@ -1440,7 +1452,7 @@ export function CarreraScreen() {
                     backgroundColor: !oculto ? (tema.acentoFondo ?? tema.acento) : undefined,
                     alignItems: 'center', justifyContent: 'center',
                   }}>
-                    {!oculto && <Text style={{ color: '#fff', fontSize: 13 }}>✓</Text>}
+                    {!oculto && <Text style={{ color: tema.sobreAcento, fontSize: 13 }}>✓</Text>}
                   </View>
                   <Text style={{ fontSize: 16 }}>{getIcono(e)}</Text>
                   <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{getLabel(e)}</Text>
@@ -1458,7 +1470,7 @@ export function CarreraScreen() {
               onPress={() => setModalFiltro(false)}
               style={{ marginTop: 8, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Listo</Text>
+              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Listo</Text>
             </TouchableOpacity>
           </View>
         </View>

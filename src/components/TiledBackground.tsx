@@ -7,6 +7,9 @@ interface Props {
   height: number;
 }
 
+/** Con más repeticiones que estas, una imagen por repetición traba la app: las repite el sistema en una sola. */
+const MAX_MOSAICOS = 200;
+
 export default function TiledBackground({ uri, width, height }: Props) {
   const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
 
@@ -32,6 +35,9 @@ export default function TiledBackground({ uri, width, height }: Props) {
   const tileH = imgSize.h * scale;
   const cols = Math.ceil(width / tileW);
   const rows = Math.ceil(height / tileH);
+  if (cols * rows > MAX_MOSAICOS) {
+    return <Image source={{ uri }} style={{ position: 'absolute', top: 0, left: 0, width, height }} resizeMode="repeat" />;
+  }
   const tiles: React.ReactElement[] = [];
 
   for (let r = 0; r < rows; r++) {

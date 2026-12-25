@@ -36,7 +36,7 @@ export function ElegirPerfilModal({ visible, titulo, resumen, aviso, ocupado = f
             {hayLugar ? (
               <TouchableOpacity onPress={() => onElegir('nuevo')} disabled={ocupado} accessibilityRole="button"
                 style={{ backgroundColor: acento, padding: 14, borderRadius: 10, alignItems: 'center', opacity: ocupado ? 0.5 : 1 }}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Crear perfil nuevo</Text>
+                <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Crear perfil nuevo</Text>
               </TouchableOpacity>
             ) : (
               <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>

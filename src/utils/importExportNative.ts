@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { leerJson } from './json';
+import { leerTextoTelefono } from './textoArchivo';
 import { Materia } from '../types';
 import { carreraAJson, leerCarreraJson, MateriaJson } from './importExport';
 import { fileIO } from './fileIO';
@@ -35,10 +37,10 @@ async function importarNativo(): Promise<CarreraImportada | null> {
   if (!(asset.name ?? '').toLowerCase().endsWith('.json')) {
     throw new Error('El archivo seleccionado no es un .json');
   }
-  const contenido = await FileSystem.readAsStringAsync(asset.uri);
+  const contenido = await leerTextoTelefono(FileSystem.readAsStringAsync, asset.uri);
   let datos: unknown;
   try {
-    datos = JSON.parse(contenido);
+    datos = leerJson(contenido);
   } catch {
     throw new Error('El archivo no contiene JSON válido');
   }
@@ -66,7 +68,7 @@ export async function importarCarrera(): Promise<CarreraImportada | null> {
   if (!contenido) return null;
   let datos: unknown;
   try {
-    datos = JSON.parse(contenido);
+    datos = leerJson(contenido);
   } catch {
     throw new Error('El archivo no contiene JSON válido');
   }

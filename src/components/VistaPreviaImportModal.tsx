@@ -6,6 +6,7 @@ import { BloqueHorario } from '../types';
 import { resumenImportacion } from '../utils/bloquesLote';
 import { inicioSemana, encabezadoSemana, fechaLarga, PrimerDia } from '../utils/calendario';
 import { fmtMin } from '../utils/horarioSelector';
+import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   /** null = cerrado */
@@ -65,10 +66,10 @@ export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lun
               onPress={() => bloques && onImportar(bloques)}
               disabled={r.cantidad === 0}
               accessibilityRole="button"
-              accessibilityState={{ disabled: r.cantidad === 0 }}
-              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: r.cantidad > 0 ? tema.acento : tema.tarjeta }}
+              {...estadoA11y({ disabled: r.cantidad === 0 })}
+              style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: r.cantidad > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta }}
             >
-              <Text style={{ color: r.cantidad > 0 ? '#fff' : tema.textoSecundario, fontWeight: '700' }}>Importar</Text>
+              <Text style={{ color: r.cantidad > 0 ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700' }}>Importar</Text>
             </TouchableOpacity>
           </View>
         </View>
