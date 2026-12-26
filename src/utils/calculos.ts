@@ -155,7 +155,7 @@ export interface AporteOpcionales {
   base: number;
   /** Nota con las opcionales aplicadas (tope incluido), máx. 100. */
   conOpcionales: number;
-  /** Mayor tope entre las opcionales (para dibujar el tramo rayado); null si no hay opcionales. */
+  /** Mayor tope entre las opcionales (para marcarlo en la barra); null si no hay opcionales. */
   topeMax: number | null;
 }
 

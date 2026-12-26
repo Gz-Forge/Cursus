@@ -64,6 +64,7 @@ export const NOVEDADES: NovedadesVersion[] = [
         'Importar horarios es más simple: pegás texto o elegís un archivo (.ics, .csv o .json) y la app reconoce cuál es. Siempre ves las clases antes de confirmar.',
         'Al exportar horarios aparecen solo las materias que tienen horario, y podés incluir las evaluaciones con fecha también en el archivo de Cursus (.json), sin tus notas.',
         'Al bajar el máximo de una evaluación, la nota baja con él.',
+        'En la barra de notas, lo que suman las evaluaciones opcionales se ve en un tono más claro, sin rayas, y debajo dice cuánto es.',
         'Carrera, Métricas y la lista de perfiles muestran los mismos créditos obtenidos. Para sumar también las aprobadas, tocá Créditos en Carrera y activá "Incluir Aprobadas".',
       ),
       ...seguridad(

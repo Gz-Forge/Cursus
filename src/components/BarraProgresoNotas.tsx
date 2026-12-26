@@ -1,17 +1,15 @@
 import React from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Text } from 'react-native';
 import { Evaluacion } from '../types';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
+import { esClaro } from '../theme/contraste';
 import { hexOpacity } from '../utils/useFondoPantalla';
 import { formatearDecimal } from '../utils/decimal';
 import { decimalesDeNotas } from '../utils/numerosNotas';
 import { calcularTramosBarra, puntosObtenidos, aporteOpcionales } from '../utils/calculos';
 import { redondear } from '../utils/decimal';
-
-// Rayas diagonales claras para el tramo que suman las opcionales (web)
-const RAYAS_WEB = 'repeating-linear-gradient(45deg, rgba(255,255,255,0.65) 0, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 7px)';
 
 interface Props {
   evaluaciones: Evaluacion[];
@@ -37,15 +35,18 @@ export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesEx
   const etiqueta = cruza ? fmtPuntos(Math.floor(puntos * 100 + 1e-6) / 100, 2) : fmtPuntos(puntos, decimales);
   const posEtiqueta = Math.max(8, Math.min(92, puntos));
 
-  // 2.0.0: con evaluaciones opcionales, el tramo que suman se raya y se marca el tope máximo
+  // Con evaluaciones opcionales, lo que suman va en un tono más claro y se marca el tope máximo.
+  // Un solo tramo liso: con rayas parecía que hubiera una división por prueba.
   const aporte = aporteOpcionales(evaluaciones, config);
   const opc = aporte.topeMax !== null ? aporte : null;
-  const desdeOpc = Math.max(0, Math.min(100, aporte.base));
-  const hastaOpc = Math.max(0, Math.min(100, aporte.conOpcionales));
-  const hayTramoOpcional = hastaOpc - desdeOpc > 0.01;
+  const desdeOpc = Math.max(0, Math.min(puntos, aporte.base));
+  const sumanOpc = puntos - desdeOpc;
+  const hayTramoOpcional = opc !== null && sumanOpc > 0.01;
+  // En un tema claro, un tono muy suave se confunde con la parte vacía.
+  const velo = `rgba(255,255,255,${esClaro(tema.fondo) ? 0.35 : 0.45})`;
 
   return (
-    <View style={{ marginBottom: opc ? 26 : 12 }}>
+    <View style={{ marginBottom: opc && !hayTramoOpcional ? 26 : 12 }}>
       <View style={{ height: 30 }}>
         <View style={{ position: 'absolute', left: `${posEtiqueta}%`, bottom: 2, width: 56, marginLeft: -28, alignItems: 'center' }}>
           <View style={{
@@ -61,39 +62,33 @@ export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesEx
         {tramos.map((t, i) => {
           const color = getColor(t.estado);
           const ancho = t.hasta - t.desde;
-          const llenado = Math.max(0, Math.min(1, (puntos - t.desde) / ancho));
+          const parteLlena = (hasta: number) => Math.max(0, Math.min(1, (hasta - t.desde) / ancho)) * 100;
+          const llenado = parteLlena(puntos);
+          const propio = hayTramoOpcional ? parteLlena(desdeOpc) : llenado;
           const primero = i === 0;
           const ultimo = i === tramos.length - 1;
           return (
             <View
               key={t.estado}
               style={{
-                flex: ancho, height: 22, overflow: 'hidden',
+                flex: ancho, height: 22, overflow: 'hidden', flexDirection: 'row',
                 borderWidth: 2, borderColor: tema.texto,
                 borderTopLeftRadius: primero ? 11 : 0, borderBottomLeftRadius: primero ? 11 : 0,
                 borderTopRightRadius: ultimo ? 11 : 0, borderBottomRightRadius: ultimo ? 11 : 0,
                 backgroundColor: color + hexOpacity(22),
               }}
             >
-              <View style={{ width: `${llenado * 100}%`, height: '100%', backgroundColor: color }} />
+              <View style={{ width: `${propio}%`, height: '100%', backgroundColor: color }} />
+              {llenado > propio && (
+                <View style={{ width: `${llenado - propio}%`, height: '100%', backgroundColor: color }}>
+                  {/* La línea va solo donde empiezan; si empiezan justo en un tramo nuevo, alcanza con su borde. */}
+                  <View style={{ flex: 1, backgroundColor: velo, borderLeftWidth: propio > 0 ? 2 : 0, borderLeftColor: tema.texto }} />
+                </View>
+              )}
             </View>
           );
         })}
       </View>
-      {opc && hayTramoOpcional && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute', top: 2, bottom: 2, left: `${desdeOpc}%`, width: `${hastaOpc - desdeOpc}%`,
-            overflow: 'hidden', flexDirection: 'row',
-            ...(Platform.OS === 'web' ? { backgroundImage: RAYAS_WEB } as object : {}),
-          }}
-        >
-          {Platform.OS !== 'web' && Array.from({ length: 48 }, (_, i) => (
-            <View key={i} style={{ flex: 1, backgroundColor: i % 2 === 0 ? 'rgba(255,255,255,0.6)' : 'transparent' }} />
-          ))}
-        </View>
-      )}
       {opc && (
         <>
           <View
@@ -112,6 +107,11 @@ export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesEx
         </>
       )}
       </View>
+      {hayTramoOpcional && (
+        <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 16 }}>
+          Opcionales: +{fmtPuntos(sumanOpc, redondear(sumanOpc, decimales) > 0 ? decimales : 2)}
+        </Text>
+      )}
     </View>
   );
 }
