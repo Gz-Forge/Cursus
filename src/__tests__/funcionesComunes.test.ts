@@ -29,8 +29,8 @@ describe('revisarFalta: lo mismo en Crear y en Editar materia', () => {
     expect(revisarFalta(faltas, { fecha: '2026-12-10', tipo: 'practica' }, hoy)).toBeNull();
     expect(revisarFalta(undefined, { fecha: '2026-12-10', tipo: 'teorica' }, hoy)).toBeNull();
   });
-  it('las dos pantallas la usan', () => {
-    expect(conTexto(/revisarFalta\(form\.faltas/).sort()).toEqual(['screens/CrearMateriaScreen.tsx', 'screens/EditMateriaScreen.tsx']);
+  it('la usa el formulario de materia', () => {
+    expect(conTexto(/revisarFalta\(form\.faltas/).sort()).toEqual(['screens/FormularioMateria.tsx']);
   });
 });
 

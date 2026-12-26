@@ -50,7 +50,10 @@ describe('contenido del tutorial', () => {
       'vista-': ['carrera', 'mapa', 'busqueda'], 'mapa-': ['completo', 'camino'], 'ver-': ['semana', 'mes', 'general', 'graficos'],
     };
     for (const id of Object.keys(ANCLAS)) {
-      const directa = codigo.includes(`ancla('${id}')`) || codigo.includes(`<Ancla id="${id}">`);
+      // El formulario de materia es uno solo: anclaCrear y anclaEditar registran el elemento según la pantalla.
+      const enFormulario = codigo.includes(`anclaCrear('${id}')`) ? 'CrearMateria' : codigo.includes(`anclaEditar('${id}')`) ? 'EditMateria' : null;
+      if (enFormulario) expect([id, ANCLAS[id].ruta]).toEqual([id, enFormulario]);
+      const directa = !!enFormulario || codigo.includes(`ancla('${id}')`) || codigo.includes(`<Ancla id="${id}">`);
       const armada = Object.entries(plantillas).some(([pre, l]) => l.some(x => id === pre + x) && codigo.includes('ancla(`' + pre + '${'));
       expect([id, directa || armada]).toEqual([id, true]);
     }

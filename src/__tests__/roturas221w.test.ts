@@ -7,7 +7,7 @@ import { resumenEvaluaciones, textoIlegibles } from '../utils/importExport';
 import type { GrupoEvaluacion } from '../types';
 
 const leer = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
-const PANTALLAS = ['screens/EditMateriaScreen.tsx', 'screens/CrearMateriaScreen.tsx'];
+const PANTALLAS = ['screens/FormularioMateria.tsx'];
 const grupo = (total: number, pesos: (number | undefined)[]): GrupoEvaluacion => ({
   id: 'g', tipo: 'grupo', nombre: 'G', pesoEnMateria: total, reparto: 'equitativo',
   subEvaluaciones: pesos.map((peso, i) => ({ id: `s${i}`, nombre: '', tipoNota: 'numero', nota: null, notaMaxima: 12, ...(peso === undefined ? {} : { peso }) })),
@@ -75,7 +75,7 @@ describe('Ronda 23', () => {
 
   it('R23-11, R23-12, R23-13 y R23-15', () => {
     expect(leer('components/EvaluacionItem.tsx')).not.toMatch(/\$\{evaluacion\.pesoEnMateria\}/);
-    const edit = leer('screens/EditMateriaScreen.tsx');
+    const edit = leer('screens/FormularioMateria.tsx');
     expect(edit).toContain("fechaStr: fechaFaltaManual ? f.fechaStr : ''");
     expect(edit).toContain('b.fecha <= fechaIsoLocal(new Date())');
     expect(resolverTipoNuevo(' informatica ', ['Básica', 'Informática'])).toEqual({ tipo: 'Informática', esNuevo: false });

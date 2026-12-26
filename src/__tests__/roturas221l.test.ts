@@ -95,7 +95,7 @@ it('R12-9 y R12-10: uno en singular', () => {
 
 it('no quedan textos con "(s)" ni promedios con dos decimales', () => {
   const leer = (f: string) => readFileSync('src/' + f, 'utf8');
-  for (const f of ['screens/HorarioScreen.tsx', 'screens/ImportarExportarScreen.tsx', 'screens/CrearMateriaScreen.tsx', 'screens/EditMateriaScreen.tsx', 'components/QrScannerModal.tsx', 'utils/importCompleto.ts']) {
+  for (const f of ['screens/HorarioScreen.tsx', 'screens/ImportarExportarScreen.tsx', 'screens/FormularioMateria.tsx', 'components/QrScannerModal.tsx', 'utils/importCompleto.ts']) {
     expect(leer(f)).not.toMatch(/\} ?(bloque|campo|evento|ajuste|ignorado|materia)\(s\)/);
   }
   expect(leer('screens/MetricsScreen.tsx')).not.toMatch(/fmtNum\((promedioEnEscala|d\.value|datosLinea\[puntoPromedio\]\.value), 2\)/);
