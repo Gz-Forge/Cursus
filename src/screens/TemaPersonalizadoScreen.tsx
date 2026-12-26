@@ -30,6 +30,7 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { materiasTxt } from '../utils/cantidad';
 import { ConTeclado } from '../components/ConTeclado';
 import { coloresInvalidos, colorSemestre } from '../theme/sanitizarTema';
+import { DIAS_CORTO } from '../utils/calendario';
 
 // ── Color: paleta, selector visual y código (punto 29) ──────────────────────
 function ColorInput({
@@ -662,7 +663,6 @@ function HorarioPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
   const t = draft;
   const appConfig = useStore(s => s.config);
   const blockFont = appConfig.horarioFontSize ?? (Platform.OS === 'web' ? 12 : 8);
-  const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const FECHAS = ['20/04', '21/04', '22/04', '23/04', '24/04', '25/04', '26/04'];
   const HOY_IDX = 4; // Jueves = hoy en el ejemplo
   const HORA_PX = 44;
@@ -713,7 +713,7 @@ function HorarioPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
       {/* Cabecera días */}
       <View style={{ flexDirection: 'row', marginBottom: 4 }}>
         <View style={{ width: TIME_COL_W }} />
-        {DIAS.map((dia, i) => (
+        {DIAS_CORTO.map((dia, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ color: i === HOY_IDX ? (t.acentoTexto ?? t.acento) : t.textoSecundario, fontSize: 9, fontWeight: '700' }}>
               {dia}
@@ -741,7 +741,7 @@ function HorarioPreview({ draft, fondo }: { draft: TemaPersonalizado; fondo: Fon
           ))}
         </View>
         {/* Columnas por día */}
-        {DIAS.map((_, diaIdx) => (
+        {DIAS_CORTO.map((_, diaIdx) => (
           <View key={diaIdx} style={{
             flex: 1, height: HORA_PX * horas.length, position: 'relative',
             borderLeftWidth: 1,

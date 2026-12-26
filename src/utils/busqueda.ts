@@ -1,4 +1,5 @@
 import { todasLasPrevias } from './previas';
+import { sinTildes } from './texto';
 /**
  * Utilidades puras de la pestaña Búsqueda (Carrera).
  * Sin dependencias de React para poder testearlas.
@@ -11,13 +12,10 @@ export interface Parte {
   coincide: boolean;
 }
 
-/** Sin tildes y en minúsculas, para comparar lo que se escribe con lo guardado. */
-const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
 /** La materia tiene lo buscado en el nombre (sin distinguir tildes, mayúsculas ni el orden de las palabras) o en el número. */
 export function coincideMateria(m: { nombre: string; numero: number }, consulta: string): boolean {
-  const q = simple(consulta).trim().replace(/\s+/g, ' ');
-  const nombre = simple(m.nombre);
+  const q = sinTildes(consulta).trim().replace(/\s+/g, ' ');
+  const nombre = sinTildes(m.nombre);
   if (String(m.numero).includes(q) || q.split(' ').every(p => nombre.includes(p))) return true;
   // Como se ve en la lista: "3 · Álgebra".
   const conNumero = /^(\d+)[ ·.-]+(.+)$/.exec(q);
@@ -30,15 +28,15 @@ export function coincideMateria(m: { nombre: string; numero: number }, consulta:
  * Consulta vacía → un solo tramo sin resaltar.
  */
 export function partirCoincidencia(texto: string, consulta: string): Parte[] {
-  let q = simple(consulta).trim().replace(/\s+/g, ' ');
+  let q = sinTildes(consulta).trim().replace(/\s+/g, ' ');
   // Con las palabras en otro orden no está la frase: se resalta la más larga.
-  if (!simple(texto).includes(q)) q = q.split(' ').sort((a, b) => b.length - a.length)[0];
+  if (!sinTildes(texto).includes(q)) q = q.split(' ').sort((a, b) => b.length - a.length)[0];
   if (!q) return [{ texto, coincide: false }];
   // Al simplificar puede cambiar el largo: se anota de qué letra del original sale cada una.
   let bajo = '';
   const origen: number[] = [];
   for (let k = 0; k < texto.length; k++) {
-    const c = simple(texto[k]);
+    const c = sinTildes(texto[k]);
     for (let j = 0; j < c.length; j++) origen.push(k);
     bajo += c;
   }

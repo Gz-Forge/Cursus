@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { leerTextoBlob } from '../utils/textoArchivo';
+import { MAX_ARCHIVO } from '../utils/validar';
 
 interface Props {
   onArchivo: (texto: string, nombreArchivo: string) => void;
@@ -19,7 +20,6 @@ interface Props {
   estiloBoton?: 'principal' | 'secundario';
 }
 
-const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * Puntos 128 y 130: zona para soltar archivos (web y escritorio) con el botón
@@ -83,7 +83,7 @@ export function ZonaArchivo({
         alerta('Formato no admitido', `Soltá un archivo ${exts.join(', ')}.`);
         return;
       }
-      if (file.size > MAX_BYTES) {
+      if (file.size > MAX_ARCHIVO) {
         alerta('Archivo demasiado grande', 'El máximo es 5 MB.');
         return;
       }

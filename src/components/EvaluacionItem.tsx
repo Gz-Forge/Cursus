@@ -25,14 +25,12 @@ import { HorarioSugerido } from '../utils/horarioSelector';
 import { CampoSalon } from './CampoSalon';
 import { estadoA11y } from '../utils/estadoA11y';
 import { Interruptor } from './Interruptor';
+import { fmtMin } from '../utils/horarioSelector';
+import { idNuevo } from '../utils/ids';
 
 // ── Constantes ────────────────────────────────────────────────────────────────
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 // ── Helpers de formato ────────────────────────────────────────────────────────
-function fmtHoraEval(mins: number): string {
-  return `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
-}
 
 function isoToDisplay(iso: string): string {
   const [y, mo, d] = iso.split('-');
@@ -109,7 +107,7 @@ function FechaHoraPicker({
   };
 
   const labelFecha = tieneFecha
-    ? `📅 ${isoToDisplay(fecha!)}${hora !== undefined ? `  ${fmtHoraEval(hora)}` : ''}`
+    ? `📅 ${isoToDisplay(fecha!)}${hora !== undefined ? `  ${fmtMin(hora)}` : ''}`
     : null;
 
   return (
@@ -296,7 +294,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
     const maxPrevio = ultimoMaximo([grupo], []);
     const tieneNumero = grupo.subEvaluaciones.some(s => s.tipoNota === 'numero');
     const nueva: SubEvaluacion = {
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, nombre: '', tipoNota: 'numero', nota: null,
+      id: idNuevo(), nombre: '', tipoNota: 'numero', nota: null,
       notaMaxima: tieneNumero ? maxPrevio : (maximoSugerido ?? maxPrevio),
     };
     onChange({ ...grupo, subEvaluaciones: [...grupo.subEvaluaciones, nueva] });

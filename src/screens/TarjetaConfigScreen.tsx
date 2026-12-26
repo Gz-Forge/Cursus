@@ -52,10 +52,10 @@ function ToggleFila({ label, valor, onChange, descripcion }: {
         {...estadoA11y({ checked: valor })}
         onPress={() => onChange(!valor)}
         style={{ width: 50, height: 28, borderRadius: 14,
-          backgroundColor: valor ? tema.acento : rielApagado(tema.borde),
+          backgroundColor: valor ? (tema.acentoFondo ?? tema.acento) : rielApagado(tema.borde),
           justifyContent: 'center', paddingHorizontal: 3 }}
       >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: valor ? textoSobre(tema.acento) : '#fff',
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: valor ? textoSobre(tema.acentoFondo ?? tema.acento) : '#fff',
           alignSelf: valor ? 'flex-end' : 'flex-start' }} />
       </TouchableOpacity>
     </View>

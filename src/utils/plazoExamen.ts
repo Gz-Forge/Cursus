@@ -4,15 +4,12 @@
  * El plazo corre desde Materia.fechaInicioPlazo durante Config.plazoExamenAnios años.
  */
 import { Config, EstadoMateria, Materia, PlazoExamenAplica } from '../types';
+import { fechaAIso } from './calendario';
 
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-const dos = (n: number) => String(n).padStart(2, '0');
-
-/** Fecha local de `d` como 'YYYY-MM-DD'. */
-export function fechaIsoLocal(d: Date): string {
-  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
-}
+/** Fecha local como 'YYYY-MM-DD'. */
+export const fechaIsoLocal = fechaAIso;
 
 function parsearIso(f: string | undefined): { a: number; m: number; d: number } | null {
   if (typeof f !== 'string') return null;
@@ -54,7 +51,7 @@ export function fechaVencimientoPlazo(
   const a = f.a + anios;
   const diasMes = new Date(a, f.m, 0).getDate();
   const d = Math.min(f.d, diasMes);
-  return `${String(a).padStart(4, '0')}-${dos(f.m)}-${dos(d)}`;
+  return `${String(a).padStart(4, '0')}-${String(f.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
 /** true si hoy es posterior al día de vencimiento (el día de vencimiento todavía vale). Sin fecha o sin plazo: false. */

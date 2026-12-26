@@ -6,14 +6,9 @@ import { materiasTxt } from './cantidad';
 import { AppState } from '../types';
 import { fmtNum } from './ayudas';
 import { calcularEstadoFinal } from './calculos';
+import { inicioDelDia } from './calendario';
 
 const MS_DIA = 24 * 60 * 60 * 1000;
-
-function inicioDelDia(t: number): number {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
 
 /** "modificado hoy", "ayer", "hace 3 días" o "el 12/10/2026". */
 export function textoModificado(modificadoEn: number, ahora: number = Date.now()): string {

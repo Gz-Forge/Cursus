@@ -145,7 +145,7 @@ export function textoPeriodo(p: { inicio: string; fin: string }): string {
 
 // ── Color de la materia ───────────────────────────────────────────────
 
-/** Misma paleta que usa HorarioScreen para los bloques (se repite acá porque allá no se exporta). */
+/** Paleta de los bloques de las materias. La usan también la vista Semana y las imágenes. */
 export const COLORES_MATERIA_DEFAULT = [
   '#4CAF50', '#2196F3', '#9C27B0', '#FF9800', '#009688',
   '#E91E63', '#00BCD4', '#8BC34A', '#FF5722', '#607D8B',

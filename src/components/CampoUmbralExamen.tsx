@@ -5,6 +5,7 @@ import { useTema } from '../theme/ThemeContext';
 import { fmtNum } from '../utils/ayudas';
 import { pctANota, notaAPct } from '../utils/numerosNotas';
 import { useGuardarAlSalir } from '../hooks/useGuardarAlSalir';
+import { parsearDecimal } from '../utils/decimal';
 
 interface Props {
   label: string;
@@ -38,14 +39,14 @@ export function CampoUmbralExamen({ label, clave }: Props) {
   useGuardarAlSalir(() => { if (pendiente.current !== null) guardar(); });
   const onPct = (t: string) => {
     setPct(t);
-    const n = parseFloat(t.replace(',', '.'));
-    pendiente.current = isNaN(n) ? null : Math.max(0, Math.min(100, n));
+    const n = parsearDecimal(t);
+    pendiente.current = n === null ? null : Math.max(0, Math.min(100, n));
     if (pendiente.current !== null) setNota(fmtNum(pctANota(pendiente.current, max)));
   };
   const onNota = (t: string) => {
     setNota(t);
-    const n = parseFloat(t.replace(',', '.'));
-    pendiente.current = isNaN(n) ? null : Math.max(0, Math.min(100, notaAPct(n, max)));
+    const n = parsearDecimal(t);
+    pendiente.current = n === null ? null : Math.max(0, Math.min(100, notaAPct(n, max)));
     if (pendiente.current !== null) setPct(fmtNum(pendiente.current));
   };
 

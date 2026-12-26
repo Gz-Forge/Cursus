@@ -11,6 +11,7 @@ import { hexOpacity } from '../utils/useFondoPantalla';
 import { estadoA11y } from '../utils/estadoA11y';
 import { contar } from '../utils/cantidad';
 import { rielApagado, textoSobre } from '../theme/contraste';
+import { fmtMin } from '../utils/horarioSelector';
 
 const DIAM_PUNTO = 8;
 const DIAM_TORTA = 14;
@@ -34,9 +35,6 @@ function TortaColores({ colores, diametro }: { colores: string[]; diametro: numb
   );
 }
 
-function fmtHora(mins: number): string {
-  return `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
-}
 
 interface Props {
   materias: Materia[];
@@ -248,7 +246,7 @@ export function VistaMesHorario({
               materiaNombre = e.materiaNombre;
               c = colorDeEvaluacion(e, config);
               partes = [e.nombre, e.materiaNombre];
-              if (e.hora !== undefined) partes.push(fmtHora(e.hora));
+              if (e.hora !== undefined) partes.push(fmtMin(e.hora));
               clave = `e-${e.materiaId}-${e.evaluacionId}`;
             } else {
               const cl = it.clase;
@@ -256,7 +254,7 @@ export function VistaMesHorario({
               materiaId = cl.materiaId;
               materiaNombre = cl.materiaNombre;
               c = mat ? colorDeMateria(mat, config, cl.tipo).fondo : tema.acento;
-              partes = [labelTipo(cl.tipo), cl.materiaNombre, `${fmtHora(cl.horaInicio)}–${fmtHora(cl.horaFin)}`];
+              partes = [labelTipo(cl.tipo), cl.materiaNombre, `${fmtMin(cl.horaInicio)}–${fmtMin(cl.horaFin)}`];
               if (cl.salon) partes.push(cl.salon);
               clave = `c-${cl.bloqueId}`;
             }

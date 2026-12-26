@@ -32,7 +32,7 @@ import {
 import { desplazamientoHoy } from '../utils/horarioHoy';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { escribirFechaFiltro, esIsoValida, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
+import { DIAS_CORTO, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
 import { fmtNum } from '../utils/ayudas';
 import { focoEnBoton, hayVentanaAbierta } from '../utils/teclado';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
@@ -56,25 +56,15 @@ import {
 import { CampoSalon } from '../components/CampoSalon';
 import { estadoA11y } from '../utils/estadoA11y';
 import { contar, materiasTxt } from '../utils/cantidad';
+import { fmtMin } from '../utils/horarioSelector';
+import { idNuevo } from '../utils/ids';
 
-const DIAS_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const HORA_DEF_INICIO = 7 * 60;
 const HORA_DEF_FIN   = 22 * 60;
 const PX_POR_MIN     = 1.2;
 const HORA_PX        = 60 * PX_POR_MIN; // 72px por hora
 const TIME_COL_W     = 38;
-
-function fmtHora(mins: number): string {
-  return `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
-}
-
-function isoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = (date.getMonth() + 1).toString().padStart(2, '0');
-  const d = date.getDate().toString().padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 function startOfWeek(date: Date, primerDia: 'lunes' | 'domingo' = 'domingo'): Date {
   const d = new Date(date);
@@ -183,8 +173,8 @@ export function HorarioScreen() {
   const [weekOffset, setWeekOffset] = useState(0);
   // 2.0.5: vista Semana | Mes
   const [vista, setVista] = useState<'semana' | 'mes'>('semana');
-  const [mesIso, setMesIso] = useState(() => isoDate(new Date()).slice(0, 8) + '01');
-  const [diaSel, setDiaSel] = useState(() => isoDate(new Date()));
+  const [mesIso, setMesIso] = useState(() => fechaAIso(new Date()).slice(0, 8) + '01');
+  const [diaSel, setDiaSel] = useState(() => fechaAIso(new Date()));
   const [mostrarPeriodos, setMostrarPeriodos] = useState(true);
   const [formatoExport, setFormatoExport] = useState<'json' | 'ics'>('json');
   const [icsIncluirEvaluaciones, setIcsIncluirEvaluaciones] = useState(true);
@@ -852,8 +842,8 @@ export function HorarioScreen() {
 
   const semanaBase   = startOfWeek(new Date(), config.horarioPrimerDia as 'lunes' | 'domingo');
   const semanaInicio = addDays(semanaBase, weekOffset * 7);
-  const fechasSemana = Array.from({ length: 7 }, (_, i) => isoDate(addDays(semanaInicio, i)));
-  const hoyIso       = isoDate(new Date());
+  const fechasSemana = Array.from({ length: 7 }, (_, i) => fechaAIso(addDays(semanaInicio, i)));
+  const hoyIso       = fechaAIso(new Date());
 
   const fechasSemanaDisplay = fechasSemana;
 
@@ -1179,7 +1169,7 @@ export function HorarioScreen() {
     ? fechasSemana
     : (() => {
         const inicio = startOfWeek(new Date(`${diaSelEfectivo}T12:00:00`), config.horarioPrimerDia as 'lunes' | 'domingo');
-        return Array.from({ length: 7 }, (_, i) => isoDate(addDays(inicio, i)));
+        return Array.from({ length: 7 }, (_, i) => fechaAIso(addDays(inicio, i)));
       })();
   const datosImagen = semanaImagen ? datosImagenHorario(materias, config, semanaImagen) : null;
   const abrirImagen = () => {
@@ -1586,7 +1576,7 @@ export function HorarioScreen() {
                         {/* Punto 83: la hora al inicio de la línea */}
                         <View
                           pointerEvents="none"
-                          accessibilityLabel={`Ahora: ${fmtHora(nowMinutes)}`}
+                          accessibilityLabel={`Ahora: ${fmtMin(nowMinutes)}`}
                           style={{
                             position: 'absolute', left: 6, top: -8,
                             paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4,
@@ -1594,7 +1584,7 @@ export function HorarioScreen() {
                           }}
                         >
                           <Text style={{ color: tema.sobreAcento, fontSize: 10, fontWeight: '700', lineHeight: 12 }}>
-                            {fmtHora(nowMinutes)}
+                            {fmtMin(nowMinutes)}
                           </Text>
                         </View>
                       </View>
@@ -1713,7 +1703,7 @@ export function HorarioScreen() {
                                       fuente={BLOCK_FONT}
                                     />
                                     <Text style={{ color: texto, fontSize: BLOCK_FONT - 1, opacity: 0.8 }}>
-                                      {fmtHora(bloqueDraft.horaInicio)} – {fmtHora(bloqueDraft.horaFin)}
+                                      {fmtMin(bloqueDraft.horaInicio)} – {fmtMin(bloqueDraft.horaFin)}
                                     </Text>
                                   </View>
 
@@ -1867,7 +1857,7 @@ export function HorarioScreen() {
                                         fuente={BLOCK_FONT}
                                       />
                                       <Text style={{ color: texto, fontSize: BLOCK_FONT - 1, opacity: 0.8 }}>
-                                        {fmtHora(bloqueDraft.horaInicio)} – {fmtHora(bloqueDraft.horaFin)}
+                                        {fmtMin(bloqueDraft.horaInicio)} – {fmtMin(bloqueDraft.horaFin)}
                                       </Text>
                                     </View>
                                   </PanGestureHandler>
@@ -2659,7 +2649,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {filasDeVistaPrevia(importFilas).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${labelDeTipo(f.tipo!)}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > filasDeVistaPrevia(importFilas).length && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - filasDeVistaPrevia(importFilas).length} más</Text>}
@@ -2728,7 +2718,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {filasDeVistaPrevia(importFilas).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')} · ${labelDeTipo(f.tipo!)}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > filasDeVistaPrevia(importFilas).length && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - filasDeVistaPrevia(importFilas).length} más</Text>}
@@ -3346,7 +3336,7 @@ export function HorarioScreen() {
                     {cmbPaso === 2 && cmbMateriaId
                       ? `${materiasEnCurso.find(m => m.id === cmbMateriaId)?.nombre ?? ''} · `
                       : ''}
-                    {(() => { const [, mo, d] = modalCrearBloque.fecha.split('-'); return `${d}/${mo}`; })()} · {fmtHora(modalCrearBloque.horaInicio)}{modalCrearBloque.horaFin !== null ? `–${fmtHora(modalCrearBloque.horaFin)}` : ''}
+                    {(() => { const [, mo, d] = modalCrearBloque.fecha.split('-'); return `${d}/${mo}`; })()} · {fmtMin(modalCrearBloque.horaInicio)}{modalCrearBloque.horaFin !== null ? `–${fmtMin(modalCrearBloque.horaFin)}` : ''}
                   </Text>
                 )}
               </View>
@@ -3717,11 +3707,10 @@ export function HorarioScreen() {
                       const { guardarMateria } = useStore.getState();
                       const materia = materiasEnCurso.find(m => m.id === cmbMateriaId);
                       if (!materia) return;
-                      const newId = () => `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
                       if (cmbTipoBloque === 'horario') {
                         const nuevoBloque: BloqueHorario = {
-                          id: newId(), fecha: modalCrearBloque.fecha,
+                          id: idNuevo(), fecha: modalCrearBloque.fecha,
                           horaInicio: modalCrearBloque.horaInicio, horaFin: modalCrearBloque.horaFin ?? modalCrearBloque.horaInicio + 60,
                           tipo: cmbSubTipo,
                           ...(cmbSalon.trim() ? { salon: cmbSalon.trim() } : {}),
@@ -3731,7 +3720,7 @@ export function HorarioScreen() {
                       } else if (cmbEsGrupal === false) {
                         if (!parsearDecimal(cmbPesoEval)) return setCmbError('Falta el peso de la evaluación.');
                         const nuevaEval: EvaluacionSimple = {
-                          id: newId(), tipo: 'simple', nombre: cmbNombreEval.trim(),
+                          id: idNuevo(), tipo: 'simple', nombre: cmbNombreEval.trim(),
                           pesoEnMateria: parsearDecimal(cmbPesoEval) ?? 0,
                           tipoNota: 'numero', nota: null, notaMaxima: config.notaMaxima,
                           fecha: modalCrearBloque.fecha, hora: modalCrearBloque.horaInicio, horaFin: modalCrearBloque.horaFin ?? undefined,
@@ -3753,7 +3742,7 @@ export function HorarioScreen() {
                               : 'El grupo ya tiene repartido todo su %. Cambialo en Editar materia.');
                           }
                           const nuevoSub: SubEvaluacion = {
-                            id: newId(), nombre: cmbNombreEval.trim(), tipoNota: 'numero', nota: null,
+                            id: idNuevo(), nombre: cmbNombreEval.trim(), tipoNota: 'numero', nota: null,
                             ...(individual ? { peso } : {}),
                             notaMaxima: config.notaMaxima,
                             fecha: modalCrearBloque.fecha, hora: modalCrearBloque.horaInicio, horaFin: modalCrearBloque.horaFin ?? undefined,
@@ -3771,12 +3760,12 @@ export function HorarioScreen() {
                           if (!parsearDecimal(cmbPesoGrupo)) return setCmbError('Falta el peso del grupo.');
                           if (!cmbNombrePrimeraSubEval.trim()) return setCmbError('Falta el nombre de la primera evaluación.');
                           const primeraSub: SubEvaluacion = {
-                            id: newId(), nombre: cmbNombrePrimeraSubEval.trim(),
+                            id: idNuevo(), nombre: cmbNombrePrimeraSubEval.trim(),
                             tipoNota: 'numero', nota: null, notaMaxima: config.notaMaxima,
                             fecha: modalCrearBloque.fecha, hora: modalCrearBloque.horaInicio, horaFin: modalCrearBloque.horaFin ?? undefined,
                           };
                           const nuevoGrupo: GrupoEvaluacion = {
-                            id: newId(), tipo: 'grupo', nombre: cmbNombreGrupo.trim(),
+                            id: idNuevo(), tipo: 'grupo', nombre: cmbNombreGrupo.trim(),
                             pesoEnMateria: parsearDecimal(cmbPesoGrupo) ?? 0,
                             subEvaluaciones: [primeraSub],
                           };

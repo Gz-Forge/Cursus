@@ -2,6 +2,7 @@ import { Config, EstadoMateria, TemaGuardado, TemaPersonalizado, TipoBloque } fr
 import { esIsoValida } from './calendario';
 import { normalizarTipo } from './minimosTipo';
 import { quitarUmbralesInvalidos } from './numerosNotas';
+import { esObjeto } from './validar';
 
 /**
  * Validación de un objeto Config que viene de afuera (archivo de exportación completa).
@@ -23,9 +24,6 @@ const TIPOS_BLOQUE: TipoBloque[] = ['teorica', 'practica', 'parcial', 'otro'];
 
 const RE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const RE_DDMM = /^\d{2}-\d{2}$/;
-
-const esObjeto = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const bool: Validador = v => (typeof v === 'boolean' ? v : INVALIDO);
 

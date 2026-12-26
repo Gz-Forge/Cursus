@@ -1,4 +1,5 @@
 import { TEMAS_PREARMADOS } from '../theme/temasPrearmados';
+import { sinTildes } from './texto';
 
 export type PanelAjustes = 'notas' | 'horario' | 'app' | 'datos';
 
@@ -71,7 +72,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
 
 /** Minúsculas y sin acentos, para comparar. */
 function normalizar(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return sinTildes(s).trim();
 }
 
 /**

@@ -5,6 +5,8 @@
  */
 import { repararMaterias } from './repararMaterias';
 import { AppState, Config, Materia, Perfil } from '../types';
+import { inicioDelDia } from './calendario';
+import { esObjeto } from './validar';
 
 export type MotivoCopia =
   | 'automatica' | 'manual'
@@ -106,9 +108,6 @@ export async function construirCopia(o: {
   };
 }
 
-const esObjeto = (v: unknown): v is Record<string, any> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** Lee y valida el texto de una copia interna. null = dañada. */
 export function leerCopia(texto: string | null): ArchivoCopia | null {
   if (!texto) return null;
@@ -133,8 +132,6 @@ export function totalMaterias(a: ArchivoCopia): number {
 export function firmaCopia(a: ArchivoCopia): string {
   return JSON.stringify(a.perfiles.map(({ modificadoEn, ...resto }) => resto));
 }
-
-const inicioDelDia = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /**
  * Si ya toca hacer la copia automática. Cuenta días de calendario: con "cada día",

@@ -7,7 +7,9 @@ import { isTauri } from './platform';
 import { leerBloque, MINUTOS_DIA, problemaDeBloque } from './bloques';
 import { esIsoValida, fechaCercana, hoyIso } from './calendario';
 import { leerJson } from './json';
-import { enUnRenglon } from './texto';
+import { enUnRenglon, sinTildes } from './texto';
+import { idNuevo } from './ids';
+import { MAX_ARCHIVO } from './validar';
 import { contar } from './cantidad';
 import { leerTextoBlob, leerTextoTelefono } from './textoArchivo';
 
@@ -18,7 +20,7 @@ function escapeRegExp(s: string): string {
 }
 
 function normTxt(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  return sinTildes(s).trim();
 }
 
 function parsearTipoTabla(s: string): TipoBloque {
@@ -229,7 +231,7 @@ export function parsearCSV(texto: string): FilaParseada[] {
 /** Las filas sin error, como clases. */
 export function bloquesDeFilas(filas: FilaParseada[]): BloqueHorario[] {
   return filas.filter(f => !f.error).map(f => ({
-    id: idBloqueNuevo(), fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
+    id: idNuevo(), fecha: f.fecha!, horaInicio: f.horaInicio!, horaFin: f.horaFin!, tipo: f.tipo!,
     ...(f.salon ? { salon: f.salon } : {}),
   }));
 }
@@ -285,7 +287,6 @@ export function parsearJSONMultiMateria(texto: string): MateriaConBloques[] {
 }
 
 /** Un id que no comparte con ningún otro bloque, aunque el mismo horario vaya a varias materias. */
-export const idBloqueNuevo = (): string => `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
 const claveBloque = (b: BloqueHorario) => `${b.fecha}|${b.horaInicio}|${b.horaFin}|${b.tipo}`;
 
@@ -304,7 +305,7 @@ export function sumarBloques(materia: Materia, bloques: BloqueHorario[]): Materi
     vistos.add(clave);
     const i = lugar.get(clave);
     if (i === undefined) {
-      actuales.push({ ...b, id: idBloqueNuevo() });
+      actuales.push({ ...b, id: idNuevo() });
       cambio = true;
       continue;
     }
@@ -845,8 +846,6 @@ async function compartirArchivoTauri(nombre: string, contenido: string): Promise
 
 export const ARCHIVO_VACIO = 'El archivo está vacío. Elegí otro o generalo de nuevo.';
 
-const MAX_ARCHIVO_CHARS = 5 * 1024 * 1024; // 5 MB en caracteres
-
 /** null si se canceló; un archivo vacío es un error, para que no parezca que no pasó nada. */
 export async function leerArchivo(tipos: string[]): Promise<string | null> {
   const texto = await elegirArchivo(tipos);
@@ -871,7 +870,7 @@ async function elegirArchivo(tipos: string[]): Promise<string | null> {
   } else {
     texto = await leerTextoTelefono(FileSystem.readAsStringAsync, uri);
   }
-  if (texto.length > MAX_ARCHIVO_CHARS) {
+  if (texto.length > MAX_ARCHIVO) {
     throw new Error('El archivo es demasiado grande (máximo 5 MB).');
   }
   return texto;

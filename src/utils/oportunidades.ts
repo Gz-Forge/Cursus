@@ -1,11 +1,8 @@
 import { Materia, UsoOportunidad } from '../types';
+import { MESES_LARGO } from './calendario';
 
 /** Historial de uso de oportunidades de examen (2.0.0). Funciones puras. */
 
-const MESES = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-];
 const MESES_ABREV = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 /** Devuelve una copia de la materia con el uso agregado al final del historial. */
@@ -48,7 +45,7 @@ export function textoOportunidades(
   if (!proximo) return base;
   if (hoy && proximo.inicio <= hoy && hoy <= proximo.fin) return `${base} · período en curso`;
   const mes = mesDe(proximo.inicio);
-  return mes === null ? base : `${base} · próximo período: ${MESES[mes]}`;
+  return mes === null ? base : `${base} · próximo período: ${MESES_LARGO[mes].toLowerCase()}`;
 }
 
 /** "Usada · Jul 2026" */

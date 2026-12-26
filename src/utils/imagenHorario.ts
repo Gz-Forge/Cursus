@@ -3,6 +3,8 @@ import { calcularEstadoFinal } from './calculos';
 import { calcularLayoutSuperposicion } from './horarioLayout';
 import { clasesPorDia, colorDeEvaluacion, colorDeMateria, evaluacionesPorDia, textoDeEvaluacion } from './vistaMes';
 import { anchoTexto, recortarLineas } from './textoSvg';
+import { DIAS_CORTO, MESES_LARGO } from './calendario';
+import { fmtMin } from './horarioSelector';
 
 /** Medidas de la imagen del horario, en píxeles. Funciones puras: el dibujo está en ImagenHorario. */
 export const ANCHO_IMAGEN = 1080;
@@ -31,17 +33,13 @@ export interface DatosImagenHorario {
   bloques: BloqueImagen[];
 }
 
-const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
 const diaSemana = (iso: string) => new Date(`${iso}T12:00:00`).getDay();
-const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /** "Semana del 14 al 20 de diciembre" o "Semana del 28 de diciembre al 3 de enero". */
 export function tituloSemana(fechas: string[]): string {
   const [a, b] = [fechas[0], fechas[fechas.length - 1]];
   const dia = (iso: string) => Number(iso.slice(8, 10));
-  const mes = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1];
+  const mes = (iso: string) => MESES_LARGO[Number(iso.slice(5, 7)) - 1].toLowerCase();
   const inicio = a.slice(0, 7) === b.slice(0, 7) ? `${dia(a)}` : `${dia(a)} de ${mes(a)}`;
   return `Semana del ${inicio} al ${dia(b)} de ${mes(b)}`;
 }
@@ -134,10 +132,10 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
   return {
     alto: y0 + (hasta - desde) * PX_HORA + ALTO_PIE,
     dias: dias.map(({ fecha, x: xDia, ancho }) => ({
-      fecha, nombre: DIAS[diaSemana(fecha)], numero: String(Number(fecha.slice(8, 10))),
+      fecha, nombre: DIAS_CORTO[diaSemana(fecha)], numero: String(Number(fecha.slice(8, 10))),
       x: xDia, ancho,
     })),
-    horas: todos.length === 0 ? [] : Array.from({ length: hasta - desde + 1 }, (_, i) => ({ hora: hhmm((desde + i) * 60), y: y0 + i * PX_HORA })),
+    horas: todos.length === 0 ? [] : Array.from({ length: hasta - desde + 1 }, (_, i) => ({ hora: fmtMin((desde + i) * 60), y: y0 + i * PX_HORA })),
     bloques,
   };
 }
@@ -145,7 +143,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
 /** La hora y el salón tienen su lugar asegurado; el nombre usa los renglones que sobran (hasta 4). */
 function textosBloque(
   t: { inicio: number; fin: number; titulo: string; detalle: string; salon: string },
-  ancho: number, alto: number, hora = `${hhmm(t.inicio)}-${hhmm(t.fin)}`,
+  ancho: number, alto: number, hora = `${fmtMin(t.inicio)}-${fmtMin(t.fin)}`,
 ): TextoBloqueImagen[] {
   const letra = LETRAS.find(l =>
     anchoTexto(hora, l - 2) <= ancho && t.titulo.split(/\s+/).every(p => anchoTexto(p, l, true) <= ancho),

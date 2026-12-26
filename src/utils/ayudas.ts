@@ -1,12 +1,11 @@
 import { Config, Materia } from '../types';
 import { obtenerNotaFinal } from './calculos';
-import { sinRuido } from './decimal';
+import { formatearDecimal, sinRuido } from './decimal';
 import { pasoDeNotas } from './metricas';
 
 /** Número con coma decimal y como mucho `dec` decimales: 6.6 → "6,6", 12 → "12". */
 export function fmtNum(n: number, dec = 2): string {
-  const r = Math.round(n * 10 ** dec) / 10 ** dec;
-  return String(r).replace('.', ',');
+  return formatearDecimal(n, dec);
 }
 
 /** "55% (6,6 / 12)" */

@@ -20,6 +20,13 @@ export function fechaAIso(f: Date): string {
   return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
 }
 
+/** 00:00 de ese día, en hora local. */
+export function inicioDelDia(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
 export function hoyIso(ahora: Date = new Date()): string {
   return fechaAIso(ahora);
 }

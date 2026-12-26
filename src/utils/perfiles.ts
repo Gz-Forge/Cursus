@@ -3,6 +3,7 @@ import { sinPreviaPropia } from './previas';
 import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
 import { AppState, Perfil, PerfilesMeta } from '../types';
+import { sinTildes } from './texto';
 
 export const MAX_PERFILES = 3;
 export const MAX_NOMBRE = 20;
@@ -23,7 +24,7 @@ type ConMarca = { id: string; tutorial?: boolean };
 /** Perfiles del usuario: sin el del tutorial. */
 /** Hay otro perfil propio con ese nombre (sin mirar mayúsculas ni tildes). */
 export function nombreRepetido(nombre: string, ps: (ConMarca & { id: string; nombre: string })[], salvo?: string): boolean {
-  const igual = (s: string) => recortarNombre(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const igual = (s: string) => sinTildes(recortarNombre(s));
   return ps.some(p => !p.tutorial && p.id !== salvo && igual(p.nombre) === igual(nombre));
 }
 

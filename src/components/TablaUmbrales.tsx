@@ -7,6 +7,7 @@ import { fmtNum } from '../utils/ayudas';
 import { pctANota, notaAPct, validarUmbrales, tramosUmbrales, Umbrales } from '../utils/numerosNotas';
 import { useGuardarAlSalir } from '../hooks/useGuardarAlSalir';
 import { EstadoMateria } from '../types';
+import { parsearDecimal } from '../utils/decimal';
 
 type ClaveUmbral = keyof Umbrales;
 
@@ -62,18 +63,18 @@ export function TablaUmbrales() {
 
   const onPct = (clave: ClaveUmbral, txt: string) => {
     setCampos(c => ({ ...c, [`${clave}:pct`]: txt }));
-    const n = parseFloat(txt.replace(',', '.'));
-    pendiente.current = isNaN(n) ? null : { clave, pct: n };
-    if (isNaN(n)) { setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
+    const n = parsearDecimal(txt);
+    pendiente.current = n === null ? null : { clave, pct: n };
+    if (n === null) { setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
     setCampos(c => ({ ...c, [`${clave}:nota`]: fmtNum(pctANota(n, max)) }));
   };
 
   const onNota = (clave: ClaveUmbral, txt: string) => {
     setCampos(c => ({ ...c, [`${clave}:nota`]: txt }));
-    const n = parseFloat(txt.replace(',', '.'));
+    const n = parsearDecimal(txt);
+    if (n === null) { pendiente.current = null; setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
     const pct = notaAPct(n, max);
-    pendiente.current = isNaN(n) ? null : { clave, pct };
-    if (isNaN(n)) { setError(null); return; } // no hay nada para corregir: al salir vuelve el valor guardado
+    pendiente.current = { clave, pct };
     setCampos(c => ({ ...c, [`${clave}:pct`]: fmtNum(pct) }));
   };
 

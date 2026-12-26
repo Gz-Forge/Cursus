@@ -1,6 +1,7 @@
 import { Config, TemaGuardado, TemaPersonalizado } from '../types';
 import { TEMAS_PREARMADOS, TemaPrearmado, temaPrearmadoActivo } from './temasPrearmados';
 import { temaOscuro, temaClaro } from './colors';
+import { sinTildes } from '../utils/texto';
 
 export const MAX_NOMBRE_TEMA = 24;
 export const ID_TEMA_PROPIO = 'mi-tema';
@@ -72,10 +73,10 @@ export function nombreTemaValido(nombre: string): string | null {
   return n.length >= 1 && n.length <= MAX_NOMBRE_TEMA ? n : null;
 }
 
-/** true si otro tema ya se llama así (sin mirar mayúsculas). */
+/** true si otro tema ya se llama así (sin mirar mayúsculas ni tildes). */
 export function nombreRepetido(temas: TemaGuardado[], id: string, nombre: string): boolean {
-  const n = nombre.trim().toLowerCase();
-  return temas.some(t => t.id !== id && t.nombre.trim().toLowerCase() === n);
+  const n = sinTildes(nombre).trim();
+  return temas.some(t => t.id !== id && sinTildes(t.nombre).trim() === n);
 }
 
 /**

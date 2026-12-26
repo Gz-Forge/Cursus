@@ -4,15 +4,11 @@
  */
 import { EstadoMateria, Materia, MinimoTipo } from '../types';
 import { formatearDecimal, sinRuido } from './decimal';
-import { unirConO } from './texto';
+import { sinTildes, unirConO } from './texto';
 
 /** Para comparar tipos: sin mayúsculas, tildes ni espacios. */
 export function normalizarTipo(t: string): string {
-  return t.trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '');
+  return sinTildes(t).replace(/\s+/g, '');
 }
 
 const MAX_LARGO_TIPO = 100;

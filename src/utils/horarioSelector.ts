@@ -4,6 +4,7 @@
  */
 import { unirConY } from './texto';
 import { BloqueHorario, Materia } from '../types';
+import { DIAS_CORTO } from './calendario';
 
 export const PASO_MIN = 15;
 export const DURACION_MIN = 15;
@@ -77,7 +78,6 @@ export interface HorarioSugerido {
   usos: number;
 }
 
-const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 /**
@@ -94,7 +94,7 @@ export function horariosSugeridos(
     const clave = `${b.horaInicio}-${b.horaFin}`;
     const g = grupos.get(clave) ?? { inicio: b.horaInicio, fin: b.horaFin, dias: [], tipos: [], usos: 0 };
     const [y, mo, d] = b.fecha.split('-').map(Number);
-    const dia = DIAS[new Date(y, mo - 1, d, 12).getDay()];
+    const dia = DIAS_CORTO[new Date(y, mo - 1, d, 12).getDay()];
     if (!g.dias.includes(dia)) g.dias.push(dia);
     const tipo = etiquetaTipo(b.tipo);
     if (!g.tipos.includes(tipo)) g.tipos.push(tipo);

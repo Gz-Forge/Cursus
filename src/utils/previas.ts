@@ -3,7 +3,7 @@
  */
 import { Materia, EstadoMateria } from '../types';
 import { sinRuido } from './decimal';
-import { unirConO } from './texto';
+import { sinTildes, unirConO } from './texto';
 import { coincideMateria } from './busqueda';
 import { creditosPorTipo, evaluarMinimos, MinimoEvaluado } from './minimosTipo';
 
@@ -11,7 +11,7 @@ export { unirConO };
 
 /** Minúsculas y sin acentos, para comparar lo que escribe el usuario. */
 export function sinAcentos(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  return sinTildes(s).trim();
 }
 
 /**

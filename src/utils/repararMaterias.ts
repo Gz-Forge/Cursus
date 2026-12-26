@@ -8,9 +8,7 @@ import { Evaluacion, Materia } from '../types';
 import { leerBloque, MINUTOS_DIA } from './bloques';
 import { esIsoValida } from './calendario';
 import { limpiarMinimos } from './minimosTipo';
-
-const esObjeto = (v: unknown): v is Record<string, any> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+import { esObjeto } from './validar';
 
 /** Número de un dato importado: acepta "8" y "7,5". null si no es un número. */
 export function aNumero(v: unknown): number | null {

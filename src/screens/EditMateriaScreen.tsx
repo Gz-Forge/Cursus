@@ -48,7 +48,7 @@ import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { diasSemana, escribirFechaFiltro, esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
+import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
 import { MAX_SEMESTRE, formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { clasesDeCursada, faltasMaxEfectivas } from '../utils/asistencia';
@@ -72,18 +72,16 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { copiarConAviso } from '../utils/copiar';
 import { contar } from '../utils/cantidad';
 import { Interruptor } from '../components/Interruptor';
+import { fmtMin } from '../utils/horarioSelector';
+import { idNuevo } from '../utils/ids';
+import { revisarFalta } from '../utils/faltas';
 
 
 // En web, las filas Cancelar + zona de archivo van en columna: sin flex: 1 cada celda ocupa su alto natural.
 const celdaFila = Platform.OS === 'web' ? {} : { flex: 1 };
 
-const DIAS_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 // ── Helpers de formato ──────────────────────────────────────────────
-function fmtHora(mins: number): string {
-  return `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
-}
 
 function fmtFechaBloque(iso: string): string {
   const [y, mo, d] = iso.split('-');
@@ -119,7 +117,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
         onPress={() => onToggleSel?.(bloque.id)}
         accessibilityRole="checkbox"
         {...estadoA11y({ checked: seleccion })}
-        accessibilityLabel={`${fmtFechaBloque(bloque.fecha)} ${fmtHora(bloque.horaInicio)}`}
+        accessibilityLabel={`${fmtFechaBloque(bloque.fecha)} ${fmtMin(bloque.horaInicio)}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.tarjeta, borderRadius: 8, padding: 10, marginBottom: 4,
           borderWidth: 1, borderColor: seleccion ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
       >
@@ -129,7 +127,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: tema.texto, fontSize: 13 }}>
-            {fmtFechaBloque(bloque.fecha)}  {fmtHora(bloque.horaInicio)}–{fmtHora(bloque.horaFin)}
+            {fmtFechaBloque(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
           </Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>
             {tipoLabel}{bloque.salon ? ` · ${bloque.salon}` : ''}
@@ -142,7 +140,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
     <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, padding: 10, marginBottom: 4 }}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: tema.texto, fontSize: 13 }}>
-          {fmtFechaBloque(bloque.fecha)}  {fmtHora(bloque.horaInicio)}–{fmtHora(bloque.horaFin)}
+          {fmtFechaBloque(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
         </Text>
         <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>
           {tipoLabel}{bloque.salon ? ` · ${bloque.salon}` : ''}
@@ -593,7 +591,7 @@ export function EditMateriaScreen() {
       return;
     }
     const bloqueActualizado: BloqueHorario = {
-      id: bloqueEditandoId ?? `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: bloqueEditandoId ?? idNuevo(),
       fecha: bloqueNuevo.fecha,
       horaInicio: bloqueNuevo.horaInicio,
       horaFin: bloqueNuevo.horaFin,
@@ -620,7 +618,7 @@ export function EditMateriaScreen() {
   };
 
   const agregarEvaluacion = (tipo: 'simple' | 'grupo') => {
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const id = idNuevo();
     const nueva: Evaluacion = tipo === 'simple'
       // Punto 64: el "Máx" viene con el último máximo usado (materia, luego perfil, luego 10)
       ? { id, tipo: 'simple', nombre: '', pesoEnMateria: 0, tipoNota: 'numero', nota: null, notaMaxima: ultimoMaximo(form.evaluaciones, materias) }
@@ -882,12 +880,13 @@ export function EditMateriaScreen() {
       showAviso('Fecha inválida', 'Escribí un día que exista, como DD/MM/AAAA.');
       return;
     }
-    if (fecha > fechaIsoLocal(new Date())) {
+    const problema = revisarFalta(form.faltas, { fecha, tipo: faltaNueva.tipo }, hoyIso());
+    if (problema === 'futura') {
       showAviso('Fecha que no llegó', 'Las faltas se registran el día de la clase o después.');
       return;
     }
     const agregar = () => agregarFalta(fecha);
-    if ((form.faltas ?? []).some(f => f.fecha === fecha && f.tipo === faltaNueva.tipo)) {
+    if (problema === 'repetida') {
       showConfirm(
         'Ya hay una falta ese día',
         `Ya registraste una falta ${faltaNueva.tipo === 'teorica' ? 'teórica' : 'práctica'} en esa fecha. Agregá otra solo si faltaste a dos clases.`,
@@ -900,7 +899,7 @@ export function EditMateriaScreen() {
 
   const agregarFalta = (fecha: string) => {
     const nueva: RegistroFalta = {
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: idNuevo(),
       fecha,
       tipo: faltaNueva.tipo,
       ...(faltaNueva.justificada ? { justificada: true } : {}),
@@ -1504,7 +1503,7 @@ export function EditMateriaScreen() {
                   <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4, gap: 6 }}>
                     <Text style={{ fontSize: 12 }}>{f.error ? '❌' : '✅'}</Text>
                     <Text style={{ color: f.error ? '#F44336' : tema.texto, fontSize: 11, flex: 1 }}>
-                      {f.error ? f.error : `${f.fecha}  ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')}  · ${f.tipo}`}
+                      {f.error ? f.error : `${f.fecha}  ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)}  · ${f.tipo}`}
                     </Text>
                   </View>
                 ))}
@@ -1595,7 +1594,7 @@ export function EditMateriaScreen() {
                   <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4, gap: 6 }}>
                     <Text style={{ fontSize: 12 }}>{f.error ? '❌' : '✅'}</Text>
                     <Text style={{ color: f.error ? '#F44336' : tema.texto, fontSize: 11, flex: 1 }}>
-                      {f.error ? f.error : `${f.fecha}  ${Math.floor(f.horaInicio!/60)}:${String(f.horaInicio!%60).padStart(2,'0')}–${Math.floor(f.horaFin!/60)}:${String(f.horaFin!%60).padStart(2,'0')}  · ${f.tipo}`}
+                      {f.error ? f.error : `${f.fecha}  ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)}  · ${f.tipo}`}
                     </Text>
                   </View>
                 ))}

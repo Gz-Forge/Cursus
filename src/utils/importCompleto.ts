@@ -10,6 +10,7 @@ import { MAX_SEMESTRE } from './decimal';
 import { quitarUmbralesInvalidos } from './numerosNotas';
 import { sanitizarConfigImportada, asegurarTemaCoherente } from './configImport';
 import { contar } from './cantidad';
+import { esObjeto } from './validar';
 
 /** Un perfil leído de un archivo de exportación completa, listo para elegir dónde importarlo. */
 export interface PerfilImportable {
@@ -22,9 +23,6 @@ export interface PerfilImportable {
   /** El tema traía imágenes de fondo que son archivos del otro dispositivo. */
   imagenesDescartadas: boolean;
 }
-
-const esObjeto = (v: unknown): v is Record<string, any> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Última versión del formato de exportación completa que esta app sabe leer. */
 export const VERSION_EXPORTACION_ACTUAL = 2;
