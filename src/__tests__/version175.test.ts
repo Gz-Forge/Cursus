@@ -3,7 +3,7 @@ import {
   encabezadoSemana,
 } from '../utils/calendario';
 import {
-  normalizarRango, moverRango, moverInicio, moverFin, rangoLinea, fmtDuracion, horariosSugeridos, horariosOcupados, seSuperpone, unirConY,
+  moverRango, moverInicio, moverFin, rangoLinea, fmtDuracion, horariosSugeridos, horariosOcupados, seSuperpone, unirConY,
 } from '../utils/horarioSelector';
 
 describe('calendario del SelectorFecha (1)', () => {
@@ -41,12 +41,6 @@ describe('calendario del SelectorFecha (1)', () => {
 });
 
 describe('lógica del selector de hora (D)', () => {
-  it('redondea a 15, respeta la duración mínima y el fin del día', () => {
-    expect(normalizarRango(9 * 60 + 7, 11 * 60 + 8)).toEqual({ inicio: 540, fin: 675 });
-    expect(normalizarRango(600, 600)).toEqual({ inicio: 600, fin: 615 });
-    expect(normalizarRango(1435, 1500)).toEqual({ inicio: 1425, fin: 1440 }); // nada pasa de 24:00
-  });
-
   it('mover el bloque mantiene la duración; mover bordes respeta los límites', () => {
     expect(moverRango(540, 660, 30)).toEqual({ inicio: 570, fin: 690 });
     expect(moverRango(1320, 1440, 60)).toEqual({ inicio: 1320, fin: 1440 });

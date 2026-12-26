@@ -61,18 +61,17 @@ export const FRASES: string[] = [
   'Exoneraste todo el semestre y eso merece reconocimiento. Disfrutá este momento y seguí creciendo académicamente.',
 ];
 
-/** Elige una frase aleatoria que no esté en `usadas`. Resetea si ya se usaron todas. */
-export function elegirFrase(usadas: number[]): { frase: string; idx: number; nuevasUsadas: number[] } {
-  const total = FRASES.length;
-  const pool = usadas.length >= total ? [] : usadas;
-  const disponibles = Array.from({ length: total }, (_, i) => i).filter(i => !pool.includes(i));
+type FraseElegida = { frase: string; idx: number; nuevasUsadas: number[] };
+
+/** Elige una frase al azar que no esté en `usadas`. Vuelve a empezar si ya se usaron todas. */
+function elegir(frases: string[], usadas: number[]): FraseElegida {
+  const pool = usadas.length >= frases.length ? [] : usadas;
+  const disponibles = frases.map((_, i) => i).filter(i => !pool.includes(i));
   const idx = disponibles[Math.floor(Math.random() * disponibles.length)];
-  return {
-    frase: FRASES[idx],
-    idx,
-    nuevasUsadas: [...pool, idx],
-  };
+  return { frase: frases[idx], idx, nuevasUsadas: [...pool, idx] };
 }
+
+export const elegirFrase = (usadas: number[]): FraseElegida => elegir(FRASES, usadas);
 
 // ── Frases para año completo ─────────────────────────────────────────────────
 export const FRASES_ANIO: string[] = [
@@ -138,17 +137,7 @@ export const FRASES_ANIO: string[] = [
   'Tu dedicación constante durante el año se transformó en un logro enorme. Excelente trabajo académico.',
 ];
 
-export function elegirFraseAnio(usadas: number[]): { frase: string; idx: number; nuevasUsadas: number[] } {
-  const total = FRASES_ANIO.length;
-  const pool = usadas.length >= total ? [] : usadas;
-  const disponibles = Array.from({ length: total }, (_, i) => i).filter(i => !pool.includes(i));
-  const idx = disponibles[Math.floor(Math.random() * disponibles.length)];
-  return {
-    frase: FRASES_ANIO[idx],
-    idx,
-    nuevasUsadas: [...pool, idx],
-  };
-}
+export const elegirFraseAnio = (usadas: number[]): FraseElegida => elegir(FRASES_ANIO, usadas);
 
 // ── Mensajes especiales de hito ──────────────────────────────────────────────
 export const FRASE_UN_ANIO_RESTANTE =

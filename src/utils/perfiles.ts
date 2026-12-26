@@ -2,8 +2,9 @@ import { repararConfig } from './configImport';
 import { sinPreviaPropia } from './previas';
 import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
-import { AppState, Perfil, PerfilesMeta } from '../types';
+import { AppState, PerfilesMeta } from '../types';
 import { sinTildes } from './texto';
+import { CONFIG_DEFAULT } from './configInicial';
 
 export const MAX_PERFILES = 3;
 export const MAX_NOMBRE = 20;
@@ -125,52 +126,6 @@ function interpretarEstado(raw: string): AppState | null {
   }
 }
 
-const CONFIG_DEFAULT_PARCIAL = {
-  tema: 'oscuro' as const,
-  notaMaxima: 12,
-  umbralExoneracion: 85,
-  umbralAprobacion: 60,
-  umbralPorExamen: 45,
-  mostrarNotaComo: 'numero' as const,
-  umbralExamenExoneracion: 55,
-  usarEstadoAprobado: true,
-  aprobadoHabilitaPrevias: false,
-  oportunidadesExamenDefault: 3,
-  tiposFormacion: [] as string[],
-  abrevTeorica: 'T',
-  abrevPractica: 'P',
-  abrevParcial: '★',
-  abrevOtro: 'O',
-  labelTeorica: 'Teórica',
-  labelPractica: 'Práctica',
-  labelParcial: 'Parcial',
-  labelOtro: 'Otro',
-  mostrarNombreCompletoEnBloque: false,
-  modoExamen: 'manual' as const,
-  periodosExamen: [] as import('../types').PeriodoExamen[],
-  fechasEjecutadas: [] as string[],
-  tarjetaCreditosBadge: 'da' as const,
-  tarjetaBadgeOrden: 'da_primero' as const,
-  tarjetaMostrarNota: true,
-  tarjetaNota: 'numero' as const,
-  tarjetaPrevias: 'todas' as const,
-  tarjetaPreviasFormato: 'numero_nombre' as const,
-  tarjetaAvisoPrevias: true,
-  tarjetaAvisoCreditos: true,
-  tarjetaAvisoCreditosExtendida: true,
-  tarjetaTipoFormacion: true,
-  tarjetaCreditosExtendida: 'ambos' as const,
-  tarjetaMostrarToggleCursando: true,
-  coloresHorario: {} as Record<string, Partial<Record<import('../types').TipoBloque, import('../types').ColorBloque>>>,
-  horarioMostrarEvaluaciones: true,
-  horarioPrimerDia: 'lunes' as const,
-  horarioFiltroOcultos: [] as import('../types').TipoBloque[],
-  horarioFiltroOcultarEvaluaciones: false,
-  horarioMostrarLineaHoraActual: true,
-  mostrarFelicitaciones: true,
-  frasesUsadas: [] as number[],
-};
-
 /**
  * Ejecutar al iniciar la app. Si existe el state legacy y no existe la meta,
  * migra los datos existentes al perfil "p1" y elimina la clave legacy.
@@ -201,7 +156,7 @@ export async function migrarSiNecesario(): Promise<void> {
       estadoLegacy = null;
     }
   }
-  const estado: AppState = estadoLegacy ?? { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
+  const estado: AppState = estadoLegacy ?? { materias: [], config: { ...CONFIG_DEFAULT } };
 
   const meta: PerfilesMeta = {
     activoId: 'p1',
@@ -259,7 +214,7 @@ export async function cargarMeta(): Promise<PerfilesMeta> {
   if (!meta) {
     meta = { activoId: 'p1', perfiles: [{ id: 'p1', nombre: 'Perfil 1' }] };
     // Con su contenido: un perfil de la lista sin contenido se toma como dañado.
-    await storage.setItem(keyPerfil('p1'), JSON.stringify({ materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } }));
+    await storage.setItem(keyPerfil('p1'), JSON.stringify({ materias: [], config: { ...CONFIG_DEFAULT } }));
   }
   await guardarMeta(meta);
   return meta;
@@ -273,7 +228,7 @@ export async function guardarMeta(meta: PerfilesMeta): Promise<void> {
 
 /** Lee un perfil. Si está dañado o falta su contenido devuelve uno vacío, lo marca y bloquea los guardados sobre él. */
 export async function cargarPerfilEstado(id: string): Promise<AppState> {
-  const vacio: AppState = { materias: [], config: { ...CONFIG_DEFAULT_PARCIAL } };
+  const vacio: AppState = { materias: [], config: { ...CONFIG_DEFAULT } };
   let raw: string | null;
   try {
     raw = await storage.getItem(keyPerfil(id));

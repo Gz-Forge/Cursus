@@ -1,4 +1,4 @@
-import { jsonAMaterias, materiasAJson, normalizarTipo, extraerTiposNuevos, mergeImportar, detectarDuplicados, generarIdUnico, normalizarEvaluacionesImportadas, configAJson, generarPromptCompleto, generarPromptEvaluaciones, generarPromptConfig } from '../src/utils/importExport';
+import { jsonAMaterias, materiasAJson, normalizarTipo, mergeImportar, detectarDuplicados, generarIdUnico, normalizarEvaluacionesImportadas, configAJson, generarPromptEvaluaciones, generarPromptConfig } from '../src/utils/importExport';
 import { generarPromptHorario } from '../src/utils/horarioImportExport';
 import { Materia } from '../src/types';
 
@@ -119,38 +119,6 @@ describe('normalizarTipo', () => {
 
   it('combina todo', () => {
     expect(normalizarTipo('  Área Común  ')).toBe('areacomun');
-  });
-});
-
-describe('extraerTiposNuevos', () => {
-  it('retorna tipos que no existen en la lista', () => {
-    const datos = [
-      { nombre: 'A', semestre: 1, tipo_formacion: 'Básica' },
-      { nombre: 'B', semestre: 1, tipo_formacion: 'Específica' },
-    ];
-    const nuevos = extraerTiposNuevos(datos, ['Básica']);
-    expect(nuevos).toEqual(['Específica']);
-  });
-
-  it('ignora duplicados por normalización', () => {
-    const datos = [{ nombre: 'A', semestre: 1, tipo_formacion: 'basica' }];
-    const nuevos = extraerTiposNuevos(datos, ['Básica']);
-    expect(nuevos).toEqual([]);
-  });
-
-  it('ignora materias sin tipo_formacion', () => {
-    const datos = [{ nombre: 'A', semestre: 1 }];
-    const nuevos = extraerTiposNuevos(datos, []);
-    expect(nuevos).toEqual([]);
-  });
-
-  it('no duplica tipos dentro del mismo JSON', () => {
-    const datos = [
-      { nombre: 'A', semestre: 1, tipo_formacion: 'Electiva' },
-      { nombre: 'B', semestre: 1, tipo_formacion: 'Electiva' },
-    ];
-    const nuevos = extraerTiposNuevos(datos, []);
-    expect(nuevos).toEqual(['Electiva']);
   });
 });
 
@@ -453,14 +421,6 @@ describe('configuración: flags nuevos', () => {
 });
 
 describe('prompts de IA con la información nueva', () => {
-  it('el prompt completo menciona descripcion, porcentaje y los flags de config', () => {
-    const p = generarPromptCompleto();
-    expect(p).toContain('"descripcion"');
-    expect(p).toContain('horarioMostrarLineaHoraActual');
-    expect(p).toContain('barraProgresoEvaluaciones');
-    expect(p).toContain('"porcentaje", "notaMaxima" debe ser 100');
-  });
-
   it('el prompt de evaluaciones explica porcentaje y reparto del grupo', () => {
     const p = generarPromptEvaluaciones();
     expect(p).toContain('Con "porcentaje" debe ser 100');

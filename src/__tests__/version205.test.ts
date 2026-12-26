@@ -1,10 +1,10 @@
 import { Materia } from '../types';
 import {
-  evaluacionesPorDia, evaluacionesDelMes, diasEnPeriodosExamen,
+  evaluacionesPorDia, diasEnPeriodosExamen,
   periodoQueContiene, textoPeriodo, colorDeMateria,
 } from '../utils/vistaMes';
 import { generarICS, escaparTextoICS, plegarLineaICS } from '../utils/exportarICS';
-import { extraerEventosICS, expandirEventosICS } from '../utils/horarioImportExport';
+import { leerICS, expandirEventosICS } from '../utils/horarioImportExport';
 
 function mat(over: Partial<Materia> = {}): Materia {
   return {
@@ -49,12 +49,6 @@ describe('evaluacionesPorDia', () => {
     expect(e.materiaId).toBe('m1');
     expect(e.materiaNombre).toBe('Cálculo I');
     expect(e.materiaNumero).toBe(1);
-  });
-
-  it('evaluacionesDelMes filtra por mes', () => {
-    const m = evaluacionesDelMes(materias, '2026-07-15');
-    expect([...m.keys()]).toEqual(['2026-07-10']);
-    expect(evaluacionesDelMes(materias, '2026-09-01').size).toBe(0);
   });
 });
 
@@ -185,7 +179,7 @@ describe('generarICS', () => {
   });
 
   it('el importador existente lee las clases con su hora', () => {
-    const eventos = extraerEventosICS(ics);
+    const eventos = leerICS(ics).eventos;
     const clases = expandirEventosICS(eventos, 1).filter(b => b.fecha === '2026-07-06' || b.fecha === '2026-07-08');
     expect(clases).toHaveLength(2);
     expect(clases[0]).toMatchObject({ fecha: '2026-07-06', horaInicio: 480, horaFin: 600, tipo: 'teorica' });

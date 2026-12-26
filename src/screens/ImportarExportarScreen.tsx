@@ -35,7 +35,6 @@ import { materiasInalcanzables } from '../utils/previas';
 import { DuplicadosModal } from '../components/DuplicadosModal';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import type { MateriaJson, ModoImport } from '../utils/importExport';
-import { calcularEstadoFinal } from '../utils/calculos';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
 import { estadoA11y } from '../utils/estadoA11y';
@@ -878,74 +877,41 @@ function PanelMetodos({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inclNotas, inclEvaluaciones, inclHorarios, inclConfig, idsPerfiles, activo.materias, activo.config]);
 
-  const _doExportJson = async (materiasActivo?: Materia[]) => {
+  /** Arma el JSON y lo guarda en un archivo o lo copia al portapapeles. */
+  const exportarJson = async (destino: 'json' | 'clipboard', materiasActivo?: Materia[]) => {
+    const copia = destino === 'clipboard';
     setCargando(true);
     try {
-      setProgreso({ paso: 1, total: 2, texto: 'armando el archivo' });
+      setProgreso({ paso: 1, total: 2, texto: copia ? 'armando los datos' : 'armando el archivo' });
       await pintar();
       const payload = await construirPayload({
         inclNotas, inclEvaluaciones, inclHorarios, inclConfig, perfilesSelec,
         activo: materiasActivo ? { ...activo, materias: materiasActivo } : activo,
       });
       const contenido = JSON.stringify(payload, null, 2);
-      setProgreso({ paso: 2, total: 2, texto: 'guardando' });
+      setProgreso({ paso: 2, total: 2, texto: copia ? 'copiando' : 'guardando' });
       await pintar();
-      await fileIO.exportarArchivo('cursus-exportacion.json', contenido);
+      if (copia) await copiarConAviso(contenido, 'El JSON fue copiado al portapapeles.');
+      else await fileIO.exportarArchivo('cursus-exportacion.json', contenido);
     } catch (e) {
-      showError('EXP-01', e);
+      showError(copia ? 'EXP-02' : 'EXP-01', e);
     } finally {
       setCargando(false);
       setProgreso(null);
     }
   };
 
-  const handleDescargarJson = async () => {
+  const pedirExportarJson = async (destino: 'json' | 'clipboard') => {
     if (sinPerfiles) {
       showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
       return;
     }
-    const dups = detectarDuplicados(materiasActivas);
-    if (dups.size > 0) {
-      setPendingExport('json');
+    if (detectarDuplicados(materiasActivas).size > 0) {
+      setPendingExport(destino);
       setMostrarDuplicados(true);
       return;
     }
-    await _doExportJson();
-  };
-
-  const _doExportClipboard = async (materiasActivo?: Materia[]) => {
-    setCargando(true);
-    try {
-      setProgreso({ paso: 1, total: 2, texto: 'armando los datos' });
-      await pintar();
-      const payload = await construirPayload({
-        inclNotas, inclEvaluaciones, inclHorarios, inclConfig, perfilesSelec,
-        activo: materiasActivo ? { ...activo, materias: materiasActivo } : activo,
-      });
-      const contenido = JSON.stringify(payload, null, 2);
-      setProgreso({ paso: 2, total: 2, texto: 'copiando' });
-      await pintar();
-      await copiarConAviso(contenido, 'El JSON fue copiado al portapapeles.');
-    } catch (e) {
-      showError('EXP-02', e);
-    } finally {
-      setCargando(false);
-      setProgreso(null);
-    }
-  };
-
-  const handleCopiarJson = async () => {
-    if (sinPerfiles) {
-      showAviso('Sin perfiles', 'Seleccioná al menos un perfil para exportar.');
-      return;
-    }
-    const dups = detectarDuplicados(materiasActivas);
-    if (dups.size > 0) {
-      setPendingExport('clipboard');
-      setMostrarDuplicados(true);
-      return;
-    }
-    await _doExportClipboard();
+    await exportarJson(destino);
   };
 
   /** Los QR llevan la carrera de un solo perfil: el primero de los seleccionados. */
@@ -1031,7 +997,7 @@ function PanelMetodos({
 
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         <TouchableOpacity
-          onPress={handleDescargarJson}
+          onPress={() => pedirExportarJson('json')}
           disabled={cargando || sinPerfiles}
           style={{
             flex: 1,
@@ -1045,7 +1011,7 @@ function PanelMetodos({
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={handleCopiarJson}
+          onPress={() => pedirExportarJson('clipboard')}
           disabled={cargando || sinPerfiles}
           style={{
             flex: 1,
@@ -1138,8 +1104,7 @@ function PanelMetodos({
           const tipo = pendingExport;
           setPendingExport(null);
           // `activo` todavía tiene la lista vieja hasta el próximo render
-          if (tipo === 'json') await _doExportJson(resuelta);
-          else if (tipo === 'clipboard') await _doExportClipboard(resuelta);
+          if (tipo) await exportarJson(tipo, resuelta);
         }}
         onCancel={() => {
           setMostrarDuplicados(false);

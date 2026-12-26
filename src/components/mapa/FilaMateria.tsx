@@ -5,7 +5,6 @@ import { useTema } from '../../theme/ThemeContext';
 import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../../utils/calculos';
 import { buscarPrevias } from '../../utils/previas';
-import { fmtNum } from '../../utils/ayudas';
 import { creditosTxt } from '../../utils/cantidad';
 
 /** Una materia en una lista del Mapa, con su estado. Al tocarla pasa a ser la elegida. */

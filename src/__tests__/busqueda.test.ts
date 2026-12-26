@@ -1,4 +1,4 @@
-import { coincideMateria, partirCoincidencia, placeholderBusqueda, filtrosAplicados, contarFiltrosActivos } from '../utils/busqueda';
+import { coincideMateria, partirCoincidencia, placeholderBusqueda } from '../utils/busqueda';
 import { NOVEDADES, APP_VERSION } from '../utils/novedades';
 
 describe('partirCoincidencia', () => {
@@ -77,24 +77,6 @@ describe('placeholderBusqueda', () => {
   it('sin materias usa el ejemplo genérico', () => {
     expect(placeholderBusqueda('es_previa_de', [])).toBe('¿Qué materias habilita Cálculo I?');
     expect(placeholderBusqueda('sus_previas', [])).toBe('¿Qué necesita Ecuaciones?');
-  });
-});
-
-describe('filtrosAplicados', () => {
-  const base = { modo: 'nombre' as const, mostrar: 'todas' as const, estado: null, tipo: null, hayTexto: false };
-
-  it('sin filtros', () => {
-    expect(contarFiltrosActivos(base)).toBe(0);
-  });
-
-  it('cuenta estado y tipo solo en "Todas"', () => {
-    expect(filtrosAplicados({ ...base, estado: 'exonerado', tipo: 'Básica' })).toEqual(['estado', 'tipo']);
-    expect(filtrosAplicados({ ...base, mostrar: 'para_cursar', estado: 'exonerado', tipo: 'Básica' })).toEqual(['mostrar']);
-  });
-
-  it('con texto solo aplica "Buscar en"', () => {
-    expect(filtrosAplicados({ ...base, hayTexto: true, modo: 'sus_previas', mostrar: 'para_examen', estado: 'cursando' })).toEqual(['modo']);
-    expect(contarFiltrosActivos({ ...base, hayTexto: true, estado: 'cursando' })).toBe(0);
   });
 });
 

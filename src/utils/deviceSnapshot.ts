@@ -47,34 +47,6 @@ export async function capturarSnapshot(): Promise<DeviceSyncPayload> {
   }
 }
 
-export async function aplicarSnapshot(payload: DeviceSyncPayload): Promise<void> {
-  try {
-    for (const e of payload.estados) {
-      // Preservar el temaPersonalizado local (no pisar la apariencia del receptor)
-      const estadoActual = await cargarPerfilEstado(e.perfilId);
-      const configFinal: Config = asegurarTemaCoherente({
-        ...e.config,
-        temaPersonalizado: estadoActual.config.temaPersonalizado,
-        temasGuardados: estadoActual.config.temasGuardados,
-        temaGuardadoActivoId: estadoActual.config.temaGuardadoActivoId,
-      }, estadoActual.config.tema);
-      await guardarPerfilEstado(e.perfilId, { materias: e.materias, config: configFinal });
-    }
-    // Actualizar meta (perfiles activos). El perfil oculto del tutorial se conserva.
-    const local = await cargarMeta();
-    const recibidos = new Set(payload.meta.perfiles.map(p => p.id));
-    await guardarMeta({
-      activoId: payload.meta.activoId,
-      perfiles: [...payload.meta.perfiles, ...local.perfiles.filter(p => p.tutorial && !recibidos.has(p.id))],
-    });
-    // Recargar store en memoria
-    await useStore.getState().cargar();
-  } catch (e) {
-    if (__DEV__) console.error('[deviceSnapshot] aplicarSnapshot falló:', e);
-    throw e;
-  }
-}
-
 export function comprimirPayload(payload: DeviceSyncPayload): string {
   return LZString.compressToBase64(JSON.stringify(payload));
 }

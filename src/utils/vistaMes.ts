@@ -76,12 +76,6 @@ export function evaluacionesPorDia(materias: Materia[]): Map<string, EvaluacionD
   return agrupar(listarEvaluacionesConFecha(materias));
 }
 
-/** Las de un mes (fechas del mes de `isoDelMes`). */
-export function evaluacionesDelMes(materias: Materia[], isoDelMes: string): Map<string, EvaluacionDelDia[]> {
-  const prefijo = isoDelMes.slice(0, 7);
-  return agrupar(listarEvaluacionesConFecha(materias).filter(e => e.fecha.startsWith(prefijo)));
-}
-
 /** Rangos ISO de los períodos para un año dado (con ciclo, un rango que cruza fin de año se parte). */
 function rangosDelAnio(config: ConfigPeriodos, anio: number): { inicio: string; fin: string }[] {
   const ciclo = config.examenRepetirCiclo ?? false;
@@ -216,11 +210,6 @@ export function clasesPorDia(materias: Materia[], tiposOcultos: TipoBloque[] = [
     arr.sort((a, b) => a.horaInicio - b.horaInicio || a.materiaNombre.localeCompare(b.materiaNombre, 'es'));
   }
   return mapa;
-}
-
-/** Alias con el nombre de la tarea: las clases de un día concreto. */
-export function clasesDelDia(materias: Materia[], iso: string, tiposOcultos: TipoBloque[] = []): ClaseDelDia[] {
-  return clasesPorDia(materias, tiposOcultos).get(iso) ?? [];
 }
 
 /**

@@ -4,7 +4,7 @@ import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, Grupo
 import { generarPromptHorario, sumarBloques } from './horarioImportExport';
 import { colorDeEvaluacion, colorDeMateria, textoDeEvaluacion } from './vistaMes';
 import { esALaVez, materiasInalcanzables, ordenarPrevias, sinPreviasInexistentes, todasLasPrevias, traducirPrevias } from './previas';
-import { avisoInalcanzables, claveNombre, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, plano, PreviasEnNumeros } from './previasJson';
+import { avisoInalcanzables, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, plano, PreviasEnNumeros } from './previasJson';
 import { leerBloque } from './bloques';
 import { enUnRenglon, unirConY } from './texto';
 import { esIsoValida, hoyIso } from './calendario';
@@ -12,6 +12,7 @@ import { CAMPOS_EXTRA_CONFIG, fechaExamenValida, periodoExamenValido, valorConfi
 import { pasarAAutomatico } from './periodosExamen';
 import { ajustarNota, quitarUmbralesInvalidos } from './numerosNotas';
 import { limpiarMinimos, normalizarTipo } from './minimosTipo';
+import { nombreTipo } from './tiposBloque';
 
 export { normalizarTipo };
 
@@ -106,24 +107,6 @@ export interface MateriaJson {
 
 const MAX_TIPOS_FORMACION = 50;
 
-export function extraerTiposNuevos(datos: MateriaJson[], existentes: string[]): string[] {
-  const normExistentes = new Set(existentes.map(normalizarTipo));
-  const nuevos: string[] = [];
-  const normNuevos = new Set<string>();
-
-  datos.forEach(d => {
-    if (!d.tipo_formacion) return;
-    if (existentes.length + nuevos.length >= MAX_TIPOS_FORMACION) return;
-    const norm = normalizarTipo(d.tipo_formacion);
-    if (!normExistentes.has(norm) && !normNuevos.has(norm)) {
-      nuevos.push(d.tipo_formacion);
-      normNuevos.add(norm);
-    }
-  });
-
-  return nuevos;
-}
-
 const MAX_LARGO_TIPO = 100;
 const MAX_LARGO_NOMBRE_TIPO = 60;
 
@@ -169,11 +152,6 @@ export function combinarTipos(
   materiasJson.forEach(m => agregar(m.tipo_formacion));
   materiasJson.forEach(m => limpiarMinimos(m.creditos_por_tipo)?.forEach(x => x.tipos.forEach(agregar)));
   return out;
-}
-
-/** Tipos de `combinado` que no estaban en `existentes` (para mostrar cuántos se suman). */
-export function tiposAgregados(existentes: string[], combinado: string[]): string[] {
-  return combinado.slice(existentes.length);
 }
 
 const ESTADOS_TOPE = ['reprobado', 'aprobado', 'exonerado'];
@@ -463,170 +441,6 @@ Ejemplo corto con una opcional y un grupo con reparto individual:
 
 Mis materias y sus evaluaciones:
 [describí acá: nombre de cada materia, exámenes, trabajos, pesos aproximados]
-
-⚠️ IMPORTANTE: Entregá el resultado como un archivo .json para descargar — NO pegues el contenido en el chat.`;
-}
-
-export function generarPromptCompleto(): string {
-  return `Sos un asistente de la app Cursus. Tu objetivo es generar UN SOLO archivo JSON con el plan de estudios completo Y la configuración de la app.
-
-Para lograrlo:
-1. Analizá cualquier archivo, documento o información que te proporcione el usuario (reglamentos, programas, calendarios académicos, etc.).
-2. Por cada campo de configuración que no puedas determinar con certeza, preguntale al usuario de a uno por vez, explicándole brevemente para qué sirve ese campo antes de preguntar.
-3. Solo incluí en "config" los campos que puedas confirmar. Omití los que queden sin confirmar.
-4. Al final, devolvé únicamente el JSON completo, sin texto adicional.
-
-FORMATO DEL JSON (estructura raíz):
-{
-  "cursus_todo_en_uno": 1,
-  "config": { ...campos de configuración... },
-  "materias": [ ...array de materias... ]
-}
-
-════════════════════════════
-SECCIÓN "materias" (array)
-════════════════════════════
-
-Cada elemento del array representa una materia con esta estructura:
-{
-  "nombre": "Nombre de la materia",
-  "semestre": 1,
-  "creditos_da": 6,
-  "creditos_necesarios": 0,
-  "creditos_por_tipo": [{ "creditos": 40, "tipos": ["Básica", "Específica"] }],
-  "previas": ["Nombre de materia prerequisito"],
-  "previas_una_de": [["Opción A", "Opción B"]],
-  "previas_a_la_vez": ["Materia que se puede cursar al mismo tiempo"],
-  "tipo_formacion": "Básica",
-  "bloques": [
-    { "fecha": "2026-03-15", "horaInicio": 480, "horaFin": 600, "tipo": "teorica", "salon": "Aula 3", "descripcion": "Repaso del tema 3" }
-  ],
-  "evaluaciones": [
-    { "id": "ev1", "tipo": "simple", "nombre": "Parcial 1", "pesoEnMateria": 50, "tipoNota": "numero", "nota": null, "notaMaxima": 12 }
-  ]
-}
-
-Reglas para "bloques":
-- "fecha": formato ISO YYYY-MM-DD
-- "horaInicio" / "horaFin": minutos desde las 00:00 (480 = 8:00, 600 = 10:00)
-- "tipo": "teorica", "practica" u "otro" (los exámenes van en evaluaciones, no en bloques)
-- "salon" (opcional, string): aula o salón donde se dicta la clase
-- "descripcion" (opcional, string, máx. 150 caracteres): nota libre sobre esa clase (ej: tema a ver, qué llevar). Omitila si no hay nada que aclarar.
-
-Reglas para "evaluaciones":
-- "tipo": "simple" para una evaluación, "grupo" para agrupar varias.
-- "pesoEnMateria": % que pesa en la nota final. La suma de todos debe ser 100.
-- "tipoNota": "numero" o "porcentaje". Con "porcentaje", "notaMaxima" debe ser 100 y "nota" va de 0 a 100. "nota": null si no hay nota aún.
-- Para grupos: incluí "subEvaluaciones" (sin "tipo" ni "pesoEnMateria"); por defecto el peso del grupo se reparte en partes iguales entre sus pruebas.
-- "opcional": true (simple o grupo): la evaluación suma a la nota sin pasar de un tope y nunca la baja. "topeOpcional" (opcional): { "tipo": "estado", "estado": "reprobado" | "aprobado" | "exonerado" } o { "tipo": "porcentaje", "valor": 0-100 }.
-- En grupos, "reparto": "equitativo" (por defecto) o "individual". Con "individual", cada prueba lleva "peso" (% de la materia) y la suma no debe superar el pesoEnMateria del grupo.
-- Ejemplo: { "id": "ev2", "tipo": "simple", "nombre": "Trabajo extra", "pesoEnMateria": 10, "opcional": true, "topeOpcional": { "tipo": "porcentaje", "valor": 70 }, "tipoNota": "numero", "nota": null, "notaMaxima": 10 }
-
-Campos opcionales por materia: creditos_da, creditos_necesarios, creditos_por_tipo (créditos mínimos sumando las materias de esos tipo_formacion), previas, previas_una_de (grupos donde alcanza con una), previas_a_la_vez (las que se pueden cursar al mismo tiempo; no van en previas), tipo_formacion, bloques, evaluaciones.
-
-════════════════════════════
-SECCIÓN "config" (objeto)
-════════════════════════════
-
-Campos disponibles (preguntá de a uno por los que no puedas determinar):
-
-NOTAS Y UMBRALES:
-- notaMaxima (número): nota máxima. Ej: 12, 10, 100.
-- umbralExoneracion (0–100): % mínimo para exonerar.
-- umbralAprobacion (0–100): % mínimo para estado "Aprobado" (si existe).
-- umbralPorExamen (0–100): % mínimo para tener derecho a examen.
-- umbralExamenExoneracion (0–100): % mínimo EN EL EXAMEN para aprobar/salvar.
-- usarEstadoAprobado (true/false): ¿existe el estado "Aprobado" separado de "Exonerado"?
-- aprobadoHabilitaPrevias (true/false): ¿"Aprobado" desbloquea correlativas?
-- oportunidadesExamenDefault (entero ≥ 1): oportunidades de examen por defecto.
-
-PERÍODOS DE EXAMEN:
-- modoExamen ("manual" o "automatico").
-- periodosExamen (array de { "inicio", "fin" }): períodos de examen (solo si automatico). Formato 'DD-MM' si se repiten cada año (con examenRepetirCiclo: true) o 'YYYY-MM-DD' si son fechas puntuales. La oportunidad de examen se descuenta al terminar cada período.
-- examenRepetirCiclo (true/false): ¿los períodos se repiten todos los años?
-
-TIPOS DE FORMACIÓN:
-- tiposFormacion (array de strings): Ej: ["Básica","Específica","Electiva"].
-
-ETIQUETAS DE TIPOS DE BLOQUE (para el horario):
-- labelTeorica (string) y abrevTeorica (string, máx 3 chars): nombre y abreviatura para clases teóricas.
-- labelPractica (string) y abrevPractica (string, máx 3 chars): para clases prácticas.
-- labelParcial (string) y abrevParcial (string, máx 3 chars): para parciales/exámenes.
-- labelOtro (string) y abrevOtro (string, máx 3 chars): para otros tipos.
-
-HORARIO:
-- horarioPrimerDia ("lunes" o "domingo"): primer día de la semana.
-- mostrarNombreCompletoEnBloque (true/false): mostrar nombre completo o abreviatura en bloques.
-- horarioMostrarEvaluaciones (true/false): mostrar evaluaciones con fecha como bloques en el horario.
-- horarioMostrarLineaHoraActual (true/false): mostrar una línea horizontal con la hora actual en el día de hoy del horario.
-
-TARJETAS DE MATERIAS:
-- tarjetaCreditosBadge ("da", "necesita" o "ambos"): badge de créditos en tarjeta.
-- tarjetaBadgeOrden ("da_primero" o "necesita_primero"): orden de badges si son ambos.
-- tarjetaMostrarNota (true/false): mostrar nota en tarjeta.
-- tarjetaNota ("numero" o "porcentaje"): formato de la nota.
-- tarjetaPrevias ("todas", "faltantes" o "ninguna"): qué previas mostrar.
-- tarjetaPreviasFormato ("numero_nombre" o "nombre"): formato de previas.
-- tarjetaAvisoPrevias (true/false): mostrar aviso de previas incumplidas.
-- tarjetaTipoFormacion (true/false): mostrar tipo de formación.
-- tarjetaCreditosExtendida ("da", "necesita" o "ambos"): créditos en vista expandida.
-- tarjetaMostrarToggleCursando (true/false): botón para marcar como Cursando.
-
-EVALUACIONES:
-- barraProgresoEvaluaciones (true/false): mostrar, al editar una materia, una barra con el avance de la nota sobre los umbrales de aprobación y exoneración.
-- mostrarCuantoNecesitas (true/false): mostrar, al editar una materia, una tarjeta "Cuánto necesitás" con lo que hay que sacar en las evaluaciones pendientes para llegar a cada estado.
-- cuantoNecesitasVista ("escalera" o "proxima"): vista de esa tarjeta: "escalera" es la vista Panorama (todos los estados a la vez) y "proxima" la vista Próxima prueba (lo que hay que sacar en la próxima evaluación).
-
-CARRERA Y MÉTRICAS (1.9.0):
-- encabezadoSemestreEstilo ("materias", "barra", "iconos" o "anillo"): cómo resumir el avance en el encabezado de cada semestre.
-- encabezadoSemestreCreditos (true/false): mostrar créditos obtenidos sobre el total en el encabezado del semestre.
-- encabezadoSemestreCreditosCuenta ("exonerados" o "exonerados_aprobados"): qué materias suman créditos obtenidos en ese encabezado.
-- carreraCifrasEstilo ("simple", "meta" o "anillo"): estilo de las cifras de la carrera.
-- creditosModalAgruparTipo (true/false): agrupar por tipo de formación el detalle de créditos obtenidos.
-- tarjetaDiseno ("clasica" o "dos_lineas"): diseño de la tarjeta de materia.
-- metricasCreditosContar ("exonerados", "exonerados_aprobados" o "ambos"): qué créditos cuenta Métricas como obtenidos.
-- cuelloBotellaSemestresAdelante (entero ≥ 1): cuántos semestres siguientes (después del actual) se miran en los cuellos de botella.
-- cuelloBotellaMostrarCursando (true/false): con "solo siguiente", mostrar siempre las materias cursando que traban a otras.
-- plazoExamenAnios (entero ≥ 0): años que se tiene para dar el examen desde que la materia quedó reprobada/aprobada (0 = sin plazo).
-- plazoExamenAplica ("reprobadas", "aprobadas" o "ambas"): a qué estados aplica el plazo.
-
-HORARIO, IDIOMA Y NOVEDADES (1.9.5):
-- horarioCuentaRegresiva (true/false): mostrar en el horario cuánto falta para cada evaluación (hoy, mañana, en N días).
-- idioma ("es"): idioma de la app. Por ahora solo español.
-- mostrarNovedadesAlActualizar (true/false): abrir la ventana de novedades cuando la app se actualiza.
-
-════════════════════════════
-EJEMPLO COMPLETO
-════════════════════════════
-
-{
-  "cursus_todo_en_uno": 1,
-  "config": {
-    "notaMaxima": 12,
-    "umbralExoneracion": 85,
-    "umbralAprobacion": 60,
-    "umbralPorExamen": 45,
-    "usarEstadoAprobado": true,
-    "oportunidadesExamenDefault": 3,
-    "tiposFormacion": ["Básica", "Específica"]
-  },
-  "materias": [
-    {
-      "nombre": "Cálculo I",
-      "semestre": 1,
-      "creditos_da": 6,
-      "tipo_formacion": "Básica",
-      "evaluaciones": [
-        { "id": "1", "tipo": "simple", "nombre": "Parcial", "pesoEnMateria": 50, "tipoNota": "numero", "nota": null, "notaMaxima": 12 },
-        { "id": "2", "tipo": "simple", "nombre": "Final", "pesoEnMateria": 50, "tipoNota": "numero", "nota": null, "notaMaxima": 12 }
-      ]
-    },
-    { "nombre": "Cálculo II", "semestre": 2, "creditos_da": 6, "previas": ["Cálculo I"], "tipo_formacion": "Básica" }
-  ]
-}
-
-Mi carrera:
-[describí tu carrera acá: materias, semestres, previas, horarios, evaluaciones y reglamento de evaluación]
 
 ⚠️ IMPORTANTE: Entregá el resultado como un archivo .json para descargar — NO pegues el contenido en el chat.`;
 }
@@ -1528,15 +1342,8 @@ function buildSeccionColores(config: Config, materias: Materia[]): string {
 
   if (materiasConHorario.length === 0) return '';
 
-  const labelTipo = (tipo: string, cfg: Config) => {
-    switch (tipo) {
-      case 'teorica':  return cfg.labelTeorica  || 'Teórica';
-      case 'practica': return cfg.labelPractica || 'Práctica';
-      case 'parcial':  return 'Evaluación';
-      case 'otro':     return cfg.labelOtro     || 'Otro';
-      default:         return tipo;
-    }
-  };
+  // Para la IA, los parciales se llaman siempre igual.
+  const labelTipo = (tipo: TipoBloque, cfg: Config) => (tipo === 'parcial' ? 'Evaluación' : nombreTipo(cfg, tipo));
 
   const materiasExport = materiasConHorario.map(m => {
     const tiposBloque = [...new Set((m.bloques ?? []).map((b: BloqueHorario) => b.tipo))] as TipoBloque[];

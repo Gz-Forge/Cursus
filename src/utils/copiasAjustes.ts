@@ -26,10 +26,6 @@ export const FRECUENCIAS = [
   { dias: 30, texto: 'Cada mes (30 días)' },
 ];
 
-export function textoFrecuencia(dias: number): string {
-  return FRECUENCIAS.find(f => f.dias === dias)?.texto ?? `Cada ${dias} días`;
-}
-
 const entero = (v: unknown, min: number, max: number, porDefecto: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : porDefecto;
 

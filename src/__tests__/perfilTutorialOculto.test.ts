@@ -19,7 +19,7 @@ jest.mock('../utils/almacenCopias', () => ({
 jest.mock('../utils/copiasDestino', () => ({}));
 
 import { CONFIG_DEFAULT, useStore } from '../store/useStore';
-import { aplicarSnapshot, capturarSnapshot } from '../utils/deviceSnapshot';
+import { capturarSnapshot } from '../utils/deviceSnapshot';
 import { restaurarPerfil } from '../utils/copiasServicio';
 import { hayLugarParaPerfil, perfilesALaVista, perfilesPropios } from '../utils/perfiles';
 
@@ -80,15 +80,6 @@ test('sincronizar no manda la carrera del tutorial', async () => {
   expect(snap.meta.activoId).toBe('p1');
   expect(snap.meta.perfiles.map(p => p.id)).toEqual(['p1']);
   expect(snap.estados[0].perfilId).toBe('p1');
-});
-
-test('recibir una sincronización conserva el perfil del tutorial', async () => {
-  await crear('Tutorial', { tutorial: true });
-  const tut = st().perfilActivoId;
-  await st().cambiarPerfil('p1');
-  const snap = await capturarSnapshot();
-  await aplicarSnapshot(snap);
-  expect(st().perfiles.find(p => p.id === tut)?.tutorial).toBe(true);
 });
 
 test('restaurar un perfil no se queda sin lugar por el del tutorial', async () => {

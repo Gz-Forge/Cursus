@@ -9,6 +9,7 @@ import { esIsoValida, fechaCercana, hoyIso } from './calendario';
 import { leerJson } from './json';
 import { enUnRenglon, sinTildes } from './texto';
 import { idNuevo } from './ids';
+import { nombreTipo } from './tiposBloque';
 import { MAX_ARCHIVO } from './validar';
 import { contar } from './cantidad';
 import { leerTextoBlob, leerTextoTelefono } from './textoArchivo';
@@ -464,8 +465,15 @@ function tipoPorNombre(texto: string, nombres: NombresTipo): TipoBloque | null {
 function tipoDeEvento(ev: EventoICS, nombres: NombresTipo): TipoBloque {
   if (ev.tipo !== undefined) return tipoPorNombre(ev.tipo, nombres) ?? 'otro';
   const partes = ev.summary.split(' · ');
-  return (partes.length > 1 ? tipoPorNombre(partes[partes.length - 1], nombres) : null) ?? tipoDesSummary(ev.summary);
+  const tipo = (partes.length > 1 ? tipoPorNombre(partes[partes.length - 1], nombres) : null) ?? tipoDesSummary(ev.summary);
+  return tipo === 'otro' && !ev.esRecurrente && esPrueba(ev.summary) ? 'parcial' : tipo;
 }
+
+/**
+ * "Prueba 1", "Final de Física" o "Cálculo - Final". Solo al empezar o después de un separador, y en un evento que no
+ * se repite: "Proyecto Final" y "Pruebas de Software" son materias.
+ */
+const esPrueba = (summary: string): boolean => /(^|[-–—:|·(])\s*(prueba|final)\b/.test(normTxt(summary));
 
 /** Lo que dice la descripción que escribe la app ("Materia: …", "Tipo: …"); undefined si es de otro calendario. */
 function tipoEscrito(descripcion: string | null): string | undefined {
@@ -552,10 +560,6 @@ function leerDuracion(v: string | null): number | null {
 /** El lugar del evento, en un renglón y con el largo que acepta un salón. */
 const salonDeICS = (lugar: string | null): string =>
   enUnRenglon((lugar ?? '').replace(/\\([nN,;\\])/g, (_, c) => (/n/i.test(c) ? ' ' : c))).slice(0, 100).trim();
-
-export function extraerEventosICS(texto: string): EventoICS[] {
-  return leerICS(texto).eventos;
-}
 
 /** Eventos de un calendario que sirven como clases, y qué quedó afuera o entró a medias. */
 export function leerICS(texto: string): { eventos: EventoICS[]; avisos: string[] } {
@@ -788,34 +792,14 @@ Reglas:
 - "fecha": formato ISO YYYY-MM-DD (ej: "2026-03-15")
 - "horaInicio" y "horaFin": minutos desde las 00:00 (ej: 480 = 8:00, 600 = 10:00, 720 = 12:00)
 - "tipo": usá exactamente uno de estos valores:
-  - "teorica"  → para clases de tipo ${config.labelTeorica || 'Teórica'}
-  - "practica" → para clases de tipo ${config.labelPractica || 'Práctica'}
-  - "otro"     → para cualquier otro tipo (${config.labelOtro || 'Otro'})
+  - "teorica"  → para clases de tipo ${nombreTipo(config, 'teorica')}
+  - "practica" → para clases de tipo ${nombreTipo(config, 'practica')}
+  - "otro"     → para cualquier otro tipo (${nombreTipo(config, 'otro')})
 - "salon" (opcional): nombre del salón o aula donde ocurre la clase (ej: "Aula 3", "Lab 201"). Omitilo si no está disponible.
 - "descripcion" (opcional): nota libre de hasta 150 caracteres sobre esa clase (ej: tema a ver, qué llevar). Omitila si no hay nada que aclarar.
 - No uses "parcial" como tipo de bloque; los exámenes y evaluaciones se registran aparte desde la sección Evaluaciones.
 
 Pasame solamente el .json para descargar, sin explicaciones adicionales.`;
-}
-
-export function generarEjemploJSON(): string {
-  return JSON.stringify({
-    materias: [
-      {
-        nombre: 'Cálculo I',
-        bloques: [
-          { fecha: '2026-03-15', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: 'Aula 3', descripcion: 'Repaso del tema 3' },
-          { fecha: '2026-03-17', horaInicio: 840, horaFin: 960, tipo: 'practica' },
-        ],
-      },
-      {
-        nombre: 'Física II',
-        bloques: [
-          { fecha: '2026-03-16', horaInicio: 600, horaFin: 720, tipo: 'teorica' },
-        ],
-      },
-    ],
-  }, null, 2);
 }
 
 // ── I/O de archivos ───────────────────────────────────────────────────

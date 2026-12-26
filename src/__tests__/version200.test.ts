@@ -31,7 +31,6 @@ import {
   sanitizarHistorialOportunidades,
   generarPromptConfig,
   generarPromptEvaluaciones,
-  generarPromptCompleto,
   generarPromptCombinado,
 } from '../utils/importExport';
 import { construirPayload } from '../utils/exportPayload';
@@ -736,13 +735,13 @@ describe('versión del formato de exportación', () => {
 describe('prompts de IA (2.0.0)', () => {
   const combinado = (mods: string[]) => generarPromptCombinado(new Set(mods) as any, CONFIG_DEFAULT, []);
   it('config habla de periodosExamen y no de fechasLimiteExamen', () => {
-    for (const p of [generarPromptConfig(), generarPromptCompleto(), combinado(['config', 'evaluaciones'])]) {
+    for (const p of [generarPromptConfig(), combinado(['config', 'evaluaciones'])]) {
       expect(p).toContain('periodosExamen');
       expect(p).not.toContain('fechasLimiteExamen');
     }
   });
   it('evaluaciones explican opcional, tope y reparto', () => {
-    for (const p of [generarPromptEvaluaciones(), generarPromptCompleto(), combinado(['config', 'evaluaciones'])]) {
+    for (const p of [generarPromptEvaluaciones(), combinado(['config', 'evaluaciones'])]) {
       expect(p).toContain('opcional');
       expect(p).toContain('topeOpcional');
       expect(p).toContain('reparto');

@@ -1,18 +1,13 @@
 import { Config, EstadoMateria, Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion, TipoNota, TopeOpcional } from '../types';
-import { plazoAplica, plazoVencido, aniosDePlazo, fechaIsoLocal } from './plazoExamen';
+import { plazoAplica, plazoVencido, fechaIsoLocal } from './plazoExamen';
 import { cambiarPrevias, cumpleALaVez, previasCumplidas } from './previas';
 import { creditosPorTipo, minimosCumplidos, normalizarTipo } from './minimosTipo';
 import { sinRuido } from './decimal';
+import { CONFIG_DEFAULT } from './configInicial';
 
 export type UmbralesTope = Pick<Config, 'umbralPorExamen' | 'umbralAprobacion' | 'umbralExoneracion' | 'usarEstadoAprobado'>;
 
-/** Umbrales por defecto (iguales a CONFIG_DEFAULT; no se importa el store para evitar ciclos). */
-const UMBRALES_DEFAULT: UmbralesTope = {
-  umbralPorExamen: 45,
-  umbralAprobacion: 60,
-  umbralExoneracion: 85,
-  usarEstadoAprobado: true,
-};
+const UMBRALES_DEFAULT: UmbralesTope = CONFIG_DEFAULT;
 
 /** Nota en % sin el error de la coma flotante: 33% + 33% + 34% daba 59,99999999999999 en vez de 60. */
 export function redondearNota(pct: number): number {

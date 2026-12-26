@@ -16,7 +16,6 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
 import { BarChart, PieChart, LineChart } from 'react-native-gifted-charts';
 import { useStore } from '../store/useStore';
-import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { obtenerNotaFinal, semestresAMirar, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
 import { ejemploRedondeo } from '../utils/ayudas';
@@ -188,20 +187,6 @@ export function MetricsScreen() {
   // Punto 104: qué créditos contar (sin "aprobado" siempre es solo exonerados)
   const modoCredConfig = config.metricasCreditosContar ?? 'exonerados_aprobados';
   const modoCred = config.usarEstadoAprobado ? modoCredConfig : 'exonerados';
-
-  // ── Promedio acumulado ────────────────────────────────────────────────────
-  const promedioAcumuladoData = semestres.map(sem => {
-    const matsHastaSem = materias.filter(m => m.semestre <= sem && cuentaEnPromedio(m));
-    if (matsHastaSem.length === 0) return null;
-    const crTot = matsHastaSem.reduce((a, m) => a + m.creditosQueDA, 0);
-    const avg = crTot > 0
-      ? matsHastaSem.reduce((a, m) => a + obtenerNotaFinal(m, config)! * m.creditosQueDA, 0) / crTot
-      : matsHastaSem.reduce((a, m) => a + obtenerNotaFinal(m, config)!, 0) / matsHastaSem.length;
-    return {
-      value: redondear((avg / 100) * config.notaMaxima, 2),
-      label: `${sem}°`,
-    };
-  }).filter(Boolean) as { value: number; label: string }[];
 
   // ── Ancho de gráficos ─────────────────────────────────────────────────────
   // En una ventana angosta no entran dos columnas: los números quedaban pegados y las palabras partidas.

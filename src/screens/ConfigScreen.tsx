@@ -15,7 +15,6 @@ import { formatearDecimal } from '../utils/decimal';
 import { recortarIcono } from '../utils/iconoEstado';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
-import { useTema } from '../theme/ThemeContext';
 import { normalizarTipo } from '../utils/importExport';
 import { cambiarTipoEnMateria } from '../utils/minimosTipo';
 import { contarMateriasPorTipo, tiposFaltantesDeMaterias } from '../utils/formulario';
@@ -42,6 +41,7 @@ import { buscarAjustes, NOMBRE_PANEL } from '../utils/buscadorAjustes';
 import { logrosOrdenados, textoLogro } from '../utils/logros';
 import { estadoA11y } from '../utils/estadoA11y';
 import { rielApagado, textoSobre } from '../theme/contraste';
+import { nombreTipo } from '../utils/tiposBloque';
 
 // ── Anclas: cada ajuste del buscador registra su posición para poder llevar el scroll hasta él ──
 interface AnclasCtxValor {
@@ -143,7 +143,7 @@ function materiasEjemplo(config: Config): Materia[] {
 }
 
 export function ConfigScreen() {
-  const { config, actualizarConfig, materias, guardarMateria } = useStore();
+  const { config, actualizarConfig, materias } = useStore();
   const { showAlert, showConfirm } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
   const [tabActiva, setTabActiva] = useState<Tab>('notas');
@@ -1199,14 +1199,7 @@ export function ConfigScreen() {
                       }}>
                         {/* ── Bloques de horario ── */}
                         {tiposPresentes.map(tipo => {
-                          const label = (() => {
-                            switch (tipo) {
-                              case 'teorica':  return config.labelTeorica  || 'Teórica';
-                              case 'practica': return config.labelPractica || 'Práctica';
-                              case 'parcial':  return config.labelParcial  || 'Parcial';
-                              case 'otro':     return config.labelOtro     || 'Otro';
-                            }
-                          })();
+                          const label = nombreTipo(config, tipo);
                           const colorActual: ColorBloque = colorDeMateria(m, config, tipo);
                           const blockKey = `b|${m.id}|${tipo}`;
                           const bloqueExpandido = !!acordeonBloques[blockKey];

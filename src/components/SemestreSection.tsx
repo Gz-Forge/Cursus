@@ -80,7 +80,6 @@ export function SemestreSection({ semestre, materias, totalMaterias, todasLasMat
   const [expandidoLocal, setExpandidoLocal] = useState(true);
   const expandido = expandidoExterno !== undefined ? expandidoExterno : expandidoLocal;
   const toggleExpandido = onToggle ?? (() => setExpandidoLocal(v => !v));
-  const tema = useTema();
 
   // Agregar materia: toque largo (3 s) en celular, clic derecho en web y escritorio.
   const esWeb = Platform.OS === 'web';

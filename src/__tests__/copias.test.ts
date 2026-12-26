@@ -3,7 +3,7 @@ import {
   idCopia, idsABorrar, leerCopia, listarCopias, nombreArchivo, totalMaterias,
 } from '../utils/copias';
 import { leerExportacionCompleta } from '../utils/importCompleto';
-import { sanitizarAjustes, textoFrecuencia } from '../utils/copiasAjustes';
+import { sanitizarAjustes } from '../utils/copiasAjustes';
 
 jest.mock('../utils/storage', () => ({ storage: { getItem: jest.fn(), setItem: jest.fn() } }));
 
@@ -71,9 +71,7 @@ describe('frecuencia', () => {
     expect(debeCopiar(3, t(1, 9), t(4, 0))).toBe(true);
   });
   test('si el reloj se atrasó, copia', () => expect(debeCopiar(30, t(10, 9), t(5, 9))).toBe(true));
-  test('textos y límites de los ajustes', () => {
-    expect(textoFrecuencia(3)).toBe('Cada 3 días');
-    expect(textoFrecuencia(10)).toBe('Cada 10 días');
+  test('límites de los ajustes', () => {
     expect(sanitizarAjustes({ frecuenciaDias: -4, conservar: 99 })).toMatchObject({ frecuenciaDias: 0, conservar: 20 });
     expect(sanitizarAjustes(null)).toMatchObject({ frecuenciaDias: 3, conservar: 5, carpeta: null });
   });

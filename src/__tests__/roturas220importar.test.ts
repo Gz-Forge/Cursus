@@ -16,7 +16,7 @@ import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
 import { calcularNotaTotal, derivarEstado } from '../utils/calculos';
 import { estadoDePorcentaje } from '../utils/cuantoNecesito';
-import { expandirEventosICS, extraerEventosICS, parsearCSV, parsearJSONMateria } from '../utils/horarioImportExport';
+import { expandirEventosICS, leerICS, parsearCSV, parsearJSONMateria } from '../utils/horarioImportExport';
 import { combinarConfig, leerExportacionCompleta } from '../utils/importCompleto';
 import {
   aplicarConfigJson, importarCarreraJson, jsonAMaterias, materiasAJson, MateriaJson, mergeImportar,
@@ -224,16 +224,16 @@ describe('26: si falla la importación no queda un perfil vacío', () => {
 
 describe('27 y 28: calendarios', () => {
   const ics = (...lineas: string[]) => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', ...lineas, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const fechas = (texto: string, semanas = 4) => expandirEventosICS(extraerEventosICS(texto), semanas).map(b => b.fecha.slice(5));
+  const fechas = (texto: string, semanas = 4) => expandirEventosICS(leerICS(texto).eventos, semanas).map(b => b.fecha.slice(5));
   const martes = ['DTSTART:20260303T100000', 'DTEND:20260303T120000']; // 03/03/2026 es martes
 
   it('la Z se pasa a la hora del dispositivo', () => {
-    const [b] = expandirEventosICS(extraerEventosICS(ics('DTSTART:20260310T130000Z', 'DTEND:20260310T150000Z')), 1);
+    const [b] = expandirEventosICS(leerICS(ics('DTSTART:20260310T130000Z', 'DTEND:20260310T150000Z')).eventos, 1);
     const local = new Date(Date.UTC(2026, 2, 10, 13));
     expect([b.horaInicio, b.horaFin - b.horaInicio]).toEqual([local.getHours() * 60 + local.getMinutes(), 120]);
   });
   it('con zona horaria escrita queda como está', () => {
-    const [b] = expandirEventosICS(extraerEventosICS(ics('DTSTART;TZID="America/Montevideo":20260310T130000', 'DTEND;TZID=America/Montevideo:20260310T150000')), 1);
+    const [b] = expandirEventosICS(leerICS(ics('DTSTART;TZID="America/Montevideo":20260310T130000', 'DTEND;TZID=America/Montevideo:20260310T150000')).eventos, 1);
     expect([b.horaInicio, b.horaFin]).toEqual([780, 900]);
   });
   it('martes y jueves hasta el 18/03', () => {
@@ -254,7 +254,7 @@ describe('27 y 28: calendarios', () => {
     expect(fechas(serie + movida).sort()).toEqual(['03-03', '03-11', '03-17']);
   });
   it('duración en vez de fin, sin confundirla con la del recordatorio', () => {
-    const minutos = (...l: string[]) => expandirEventosICS(extraerEventosICS(ics('DTSTART:20260303T100000', ...l)), 1).map(b => b.horaFin - b.horaInicio);
+    const minutos = (...l: string[]) => expandirEventosICS(leerICS(ics('DTSTART:20260303T100000', ...l)).eventos, 1).map(b => b.horaFin - b.horaInicio);
     const alarma = ['BEGIN:VALARM', 'DURATION:PT5M', 'END:VALARM'];
     expect(minutos(...alarma, 'DURATION:PT1H30M')).toEqual([90]);
     expect(minutos(...alarma)).toEqual([60]);

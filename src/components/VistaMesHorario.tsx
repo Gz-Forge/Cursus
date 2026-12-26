@@ -12,6 +12,7 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { contar } from '../utils/cantidad';
 import { rielApagado, textoSobre } from '../theme/contraste';
 import { fmtMin } from '../utils/horarioSelector';
+import { nombreTipo } from '../utils/tiposBloque';
 
 const DIAM_PUNTO = 8;
 const DIAM_TORTA = 14;
@@ -86,14 +87,7 @@ export function VistaMesHorario({
     [materias, clasesBase, config.coloresHorario, config.coloresEvaluacionesSimples, config.coloresGruposEvaluacion,
       config.coloresEvaluacionesGrupales, clavesOcultos, ocultarEvaluaciones],
   );
-  const labelTipo = (t: TipoBloque): string => {
-    switch (t) {
-      case 'teorica': return config.labelTeorica || 'Teórica';
-      case 'practica': return config.labelPractica || 'Práctica';
-      case 'parcial': return config.labelParcial || 'Parcial';
-      default: return config.labelOtro || 'Otro';
-    }
-  };
+  const labelTipo = (t: TipoBloque): string => nombreTipo(config, t);
 
   // Días en período de examen: el año del mes y, si la grilla muestra días de otro año, también ese
   const diasPeriodo = useMemo(() => {

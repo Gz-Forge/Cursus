@@ -77,29 +77,3 @@ export function placeholderBusqueda(
 }
 
 export type Mostrar = 'todas' | 'cursando' | 'para_cursar' | 'para_examen';
-
-export interface FiltrosBusqueda {
-  modo: ModoBusqueda;
-  mostrar: Mostrar;
-  estado: string | null;
-  tipo: string | null;
-  /** Hay texto en el buscador: en ese caso solo aplica "Buscar en". */
-  hayTexto: boolean;
-}
-
-/** Qué filtros están aplicándose ahora mismo (los que se muestran como chips con ✕). */
-export function filtrosAplicados(f: FiltrosBusqueda): ('modo' | 'mostrar' | 'estado' | 'tipo')[] {
-  const r: ('modo' | 'mostrar' | 'estado' | 'tipo')[] = [];
-  if (f.modo !== 'nombre') r.push('modo');
-  if (f.hayTexto) return r;
-  if (f.mostrar !== 'todas') r.push('mostrar');
-  // Estado y tipo solo aplican a "Todas"
-  if (f.mostrar === 'todas' && f.estado !== null) r.push('estado');
-  if (f.mostrar === 'todas' && f.tipo !== null) r.push('tipo');
-  return r;
-}
-
-/** Cantidad de filtros activos (para el chip "Filtros · N"). */
-export function contarFiltrosActivos(f: FiltrosBusqueda): number {
-  return filtrosAplicados(f).length;
-}

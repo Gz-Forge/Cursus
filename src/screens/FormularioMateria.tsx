@@ -29,7 +29,7 @@ import { QrScannerModal } from '../components/QrScannerModal';
 import { EvaluacionesRecibidasModal } from '../components/EvaluacionesRecibidasModal';
 import { conIdsNuevos } from '../utils/evaluacionesQr';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { conNumerosDe, derivarEstado, calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso } from '../utils/calculos';
+import { conNumerosDe, calcularNotaTotal, calcularEstadoFinal, creditosAcumulados, avisoPeso } from '../utils/calculos';
 import { fechaIsoLocal } from '../utils/plazoExamen';
 import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { ayudaNotaExamen, fmtNum } from '../utils/ayudas';
@@ -61,7 +61,6 @@ import { MedidorAsistencia } from '../components/MedidorAsistencia';
 import { AvisoRequisitosModal } from '../components/AvisoRequisitosModal';
 import { ordenarPrevias, requisitosFaltantes, faltanRequisitos, RequisitosFaltantes } from '../utils/previas';
 import { encabezadoSemana } from '../utils/calendario';
-import { parsearMes } from '../utils/fecha';
 import { CampoSalon } from '../components/CampoSalon';
 import { SalidaIncompletaModal } from '../components/SalidaIncompletaModal';
 import { GuardarAlSalirModal } from '../components/GuardarAlSalirModal';
@@ -76,6 +75,7 @@ import { Interruptor } from '../components/Interruptor';
 import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
 import { revisarFalta } from '../utils/faltas';
+import { nombreTipo } from '../utils/tiposBloque';
 
 
 // En web, las filas Cancelar + zona de archivo van en columna: sin flex: 1 cada celda ocupa su alto natural.
@@ -253,8 +253,6 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const [bloqueNuevo, setBloqueNuevo] = useState<{
     fecha: string; horaInicio: number; horaFin: number; tipo: TipoBloque; salon: string; descripcion: string;
   }>({ fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: '', descripcion: '' });
-  const [dropdownDia, setDropdownDia] = useState(false);
-  const [dropdownMes, setDropdownMes] = useState(false);
   const [showConfirmEliminar, setShowConfirmEliminar] = useState(false);
   const [bloqueEditandoId, setBloqueEditandoId] = useState<string | null>(null);
   const [tabActiva, setTabActiva] = useState<TabEdit>('general');
@@ -333,11 +331,11 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   };
 
   const tiposBloque: { key: TipoBloque; label: string }[] = [
-    { key: 'teorica', label: config.labelTeorica || 'Teórica' },
-    { key: 'practica', label: config.labelPractica || 'Práctica' },
+    { key: 'teorica', label: nombreTipo(config, 'teorica') },
+    { key: 'practica', label: nombreTipo(config, 'practica') },
     // Solo entra por archivo: sin esto la clase quedaba sin nombre de tipo y no se podía elegir de nuevo.
-    ...((form.bloques ?? []).some(b => b.tipo === 'parcial') ? [{ key: 'parcial' as const, label: config.labelParcial || 'Parcial' }] : []),
-    { key: 'otro', label: config.labelOtro || 'Otro' },
+    ...((form.bloques ?? []).some(b => b.tipo === 'parcial') ? [{ key: 'parcial' as const, label: nombreTipo(config, 'parcial') }] : []),
+    { key: 'otro', label: nombreTipo(config, 'otro') },
   ];
 
   const notaPct = form.usarNotaManual ? form.notaManual : calcularNotaTotal(form.evaluaciones, config);
@@ -431,8 +429,6 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
     });
     setBloqueEditandoId(b.id);
     setMostrarFormBloque(true);
-    setDropdownDia(false);
-    setDropdownMes(false);
   }, []);
 
   // Con refs, para no volver a dibujar todas las filas cada vez que cambia el formulario
@@ -674,8 +670,6 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
     setMostrarFormBloque(false);
     setBloqueEditandoId(null);
     setBloqueNuevo({ fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: '', descripcion: '' });
-    setDropdownDia(false);
-    setDropdownMes(false);
   };
 
   const agregarEvaluacion = (tipo: 'simple' | 'grupo') => {
@@ -1524,8 +1518,6 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                   setMostrarFormBloque(false);
                   setBloqueEditandoId(null);
                   setBloqueNuevo({ fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: '', descripcion: '' });
-                  setDropdownDia(false);
-                  setDropdownMes(false);
                 }}
                 style={{ flex: 1, padding: 9, backgroundColor: tema.fondo, borderRadius: 6, alignItems: 'center' }}>
                 <Text style={{ color: tema.textoSecundario }}>Cancelar</Text>
@@ -1894,8 +1886,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         {/* Punto 7: una tarjeta por tipo, con el máximo de faltas adentro */}
         {(
           [
-            { label: config.labelTeorica || 'Teórica', tipo: 'teorica' as const, key: 'faltasMaxTeorica' as const, keyModo: 'modoFaltasTeorica' as const, keyMin: 'asistenciaMinTeorica' as const },
-            { label: config.labelPractica || 'Práctica', tipo: 'practica' as const, key: 'faltasMaxPractica' as const, keyModo: 'modoFaltasPractica' as const, keyMin: 'asistenciaMinPractica' as const },
+            { label: nombreTipo(config, 'teorica'), tipo: 'teorica' as const, key: 'faltasMaxTeorica' as const, keyModo: 'modoFaltasTeorica' as const, keyMin: 'asistenciaMinTeorica' as const },
+            { label: nombreTipo(config, 'practica'), tipo: 'practica' as const, key: 'faltasMaxPractica' as const, keyModo: 'modoFaltasPractica' as const, keyMin: 'asistenciaMinPractica' as const },
           ] as const
         ).map(({ label, tipo, key, keyModo, keyMin }) => (
           <MedidorAsistencia
@@ -1919,8 +1911,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
               {(
                 [
-                  { key: 'teorica' as const, label: config.labelTeorica || 'Teórica' },
-                  { key: 'practica' as const, label: config.labelPractica || 'Práctica' },
+                  { key: 'teorica' as const, label: nombreTipo(config, 'teorica') },
+                  { key: 'practica' as const, label: nombreTipo(config, 'practica') },
                 ] as const
               ).map(({ key, label }) => (
                 <TouchableOpacity
@@ -2079,9 +2071,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
             {historialAbierto && [...(form.faltas ?? [])]
               .sort((a, b) => b.fecha.localeCompare(a.fecha))
               .map(falta => {
-                const tipoLabel = falta.tipo === 'teorica'
-                  ? (config.labelTeorica || 'Teórica')
-                  : (config.labelPractica || 'Práctica');
+                const tipoLabel = nombreTipo(config, falta.tipo);
                 return (
                   <View
                     key={falta.id}

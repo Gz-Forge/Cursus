@@ -16,14 +16,13 @@ import { CompartirImagenModal } from '../components/CompartirImagenModal';
 import { ImagenHorario } from '../components/ImagenHorario';
 import { ANCHO_IMAGEN, datosImagenHorario, tituloSemana } from '../utils/imagenHorario';
 import { borrarEnMateria, textoEvaluacionBorrada } from '../utils/useBorradoConDeshacer';
-import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondoPantalla';
 import { BloqueHorario, EvaluacionSimple, GrupoEvaluacion, Materia, SubEvaluacion, TipoBloque, TipoNota } from '../types';
 import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
 import {
-  exportarJSONMultiMateria, generarEjemploJSON, compartirArchivo,
+  exportarJSONMultiMateria, compartirArchivo,
   parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques, bloquesDeFilas,
   parsearCSV, leerICS, expandirEventosICS,
   generarEjemploCSV, generarEjemploTexto,
@@ -32,7 +31,7 @@ import {
 import { desplazamientoHoy } from '../utils/horarioHoy';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { DIAS_CORTO, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, semanasEntre, sumarMeses, tituloMes } from '../utils/calendario';
+import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, semanasEntre, sumarDias, sumarMeses, tituloMes } from '../utils/calendario';
 import { fmtNum } from '../utils/ayudas';
 import { focoEnBoton, hayVentanaAbierta } from '../utils/teclado';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
@@ -49,7 +48,6 @@ import {
   State,
   type PanGestureHandlerGestureEvent,
   type PanGestureHandlerEventPayload,
-  type HandlerStateChangeEvent,
   type LongPressGestureHandlerStateChangeEvent,
   type TapGestureHandlerStateChangeEvent,
 } from 'react-native-gesture-handler';
@@ -58,6 +56,7 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { contar, materiasTxt } from '../utils/cantidad';
 import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
+import { nombreTipo } from '../utils/tiposBloque';
 
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const HORA_DEF_INICIO = 7 * 60;
@@ -65,24 +64,6 @@ const HORA_DEF_FIN   = 22 * 60;
 const PX_POR_MIN     = 1.2;
 const HORA_PX        = 60 * PX_POR_MIN; // 72px por hora
 const TIME_COL_W     = 38;
-
-function startOfWeek(date: Date, primerDia: 'lunes' | 'domingo' = 'domingo'): Date {
-  const d = new Date(date);
-  if (primerDia === 'lunes') {
-    const day = d.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
-    d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); // retrocede al lunes
-  } else {
-    d.setDate(d.getDate() - d.getDay()); // retrocede al domingo
-  }
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function addDays(date: Date, n: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + n);
-  return d;
-}
 
 function fmtFechaCorta(iso: string): string {
   const [, m, d] = iso.split('-');
@@ -178,7 +159,7 @@ export function HorarioScreen() {
   const [mostrarPeriodos, setMostrarPeriodos] = useState(true);
   const [formatoExport, setFormatoExport] = useState<'json' | 'ics'>('json');
   const [icsIncluirEvaluaciones, setIcsIncluirEvaluaciones] = useState(true);
-  const [tickHoraActual, setTickHoraActual] = useState(0);
+  const [, setTickHoraActual] = useState(0);
   const [modalExport, setModalExport] = useState(false);
   const [modalImport, setModalImport] = useState(false);
   const [modalDatos, setModalDatos] = useState(false);
@@ -791,14 +772,7 @@ export function HorarioScreen() {
     // Uno oculto se lista aunque ya no haya clases de ese tipo: si no, no habría cómo volver a mostrarlo.
     .filter(tipo => todosLosBloques.some(b => b.tipo === tipo) || (config.horarioFiltroOcultos ?? []).includes(tipo));
 
-  const labelDeTipo = (tipo: TipoBloque): string => {
-    switch (tipo) {
-      case 'teorica':  return config.labelTeorica  || 'Teórica';
-      case 'practica': return config.labelPractica || 'Práctica';
-      case 'parcial':  return config.labelParcial  || 'Parcial';
-      case 'otro':     return config.labelOtro     || 'Otro';
-    }
-  };
+  const labelDeTipo = (tipo: TipoBloque): string => nombreTipo(config, tipo);
 
   const filtroActivo =
     (config.horarioFiltroOcultos ?? []).length > 0 ||
@@ -840,10 +814,9 @@ export function HorarioScreen() {
   const evaluacionesSinHora = config.horarioFiltroOcultarEvaluaciones
     ? [] : evaluacionesConFecha.filter(ev => ev.hora === undefined || ev.hora === null);
 
-  const semanaBase   = startOfWeek(new Date(), config.horarioPrimerDia as 'lunes' | 'domingo');
-  const semanaInicio = addDays(semanaBase, weekOffset * 7);
-  const fechasSemana = Array.from({ length: 7 }, (_, i) => fechaAIso(addDays(semanaInicio, i)));
+  const primerDia    = config.horarioPrimerDia ?? 'lunes';
   const hoyIso       = fechaAIso(new Date());
+  const fechasSemana = diasSemana(sumarDias(hoyIso, weekOffset * 7), primerDia);
 
   const fechasSemanaDisplay = fechasSemana;
 
@@ -1001,14 +974,7 @@ export function HorarioScreen() {
     return { fondo, texto: '#ffffff' };
   };
   const sigla = (tipo: BloqueHorario['tipo']): string => {
-    if (config.mostrarNombreCompletoEnBloque) {
-      switch (tipo) {
-        case 'teorica':  return config.labelTeorica  || 'Teórica';
-        case 'practica': return config.labelPractica || 'Práctica';
-        case 'parcial':  return config.labelParcial  || 'Parcial';
-        case 'otro':     return config.labelOtro     || 'Otro';
-      }
-    }
+    if (config.mostrarNombreCompletoEnBloque) return labelDeTipo(tipo);
     switch (tipo) {
       case 'teorica':  return config.abrevTeorica  || 'T';
       case 'practica': return config.abrevPractica || 'P';
@@ -1157,7 +1123,7 @@ export function HorarioScreen() {
   };
   const dobleToqueDiaMes = (iso: string) => {
     setDiaSel(iso);
-    setWeekOffset(semanasEntre(hoyIso, iso, (config.horarioPrimerDia ?? 'lunes') as 'lunes' | 'domingo'));
+    setWeekOffset(semanasEntre(hoyIso, iso, primerDia));
     setVista('semana');
   };
   // Si el día seleccionado no está en el mes mostrado, vale hoy (si cae en el mes) o el primero
@@ -1167,10 +1133,7 @@ export function HorarioScreen() {
   // En la vista Mes, la semana del día elegido
   const fechasImagen = vista === 'semana'
     ? fechasSemana
-    : (() => {
-        const inicio = startOfWeek(new Date(`${diaSelEfectivo}T12:00:00`), config.horarioPrimerDia as 'lunes' | 'domingo');
-        return Array.from({ length: 7 }, (_, i) => fechaAIso(addDays(inicio, i)));
-      })();
+    : diasSemana(diaSelEfectivo, primerDia);
   const datosImagen = semanaImagen ? datosImagenHorario(materias, config, semanaImagen) : null;
   const abrirImagen = () => {
     setModalDatos(false);
@@ -1805,7 +1768,6 @@ export function HorarioScreen() {
                                     onBegan={() => {
                                       if (!ghostOriginRef.current) return;
                                       const { x: cx, y: cy } = ghostOriginRef.current;
-                                      const lyt = layoutDia.get(b.id) ?? { subCol: 0, totalSubCols: 1 };
                                       const subColW = BASE_DAY_COL_W;
                                       const bh = Math.max((bloqueDraft.horaFin - bloqueDraft.horaInicio) * PX_POR_MIN, 36);
                                       setGhostPos({
@@ -3485,9 +3447,7 @@ export function HorarioScreen() {
                               }}
                             >
                               <Text style={{ color: sel ? tema.sobreAcento : tema.texto, fontSize: 14, fontWeight: sel ? '600' : '400' }}>
-                                {t === 'teorica' ? (config.labelTeorica || 'Teórica') :
-                                 t === 'practica' ? (config.labelPractica || 'Práctica') :
-                                 (config.labelOtro || 'Otro')}
+                                {labelDeTipo(t)}
                               </Text>
                             </TouchableOpacity>
                           );

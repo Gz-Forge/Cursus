@@ -1,4 +1,4 @@
-import { TEMAS_PREARMADOS, aplicarTemaPrearmado, temaPrearmadoActivo } from '../theme/temasPrearmados';
+import { TEMAS_PREARMADOS, temaPrearmadoActivo } from '../theme/temasPrearmados';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const lum = (hex: string) => {
@@ -30,32 +30,14 @@ describe('temas prearmados', () => {
     expect(contraste(t.colores.acento, t.colores.fondo)).toBeGreaterThanOrEqual(3);
   });
 
-  it('oscuro y claro aplican solo config.tema', () => {
-    expect(aplicarTemaPrearmado('oscuro')).toEqual({ tema: 'oscuro' });
-    expect(aplicarTemaPrearmado('claro')).toEqual({ tema: 'claro' });
-  });
-
-  it('los demás se aplican como personalizado completo', () => {
-    for (const t of TEMAS_PREARMADOS.filter(x => x.id !== 'oscuro' && x.id !== 'claro')) {
-      const c = aplicarTemaPrearmado(t.id);
-      expect(c.tema).toBe('personalizado');
-      expect(c.temaPersonalizado).toEqual(t.colores);
-      expect(c.temaPersonalizado).not.toBe(t.colores);
-    }
-  });
-
-  it('id desconocido no cambia nada', () => {
-    expect(aplicarTemaPrearmado('nada')).toEqual({});
-  });
-
   it('temaPrearmadoActivo reconoce el aplicado', () => {
     for (const t of TEMAS_PREARMADOS) {
-      expect(temaPrearmadoActivo(aplicarTemaPrearmado(t.id) as any)).toBe(t.id);
+      expect(temaPrearmadoActivo(t.id === 'oscuro' || t.id === 'claro' ? { tema: t.id } : { tema: 'personalizado', temaPersonalizado: { ...t.colores } })).toBe(t.id);
     }
   });
 
   it('un personalizado propio devuelve null', () => {
-    const base = aplicarTemaPrearmado('oceano').temaPersonalizado!;
+    const base = TEMAS_PREARMADOS.find(t => t.id === 'oceano')!.colores;
     expect(temaPrearmadoActivo({ tema: 'personalizado', temaPersonalizado: { ...base, acento: '#123456' } })).toBeNull();
     expect(temaPrearmadoActivo({ tema: 'personalizado', temaPersonalizado: { ...base, fondoCarrera: { tipo: 'color', valor: '#000000' } } })).toBeNull();
     expect(temaPrearmadoActivo({ tema: 'personalizado' })).toBeNull();

@@ -5,7 +5,7 @@ import { avisoPeso } from '../utils/calculos';
 import { escribirFechaFiltro, rangoDeTexto } from '../utils/calendario';
 import { sanitizarConfigImportada } from '../utils/configImport';
 import { dejarDeCursar, empezarACursar } from '../utils/cursando';
-import { bloquesDeFilas, expandirEventosICS, extraerEventosICS, parsearCSV, sumarBloques } from '../utils/horarioImportExport';
+import { bloquesDeFilas, expandirEventosICS, leerICS, parsearCSV, sumarBloques } from '../utils/horarioImportExport';
 import { leerExportacionCompleta } from '../utils/importCompleto';
 import { aplicarConfigJson, configAJson } from '../utils/importExport';
 import { zonaBarra } from '../utils/metricas';
@@ -77,7 +77,7 @@ describe('asistencia al recursar', () => {
 
 describe('importar horarios', () => {
   const ics = (extra: string, summary = 'Clase') => `BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20260310T080000\nDTEND:20260310T100000\n${extra}SUMMARY:${summary}\nEND:VEVENT\nEND:VCALENDAR`;
-  const tipo = (s: string) => expandirEventosICS(extraerEventosICS(ics('', s)), 1)[0].tipo;
+  const tipo = (s: string) => expandirEventosICS(leerICS(ics('', s)).eventos, 1)[0].tipo;
   const fila = (s: string) => parsearCSV(s)[0];
 
   it('5: el tipo sale de palabras completas', () => {
@@ -87,7 +87,7 @@ describe('importar horarios', () => {
   });
 
   it('6: cada dos semanas, según el día en que empieza la semana', () => {
-    const fechas = (regla: string) => expandirEventosICS(extraerEventosICS(ics(`RRULE:${regla}\n`)), 5).map(b => b.fecha);
+    const fechas = (regla: string) => expandirEventosICS(leerICS(ics(`RRULE:${regla}\n`)).eventos, 5).map(b => b.fecha);
     expect(fechas('FREQ=WEEKLY;WKST=SU;INTERVAL=2;BYDAY=SU,TU')).toEqual(['2026-03-10', '2026-03-22', '2026-03-24', '2026-04-05', '2026-04-07']);
     expect(fechas('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,TU')).toEqual(['2026-03-10', '2026-03-15', '2026-03-24', '2026-03-29', '2026-04-07', '2026-04-12']);
   });

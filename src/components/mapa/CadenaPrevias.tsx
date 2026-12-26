@@ -4,7 +4,6 @@ import { Config, Materia } from '../../types';
 import { useTema } from '../../theme/ThemeContext';
 import { cadenaDe } from '../../utils/mapaPrevias';
 import { esALaVez } from '../../utils/previas';
-import { fmtNum } from '../../utils/ayudas';
 import { textoTipos } from '../../utils/minimosTipo';
 import { ElegirMateria, FilaMateria, MateriaCentral } from './FilaMateria';
 import { estadoA11y } from '../../utils/estadoA11y';

@@ -39,18 +39,6 @@ export const TEMAS_PREARMADOS: TemaPrearmado[] = [
 
 const CAMPOS_NUCLEO: (keyof TemaPersonalizado)[] = ['fondo', 'tarjeta', 'texto', 'textoSecundario', 'acento', 'borde'];
 
-export function buscarTemaPrearmado(id: string): TemaPrearmado | undefined {
-  return TEMAS_PREARMADOS.find(t => t.id === id);
-}
-
-/** Config a mezclar para aplicar un tema prearmado (función pura). */
-export function aplicarTemaPrearmado(id: string): Partial<Config> {
-  const t = buscarTemaPrearmado(id);
-  if (!t) return {};
-  if (id === 'oscuro' || id === 'claro') return { tema: id };
-  return { tema: 'personalizado', temaPersonalizado: { ...t.colores } };
-}
-
 /** Id del tema prearmado que coincide con la config actual, o null si es un personalizado propio. */
 export function temaPrearmadoActivo(config: Pick<Config, 'tema' | 'temaPersonalizado'>): string | null {
   if (config.tema === 'oscuro' || config.tema === 'claro') return config.tema;

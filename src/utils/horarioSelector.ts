@@ -15,15 +15,6 @@ export const LINEA_FIN = 23 * 60;
 export const redondear15 = (m: number): number => Math.round(m / PASO_MIN) * PASO_MIN;
 const limitar = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-/** Normaliza un rango: múltiplos de 15, dentro del día y con duración mínima. */
-export function normalizarRango(inicio: number, fin: number): { inicio: number; fin: number } {
-  let i = limitar(redondear15(inicio), 0, FIN_DIA - DURACION_MIN);
-  let f = limitar(redondear15(fin), 0, FIN_DIA);
-  if (f < i + DURACION_MIN) f = Math.min(FIN_DIA, i + DURACION_MIN);
-  if (f - i < DURACION_MIN) i = f - DURACION_MIN;
-  return { inicio: i, fin: f };
-}
-
 /** Mueve el bloque entero manteniendo la duración, sin salirse del día. */
 export function moverRango(inicio: number, fin: number, delta: number): { inicio: number; fin: number } {
   const dur = fin - inicio;

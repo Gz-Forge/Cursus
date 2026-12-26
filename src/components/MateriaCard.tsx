@@ -3,7 +3,7 @@ import { legibleSobre, naranjaAviso, textoSobre } from '../theme/contraste';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { useTutorial } from '../tutorial/estadoTutorial';
-import { Materia, Config, EstadoMateria } from '../types';
+import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { obtenerNotaFinal, calcularEstadoFinal, creditosAcumulados } from '../utils/calculos';

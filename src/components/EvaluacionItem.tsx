@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { naranjaAviso } from '../theme/contraste';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Evaluacion, EvaluacionSimple, GrupoEvaluacion, SubEvaluacion, TipoNota } from '../types';
 import { useTema } from '../theme/ThemeContext';
@@ -15,7 +15,6 @@ import {
   topeEnPorcentaje,
 } from '../utils/calculos';
 import { OpcionalEditor } from './OpcionalEditor';
-import { parsearMes } from '../utils/fecha';
 import { ultimoMaximo, ajustarNota, cambioDeMaximo } from '../utils/numerosNotas';
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { SelectorFecha } from './SelectorFecha';
@@ -261,27 +260,18 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
 
   // Al cambiar el tipo de nota, convierte el valor ya ingresado para que la
   // contribución no cambie (sin redondear: podía exonerar), y fija/libera el máximo (100 en porcentaje).
+  const conTipoNota = (n: EvaluacionSimple | SubEvaluacion, nuevoTipo: TipoNota) => (nuevoTipo === 'porcentaje'
+    ? { tipoNota: nuevoTipo, ...convertirNotaDeTipo(n.nota, n.notaMaxima, 'porcentaje'), maximoNumero: n.notaMaxima }
+    : { tipoNota: nuevoTipo, ...convertirNotaDeTipo(n.nota, 100, 'numero', n.maximoNumero ?? maximoSugerido ?? 10) });
+
   const cambiarTipoNotaSimple = (nuevoTipo: TipoNota) => {
     const simple = evaluacion as EvaluacionSimple;
-    if (nuevoTipo === simple.tipoNota) return;
-    if (nuevoTipo === 'porcentaje') {
-      actualizarSimple({ tipoNota: 'porcentaje', ...convertirNotaDeTipo(simple.nota, simple.notaMaxima, 'porcentaje'), maximoNumero: simple.notaMaxima });
-    } else {
-      const nuevoMax = simple.maximoNumero ?? maximoSugerido ?? 10;
-      actualizarSimple({ tipoNota: 'numero', ...convertirNotaDeTipo(simple.nota, 100, 'numero', nuevoMax) });
-    }
+    if (nuevoTipo !== simple.tipoNota) actualizarSimple(conTipoNota(simple, nuevoTipo));
   };
 
   const cambiarTipoNotaSub = (idx: number, nuevoTipo: TipoNota) => {
-    const grupo = evaluacion as GrupoEvaluacion;
-    const sub = grupo.subEvaluaciones[idx];
-    if (nuevoTipo === sub.tipoNota) return;
-    if (nuevoTipo === 'porcentaje') {
-      actualizarSub(idx, { tipoNota: 'porcentaje', ...convertirNotaDeTipo(sub.nota, sub.notaMaxima, 'porcentaje'), maximoNumero: sub.notaMaxima });
-    } else {
-      const nuevoMax = sub.maximoNumero ?? maximoSugerido ?? 10;
-      actualizarSub(idx, { tipoNota: 'numero', ...convertirNotaDeTipo(sub.nota, 100, 'numero', nuevoMax) });
-    }
+    const sub = (evaluacion as GrupoEvaluacion).subEvaluaciones[idx];
+    if (nuevoTipo !== sub.tipoNota) actualizarSub(idx, conTipoNota(sub, nuevoTipo));
   };
 
   const agregarSub = () => {

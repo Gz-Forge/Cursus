@@ -1,6 +1,6 @@
 import { Materia, BloqueHorario, TipoBloque } from '../types';
 import {
-  agendaDelDia, clasesDelDia, clasesPorDia, colorDeEvaluacion, coloresPorDia, evaluacionesPorDia,
+  agendaDelDia, clasesPorDia, colorDeEvaluacion, coloresPorDia, evaluacionesPorDia,
   MAX_PUNTOS_MES, COLORES_MATERIA_DEFAULT,
 } from '../utils/vistaMes';
 
@@ -23,8 +23,8 @@ const col = (n: number) => COLORES_MATERIA_DEFAULT[n % COLORES_MATERIA_DEFAULT.l
 describe('clasesPorDia', () => {
   it('ordena por hora y respeta el filtro de tipos', () => {
     const m = mat(1, { bloques: [bl('a', D, 'practica', 900, 960), bl('b', D, 'teorica', 600, 660), bl('c', D, 'otro', 700, 760)] });
-    expect(clasesDelDia([m], D).map(c => c.bloqueId)).toEqual(['b', 'c', 'a']);
-    expect(clasesDelDia([m], D, ['otro']).map(c => c.bloqueId)).toEqual(['b', 'a']);
+    expect(clasesPorDia([m]).get(D)!.map(c => c.bloqueId)).toEqual(['b', 'c', 'a']);
+    expect(clasesPorDia([m], ['otro']).get(D)!.map(c => c.bloqueId)).toEqual(['b', 'a']);
     expect(clasesPorDia([m], ['teorica', 'practica', 'otro']).size).toBe(0);
   });
 });
@@ -100,7 +100,7 @@ describe('agendaDelDia', () => {
         { id: 'e2', tipo: 'simple', nombre: 'P2', pesoEnMateria: 30, tipoNota: 'numero', nota: null, notaMaxima: 10, fecha: D } as any,
       ],
     });
-    const ag = agendaDelDia(evaluacionesPorDia([m]).get(D)!, clasesDelDia([m], D));
+    const ag = agendaDelDia(evaluacionesPorDia([m]).get(D)!, clasesPorDia([m]).get(D)!);
     expect(ag.map(x => (x.kind === 'clase' ? x.clase.bloqueId : x.evaluacion.evaluacionId))).toEqual(['a', 'e1', 'b', 'e2']);
   });
 });

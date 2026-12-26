@@ -8,6 +8,11 @@ import { idNuevo } from '../utils/ids';
 import { nombreRepetido as temaRepetido } from '../theme/temasGuardados';
 import { sinTildes } from '../utils/texto';
 import type { RegistroFalta, TemaGuardado } from '../types';
+import { expandirEventosICS, leerICS } from '../utils/horarioImportExport';
+import { CONFIG_DEFAULT } from '../utils/configInicial';
+import { CONFIG_DEFAULT as DEL_STORE } from '../store/useStore';
+import { nombreTipo } from '../utils/tiposBloque';
+import { elegirFrase, elegirFraseAnio } from '../utils/frases';
 
 const RAIZ = path.join(__dirname, '..');
 const archivos = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -64,5 +69,39 @@ describe('una sola forma de cada cosa', () => {
   });
   it('los interruptores de tarjetas usan el color de rellenos del tema', () => {
     expect(fs.readFileSync(path.join(RAIZ, 'screens/TarjetaConfigScreen.tsx'), 'utf8')).not.toMatch(/valor \? tema\.acento :/);
+  });
+});
+
+describe('tipo de clase al importar un calendario', () => {
+  const evento = (titulo: string, extra = '') =>
+    expandirEventosICS(leerICS(`BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20260310T080000\nDTEND:20260310T100000\n${extra}SUMMARY:${titulo}\nEND:VEVENT\nEND:VCALENDAR`).eventos, 1)[0].tipo;
+
+  it('una prueba o un final son un parcial, como al importar una tabla', () => {
+    for (const t of ['Prueba 1', 'Final', 'Final de Física', 'Cálculo - Prueba 2', 'Cálculo: Final', 'Álgebra (final)']) expect([t, evento(t)]).toEqual([t, 'parcial']);
+  });
+  it('una materia que lleva esas palabras en el nombre sigue siendo una clase', () => {
+    for (const t of ['Proyecto Final', 'Trabajo final de carrera', 'Pruebas de Software', 'Finalidad del derecho']) expect([t, evento(t)]).toEqual([t, 'otro']);
+  });
+  it('si se repite todas las semanas no es un examen', () => {
+    expect(evento('Prueba de concepto', 'RRULE:FREQ=WEEKLY\n')).toBe('otro');
+  });
+});
+
+describe('valores iniciales y nombres de tipo', () => {
+  it('hay una sola lista de valores iniciales', () => {
+    expect(conTexto(/umbralPorExamen: 45/)).toEqual(['utils/configInicial.ts']);
+    expect(CONFIG_DEFAULT).toBe(DEL_STORE);
+  });
+  it('el nombre del tipo es el de Ajustes o el de siempre', () => {
+    expect(nombreTipo({ ...CONFIG_DEFAULT, labelTeorica: 'Clase magistral', labelOtro: '' }, 'teorica')).toBe('Clase magistral');
+    expect(nombreTipo({ ...CONFIG_DEFAULT, labelOtro: '' }, 'otro')).toBe('Otro');
+    expect(conTexto(/config\.labelTeorica\s*\|\|/)).toEqual(['utils/tiposBloque.ts']);
+  });
+  it('las frases no se repiten hasta usarlas todas', () => {
+    let usadas: number[] = [];
+    const vistas = new Set<number>();
+    for (let i = 0; i < 10; i++) { const r = elegirFrase(usadas); vistas.add(r.idx); usadas = r.nuevasUsadas; }
+    expect(vistas.size).toBe(10);
+    expect(elegirFraseAnio([]).nuevasUsadas).toHaveLength(1);
   });
 });

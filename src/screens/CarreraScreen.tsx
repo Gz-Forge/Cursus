@@ -6,7 +6,6 @@ import { Modal } from '../components/ModalApp';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
-import { useTema } from '../theme/ThemeContext';
 import { SemestreSection } from '../components/SemestreSection';
 import { MateriaCard } from '../components/MateriaCard';
 import { FabSpeedDial } from '../components/FabSpeedDial';
@@ -27,7 +26,7 @@ import { showAviso } from '../utils/avisos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
 import { importarCarreraJson, combinarTipos } from '../utils/importExport';
 import { importarCarrera, CarreraImportada } from '../utils/importExportNative';
-import { EstadoMateria, Materia, Logro, VistaMapa } from '../types';
+import { EstadoMateria, Materia, VistaMapa } from '../types';
 import { FelicitacionAnimada } from '../components/FelicitacionAnimada';
 import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { Avance, actualizarLogros, anioDe, avanceDe, logrosDeshechos, logrosGanados } from '../utils/logros';
@@ -35,7 +34,6 @@ import { contarMateriasPorTipo } from '../utils/formulario';
 import { normalizarTipo } from '../utils/minimosTipo';
 import { hoyIso } from '../utils/calendario';
 import { useAlert } from '../contexts/AlertContext';
-import { temaOscuro } from '../theme/colors';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import {
   elegirFrase, elegirFraseAnio,
