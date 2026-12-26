@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { naranjaAviso, rielApagado, textoSobre } from '../theme/contraste';
+import { naranjaAviso } from '../theme/contraste';
 import { altoAsa } from '../utils/horarioSelector';
 import { useAtras } from '../hooks/useAtras';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -23,11 +23,17 @@ import { BloqueHorario, EvaluacionSimple, GrupoEvaluacion, Materia, SubEvaluacio
 import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pesoSubEvaluacion } from '../utils/calculos';
 import {
   exportarJSONMultiMateria, compartirArchivo,
-  parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques, bloquesDeFilas,
-  parsearCSV, EventoICS, eventosDeCalendario, semanasDeTexto, expandirEventosICS,
-  generarEjemploCSV, generarEjemploTexto,
+  sumarBloques, bloquesDeFilas,
+  EventoICS, eventosDeCalendario, semanasDeTexto, expandirEventosICS,
   avisoSinCursar, filasDeVistaPrevia, textoImportados, type FilaParseada,
 } from '../utils/horarioImportExport';
+import {
+  CambiosHorario, cambiosDeHorario, cuantasEvaluaciones, hayCambios, interpretarHorario, materiasConHorario, repartirArchivo,
+  textoFilasMal, textoSinMateria,
+} from '../utils/archivoHorario';
+import type { MateriaConBloques } from '../utils/horarioImportExport';
+import { MenuImportarHorario } from '../components/MenuImportarHorario';
+import { Interruptor } from '../components/Interruptor';
 import { desplazamientoHoy } from '../utils/horarioHoy';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
@@ -154,7 +160,8 @@ export function HorarioScreen() {
   const [diaSel, setDiaSel] = useState(() => fechaAIso(new Date()));
   const [mostrarPeriodos, setMostrarPeriodos] = useState(true);
   const [formatoExport, setFormatoExport] = useState<'json' | 'ics'>('json');
-  const [icsIncluirEvaluaciones, setIcsIncluirEvaluaciones] = useState(true);
+  const [exportarEvaluaciones, setExportarEvaluaciones] = useState(true);
+  const [soloCursando, setSoloCursando] = useState(true);
   const [, setTickHoraActual] = useState(0);
   const [modalExport, setModalExport] = useState(false);
   const [modalImport, setModalImport] = useState(false);
@@ -164,7 +171,7 @@ export function HorarioScreen() {
   const [semanaImagen, setSemanaImagen] = useState<string[] | null>(null);
   const [seleccionadas, setSeleccionadas] = useState<Set<string>>(new Set());
 
-  type ModoImportHorario = 'menu' | 'texto' | 'csv' | 'json' | 'ics';
+  type ModoImportHorario = 'menu' | 'texto' | 'tabla' | 'ics' | 'bloques';
   const [modoImportHorario, setModoImportHorario] = useState<ModoImportHorario>('menu');
   const [importMateriasSelec, setImportMateriasSelec] = useState<Set<string>>(new Set());
   const [importMateriaConfirmada, setImportMateriaConfirmada] = useState(false);
@@ -172,9 +179,12 @@ export function HorarioScreen() {
   const [importFilas, setImportFilas] = useState<FilaParseada[]>([]);
   const [importEventosICS, setImportEventosICS] = useState<EventoICS[]>([]);
   const [importSemanasICS, setImportSemanasICS] = useState('16');
-  /** Clases del calendario que esperan confirmación; null = cerrada. */
+  /** Clases del calendario o sueltas que esperan confirmación; null = cerrada. */
   const [vistaPreviaICS, setVistaPreviaICS] = useState<BloqueHorario[] | null>(null);
-  const [importAcordeon, setImportAcordeon] = useState(false);
+  /** Clases sueltas de un archivo que no dice de qué materia son. */
+  const [importBloques, setImportBloques] = useState<BloqueHorario[]>([]);
+  /** Archivo de Cursus esperando confirmación. */
+  const [importArchivo, setImportArchivo] = useState<{ materias: MateriaConBloques[]; cambios: CambiosHorario; sinMateria: string[] } | null>(null);
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const [contentHeight, setContentHeight] = useState(0);
@@ -684,23 +694,26 @@ export function HorarioScreen() {
     });
   };
 
-  const toggleTodas = () => {
-    if (seleccionadas.size === materias.length) {
-      setSeleccionadas(new Set());
-    } else {
-      setSeleccionadas(new Set(materias.map(m => m.id)));
-    }
-  };
+  const exportables = materiasConHorario(materias, exportarEvaluaciones);
+  const visiblesExport = soloCursando ? exportables.filter(m => calcularEstadoFinal(m, config) === 'cursando') : exportables;
+  // Al ocultar una materia sigue marcada, pero no se exporta.
+  const elegidasExport = visiblesExport.filter(m => seleccionadas.has(m.id));
+  const todasElegidas = visiblesExport.length > 0 && elegidasExport.length === visiblesExport.length;
+
+  const toggleTodas = () => setSeleccionadas(prev => {
+    const next = new Set(prev);
+    visiblesExport.forEach(m => (todasElegidas ? next.delete(m.id) : next.add(m.id)));
+    return next;
+  });
+
+  const textoExport = (): string => (formatoExport === 'ics'
+    ? generarICS(elegidasExport, { incluirEvaluaciones: exportarEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId })
+    : exportarJSONMultiMateria(elegidasExport, exportarEvaluaciones));
 
   const exportarSeleccionadas = async () => {
     try {
-      const elegidas = materias.filter(m => seleccionadas.has(m.id));
-      if (elegidas.length === 0) return;
-      if (formatoExport === 'ics') {
-        await compartirArchivo('horarios.ics', generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId }), 'text/calendar');
-      } else {
-        await compartirArchivo('horarios.json', exportarJSONMultiMateria(elegidas), 'application/json');
-      }
+      if (elegidasExport.length === 0) return;
+      await compartirArchivo(`horarios.${formatoExport}`, textoExport(), formatoExport === 'ics' ? 'text/calendar' : 'application/json');
       cerrarModal();
     } catch (e: any) {
       showAlert('Error al exportar', e.message);
@@ -709,13 +722,8 @@ export function HorarioScreen() {
 
   const copiarSeleccionadas = async () => {
     try {
-      const elegidas = materias.filter(m => seleccionadas.has(m.id));
-      if (elegidas.length === 0) return;
-      if (formatoExport === 'ics') {
-        await copiarConAviso(generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId }), 'El calendario (.ics) fue copiado al portapapeles.');
-      } else {
-        await copiarConAviso(exportarJSONMultiMateria(elegidas), 'El JSON de horarios fue copiado al portapapeles.');
-      }
+      if (elegidasExport.length === 0) return;
+      await copiarConAviso(textoExport(), formatoExport === 'ics' ? 'El calendario (.ics) fue copiado al portapapeles.' : 'El JSON de horarios fue copiado al portapapeles.');
     } catch (e: any) {
       showAlert('Error al copiar', e.message);
     }
@@ -730,7 +738,8 @@ export function HorarioScreen() {
     setImportEventosICS([]);
     setVistaPreviaICS(null);
     setImportSemanasICS('16');
-    setImportAcordeon(false);
+    setImportBloques([]);
+    setImportArchivo(null);
   };
 
   const aplicarBloquesAMaterias = (bloques: BloqueHorario[], materiaIds: string[]): number => {
@@ -759,6 +768,58 @@ export function HorarioScreen() {
     const { titulo, texto } = textoImportados(total, conError, sinCursar, getLabel('cursando'));
     if (conError > 0 || (total > 0 && sinCursar.length > 0)) showAlert(titulo, texto);
     else showAviso(titulo, texto);
+  };
+
+  const cerrarImport = () => { setModalImport(false); resetImport(); };
+
+  /** Reconoce lo elegido o pegado. Un archivo de Cursus ya dice de qué materia es cada clase; lo demás se pregunta. */
+  const recibirHorario = (texto: string) => {
+    try {
+      const leido = interpretarHorario(texto);
+      if (leido.tipo === 'materias') {
+        const actuales = useStore.getState().materias;
+        const { cambiadas, encontradas, sinMateria } = repartirArchivo(actuales, leido.materias);
+        const cambios = cambiosDeHorario(actuales, cambiadas);
+        if (encontradas === 0) showAlert('No se puede importar', textoSinMateria(sinMateria));
+        else if (!hayCambios(cambios)) showAlert('No hay nada nuevo', ['Lo que trae el archivo ya estaba en el horario.', textoSinMateria(sinMateria)].filter(Boolean).join('\n\n'));
+        else setImportArchivo({ materias: leido.materias, cambios, sinMateria });
+        return;
+      }
+      if (leido.tipo === 'calendario') {
+        const eventos = eventosDeCalendario(texto, showAlert);
+        if (eventos.length === 0) return;
+        setImportEventosICS(eventos);
+        setModoImportHorario('ics');
+      } else if (leido.tipo === 'tabla') {
+        if (leido.filas.every(x => x.error)) { showAlert('No se puede importar', textoFilasMal(leido.filas)); return; }
+        setImportFilas(leido.filas);
+        setModoImportHorario('tabla');
+      } else {
+        setImportBloques(leido.bloques);
+        setModoImportHorario('bloques');
+      }
+    } catch (e: any) { showAlert('No se puede importar', e.message); }
+  };
+
+  const confirmarArchivo = () => {
+    if (!importArchivo) return;
+    const { guardarMateria, materias: actuales } = useStore.getState();
+    const { cambiadas, encontradas, sinMateria } = repartirArchivo(actuales, importArchivo.materias);
+    cambiadas.forEach(guardarMateria);
+    cerrarImport();
+    const { evaluaciones, bloques } = importArchivo.cambios;
+    const falta = bloques.length > 0 ? avisoSinCursar(sinCursarDe(cambiadas.map(m => m.id)), getLabel('cursando')) : '';
+    const que = bloques.length > 0 && evaluaciones.length > 0 ? 'Se importaron el horario y las evaluaciones'
+      : evaluaciones.length > 0 ? 'Se importaron las evaluaciones' : 'Se importó el horario';
+    const texto = [`${que} de ${materiasTxt(encontradas)}.`, falta, textoSinMateria(sinMateria)].filter(Boolean).join('\n\n');
+    if (falta || sinMateria.length > 0) showAlert(sinMateria.length > 0 ? 'Importado en parte' : 'Importado', texto);
+    else showAviso('Importado', texto);
+  };
+
+  /** De la elección de materias se vuelve a donde se eligió qué importar. */
+  const volverAElegir = () => {
+    setModoImportHorario(importTexto ? 'texto' : 'menu');
+    setImportFilas([]); setImportEventosICS([]); setImportBloques([]);
   };
 
   const materiasEnCurso = materias.filter(m => calcularEstadoFinal(m, config) === 'cursando');
@@ -2222,7 +2283,7 @@ export function HorarioScreen() {
               Exportar horarios
             </Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 12 }}>
-              {formatoExport === 'ics' ? 'Seleccioná las materias a incluir en el calendario' : 'Seleccioná las materias a incluir en el JSON'}
+              {formatoExport === 'ics' ? 'Para Google Calendar, Outlook o Apple Calendar.' : 'Para pasarlo a otro Cursus o guardarlo.'}
             </Text>
 
             {/* Formato */}
@@ -2242,50 +2303,52 @@ export function HorarioScreen() {
                 );
               })}
             </View>
-            {formatoExport === 'ics' && (
-              <View style={{ marginBottom: 12 }}>
-                <TouchableOpacity
-                  onPress={() => setIcsIncluirEvaluaciones(v => !v)}
-                  accessibilityRole="switch"
-                  {...estadoA11y({ checked: icsIncluirEvaluaciones })}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-                >
-                  <View style={{
-                    width: 34, height: 20, borderRadius: 10, padding: 2,
-                    backgroundColor: icsIncluirEvaluaciones ? (tema.acentoFondo ?? tema.acento) : rielApagado(tema.borde),
-                    alignItems: icsIncluirEvaluaciones ? 'flex-end' : 'flex-start',
-                  }}>
-                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: icsIncluirEvaluaciones ? textoSobre(tema.acentoFondo ?? tema.acento) : '#fff' }} />
-                  </View>
-                  <Text style={{ color: tema.texto, fontSize: 13 }}>Incluir evaluaciones</Text>
-                </TouchableOpacity>
-                <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 4 }}>
-                  Para Google Calendar, Outlook o Apple Calendar.
-                </Text>
+            {([
+              ['Solo las que estoy cursando', soloCursando, setSoloCursando],
+              ['Incluir evaluaciones', exportarEvaluaciones, setExportarEvaluaciones],
+            ] as const).map(([etiqueta, valor, cambiar]) => (
+              <View key={etiqueta} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                <Text style={{ color: tema.texto, fontSize: 13, flex: 1 }}>{etiqueta}</Text>
+                <Interruptor value={valor} onValueChange={cambiar} accessibilityLabel={etiqueta} />
               </View>
+            ))}
+            {exportarEvaluaciones && (
+              <Text style={{ color: tema.textoSecundario, fontSize: 11, marginBottom: 12 }}>Van las que tienen fecha, sin tus notas.</Text>
             )}
 
             {/* Seleccionar todas */}
+            {visiblesExport.length === 0 ? (
+              <Text style={{ color: tema.textoSecundario, fontSize: 13, paddingVertical: 12 }}>
+                {exportables.length > 0
+                  ? 'Ninguna materia que estés cursando tiene horario. Desactivá "Solo las que estoy cursando" para ver las demás.'
+                  : 'Todavía no hay horarios para exportar.'}
+              </Text>
+            ) : (
             <TouchableOpacity
+              accessibilityRole="checkbox"
+              {...estadoA11y({ checked: todasElegidas })}
               onPress={toggleTodas}
               style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 }}>
               <View style={{
                 width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: tema.acentoLineas ?? tema.acento,
-                backgroundColor: seleccionadas.size === materias.length ? (tema.acentoFondo ?? tema.acento) : undefined,
+                backgroundColor: todasElegidas ? (tema.acentoFondo ?? tema.acento) : undefined,
                 alignItems: 'center', justifyContent: 'center',
               }}>
-                {seleccionadas.size === materias.length && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
+                {todasElegidas && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
               </View>
               <Text style={{ color: tema.texto, fontWeight: '600' }}>
-                {seleccionadas.size === materias.length ? 'Deseleccionar todas' : 'Seleccionar todas'}
+                {todasElegidas ? 'Deseleccionar todas' : 'Seleccionar todas'}
               </Text>
             </TouchableOpacity>
+            )}
 
             {/* Lista de materias */}
             <ScrollView style={{ maxHeight: 300 }}>
-              {materias.map(m => (
+              {visiblesExport.map(m => (
                 <TouchableOpacity
                   key={m.id}
+                  accessibilityRole="checkbox"
+                  {...estadoA11y({ checked: seleccionadas.has(m.id) })}
                   onPress={() => toggleMateria(m.id)}
                   style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8,
                     borderBottomWidth: 1, borderBottomColor: tema.borde, gap: 10 }}>
@@ -2299,7 +2362,10 @@ export function HorarioScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: tema.texto, fontSize: 13 }}>{m.nombre}</Text>
                     <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>
-                      {contar((m.bloques ?? []).length, 'bloque', 'bloques')}
+                      {[
+                        (m.bloques ?? []).length > 0 && contar(m.bloques!.length, 'bloque', 'bloques'),
+                        exportarEvaluaciones && cuantasEvaluaciones(m) > 0 && contar(cuantasEvaluaciones(m), 'evaluación', 'evaluaciones'),
+                      ].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -2307,14 +2373,11 @@ export function HorarioScreen() {
             </ScrollView>
 
             {/* Preview JSON */}
-            {seleccionadas.size > 0 && (
+            {elegidasExport.length > 0 && (
               <ScrollView horizontal style={{ marginTop: 10, backgroundColor: tema.tarjeta, borderRadius: 6, padding: 8, maxHeight: 80 }}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 9, fontFamily: 'monospace' }} numberOfLines={5}>
                   {(() => {
-                    const elegidas = materias.filter(m => seleccionadas.has(m.id));
-                    const j = formatoExport === 'ics'
-                      ? generarICS(elegidas, { incluirEvaluaciones: icsIncluirEvaluaciones, nombresTipo: nombresTipoDe(config), perfil: useStore.getState().perfilActivoId })
-                      : exportarJSONMultiMateria(elegidas);
+                    const j = textoExport();
                     return j.length > 300 ? j.slice(0, 300) + '…' : j;
                   })()}
                 </Text>
@@ -2330,19 +2393,19 @@ export function HorarioScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={copiarSeleccionadas}
-                disabled={seleccionadas.size === 0}
+                disabled={elegidasExport.length === 0}
                 style={{ flex: 1, padding: 10,
-                  backgroundColor: seleccionadas.size > 0 ? tema.tarjeta : tema.tarjeta,
+                  backgroundColor: tema.tarjeta,
                   borderRadius: 8, alignItems: 'center',
-                  borderWidth: 1, borderColor: seleccionadas.size > 0 ? (tema.acentoLineas ?? tema.acento) : tema.borde }}>
-                <Text style={{ color: seleccionadas.size > 0 ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>
+                  borderWidth: 1, borderColor: elegidasExport.length > 0 ? (tema.acentoLineas ?? tema.acento) : tema.borde }}>
+                <Text style={{ color: elegidasExport.length > 0 ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>
                   📋 Copiar
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={exportarSeleccionadas}
-                disabled={seleccionadas.size === 0}
-                style={{ flex: 1, padding: 10, backgroundColor: seleccionadas.size > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
+                disabled={elegidasExport.length === 0}
+                style={{ flex: 1, padding: 10, backgroundColor: elegidasExport.length > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
                   borderRadius: 8, alignItems: 'center' }}>
                 <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
                   ↑ Exportar
@@ -2367,11 +2430,11 @@ export function HorarioScreen() {
               <Text style={{ fontSize: 22 }}>📥</Text>
               <View>
                 <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>Importar</Text>
-                <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>Texto, CSV, JSON o ICS</Text>
+                <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>Pegando texto o desde un archivo</Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => { setModalDatos(false); if (sinMateriasAviso()) return; setSeleccionadas(new Set(materias.map(m => m.id))); setModalExport(true); }}
+              onPress={() => { setModalDatos(false); if (sinMateriasAviso()) return; setSeleccionadas(new Set(materias.map(m => m.id))); setSoloCursando(true); setModalExport(true); }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
                 backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 10 }}>
               <Text style={{ fontSize: 22 }}>📤</Text>
@@ -2428,80 +2491,53 @@ export function HorarioScreen() {
               width: Platform.OS === 'web' ? '100%' : undefined,
               maxWidth: Platform.OS === 'web' ? 540 : undefined }}>
 
-              {/* ── Menú principal: elegir formato ── */}
+              {/* ── Menú principal: pegar o elegir archivo ── */}
               {modoImportHorario === 'menu' && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 12 }}>
                     Importar horarios
                   </Text>
-                  {([
-                    { key: 'texto' as const, emoji: '📋', label: 'Pegar texto',   desc: 'Tabla separada por tab, coma o punto y coma' },
-                    { key: 'csv'   as const, emoji: '📄', label: 'Archivo CSV',   desc: 'Columnas: fecha, inicio, fin, tipo' },
-                    { key: 'json'  as const, emoji: '{ }', label: 'Archivo JSON', desc: 'JSON de materia(s) exportado desde Cursus' },
-                    { key: 'ics'   as const, emoji: '📅', label: 'Archivo ICS',   desc: 'Google Calendar, Outlook, etc.' },
-                  ] as const).map(({ key, emoji, label, desc }) => (
-                    <TouchableOpacity key={key} onPress={() => setModoImportHorario(key)}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
-                        backgroundColor: tema.tarjeta, borderRadius: 10, marginBottom: 10 }}>
-                      <Text style={{ color: tema.texto, fontSize: 20, width: 28, textAlign: 'center' }}>{emoji}</Text>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: tema.texto, fontWeight: '600', fontSize: 14 }}>{label}</Text>
-                        <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>{desc}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                  <TouchableOpacity
-                    onPress={() => { setModalImport(false); resetImport(); }}
-                    style={{ padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center', marginTop: 4 }}>
-                    <Text style={{ color: tema.textoSecundario }}>Cancelar</Text>
-                  </TouchableOpacity>
+                  <MenuImportarHorario onTexto={() => setModoImportHorario('texto')} onArchivo={recibirHorario} onCancelar={cerrarImport} />
                 </>
               )}
 
-              {/* ── JSON: multi-materia (comportamiento original) ── */}
-              {modoImportHorario === 'json' && (
+              {/* ── Pegar texto ── */}
+              {modoImportHorario === 'texto' && (
                 <>
-                  <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Importar JSON multi-materia
+                  <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
+                    Pegar texto
                   </Text>
-                  <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 16 }}>
-                    Seleccioná un archivo .json con el formato{' '}
-                    <Text style={{ color: tema.texto }}>{'{ "materias": [...] }'}</Text>.
+                  <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 10 }}>
+                    Una clase por fila: fecha, hora de inicio, hora de fin y tipo. También sirve lo que copiaste de Cursus.
                   </Text>
+                  <TextInput
+                    accessibilityLabel="Horarios para importar"
+                    style={{ backgroundColor: tema.tarjeta, color: tema.texto, borderRadius: 8,
+                      padding: 10, height: 140, textAlignVertical: 'top', fontSize: 12,
+                      fontFamily: 'monospace', marginBottom: 10 }}
+                    multiline
+                    placeholder={'15/03/2026\t08:00\t10:00\tTeorica\n17/03/2026\t14:00\t16:00\tPractica'}
+                    placeholderTextColor={tema.textoSecundario}
+                    value={importTexto}
+                    onChangeText={setImportTexto}
+                  />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TouchableOpacity onPress={() => setModoImportHorario('menu')}
+                    <TouchableOpacity onPress={() => { setImportTexto(''); setModoImportHorario('menu'); }}
                       style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
                       <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      onPress={async () => {
-                        try {
-                          const texto = await leerArchivo(['application/json', '*/*']);
-                          if (!texto) return;
-                          const importadas = parsearJSONMultiMateria(texto);
-                          const { guardarMateria: gm, materias: mats } = useStore.getState();
-                          const { cambiadas, encontradas, sinMateria } = repartirHorarios(mats, importadas);
-                          cambiadas.forEach(gm);
-                          setModalImport(false); resetImport();
-                          const falta = avisoSinCursar(sinCursarDe(cambiadas.map(m => m.id)), getLabel('cursando'));
-                          const hechas = `Se importó el horario de ${encontradas} materia${encontradas !== 1 ? 's' : ''}.${falta && `\n\n${falta}`}`;
-                          if (sinMateria.length === 0 && cambiadas.length === 0) showAviso('No hay nada nuevo', 'Esas clases ya estaban en el horario.');
-                          else if (sinMateria.length === 0) falta ? showAlert('Importado', hechas) : showAviso('Importado', hechas);
-                          else showAlert(
-                            encontradas > 0 ? 'Importado en parte' : 'No se importó nada',
-                            `${encontradas > 0 ? `${hechas}\n\n` : ''}No están en tu carrera con ese nombre: ${sinMateria.join(', ')}.`,
-                          );
-                        } catch (e: any) { showAlert('Error al importar', e.message); }
-                      }}
-                      style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir archivo</Text>
+                      onPress={() => recibirHorario(importTexto)}
+                      disabled={!importTexto.trim()}
+                      style={{ flex: 2, padding: 12, backgroundColor: importTexto.trim() ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
+                      <Text style={{ color: importTexto.trim() ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700' }}>Continuar</Text>
                     </TouchableOpacity>
                   </View>
                 </>
               )}
 
-              {/* ── Selector de materia(s) — para texto / csv / ics ── */}
-              {(modoImportHorario === 'texto' || modoImportHorario === 'csv' || modoImportHorario === 'ics') && !importMateriaConfirmada && (
+              {/* ── Selector de materia(s): el archivo no dice de cuál es ── */}
+              {(modoImportHorario === 'tabla' || modoImportHorario === 'ics' || modoImportHorario === 'bloques') && !importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
                     ¿A qué materia(s) importar?
@@ -2530,7 +2566,7 @@ export function HorarioScreen() {
                     ))}
                   </ScrollView>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TouchableOpacity onPress={() => setModoImportHorario('menu')}
+                    <TouchableOpacity onPress={volverAElegir}
                       style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
                       <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
                     </TouchableOpacity>
@@ -2540,7 +2576,8 @@ export function HorarioScreen() {
                           showAviso('Sin materias', 'Seleccioná al menos una materia.');
                           return;
                         }
-                        setImportMateriaConfirmada(true);
+                        if (modoImportHorario === 'bloques') setVistaPreviaICS(importBloques);
+                        else setImportMateriaConfirmada(true);
                       }}
                       disabled={importMateriasSelec.size === 0}
                       style={{ flex: 2, padding: 12,
@@ -2554,58 +2591,12 @@ export function HorarioScreen() {
                 </>
               )}
 
-              {/* ── Panel: texto ── */}
-              {modoImportHorario === 'texto' && importMateriaConfirmada && (
+              {/* ── Panel: tabla ── */}
+              {modoImportHorario === 'tabla' && importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Pegar texto — {materiasTxt(importMateriasSelec.size)}
+                    Importar en {materiasTxt(importMateriasSelec.size)}
                   </Text>
-                  <TouchableOpacity
-                    onPress={() => setImportAcordeon(v => !v)}
-                    style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-                      backgroundColor: tema.tarjeta, borderRadius: 6, padding: 8, marginBottom: 8 }}>
-                    <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>¿Cómo formatear?</Text>
-                    <Text style={{ color: tema.acentoTexto ?? tema.acento }}>{importAcordeon ? '▲' : '▼'}</Text>
-                  </TouchableOpacity>
-                  {importAcordeon && (
-                    <View style={{ backgroundColor: tema.tarjeta, borderRadius: 6, padding: 10, marginBottom: 8 }}>
-                      <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>
-                        Columnas separadas por tab, coma o punto y coma:{'\n'}
-                        fecha · hora_inicio · hora_fin · tipo (opcional)
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                        <TouchableOpacity
-                          onPress={async () => {
-                            try { await compartirArchivo('ejemplo.csv', generarEjemploTexto(), 'text/csv'); }
-                            catch (e: any) { showAlert('Error', e.message); }
-                          }}
-                          style={{ flex: 1, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                          <Text style={{ color: tema.sobreAcento, fontSize: 11 }}>⬇ Descargar</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => copiarConAviso(generarEjemploTexto())}
-                          style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
-                            borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
-                          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-                  <TextInput
-                    accessibilityLabel="Horarios para importar"
-                    style={{ backgroundColor: tema.tarjeta, color: tema.texto, borderRadius: 8,
-                      padding: 10, height: 120, textAlignVertical: 'top', fontSize: 11,
-                      fontFamily: 'monospace', marginBottom: 10 }}
-                    multiline
-                    placeholder={'fecha\tinicio\tfin\ttipo\n15/03/2026\t08:00\t10:00\tTeorica'}
-                    placeholderTextColor={tema.textoSecundario}
-                    value={importTexto}
-                    onChangeText={v => {
-                      setImportTexto(v);
-                      if (v.trim()) setImportFilas(parsearCSV(v));
-                      else setImportFilas([]);
-                    }}
-                  />
                   {importFilas.length > 0 && (
                     <View style={{ marginBottom: 8 }}>
                       {filasDeVistaPrevia(importFilas).map((f, i) => (
@@ -2617,92 +2608,10 @@ export function HorarioScreen() {
                     </View>
                   )}
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TouchableOpacity onPress={() => { setImportMateriaConfirmada(false); setImportTexto(''); setImportFilas([]); }}
+                    <TouchableOpacity onPress={() => setImportMateriaConfirmada(false)}
                       style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
                       <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => {
-                        if (importFilas.every(f => f.error)) { showAviso('Sin datos', 'Pegá texto con al menos una fila válida.'); return; }
-                        const bloques = bloquesDeFilas(importFilas);
-                        const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
-                        setModalImport(false); resetImport();
-                        avisarImportados(total, importFilas.filter(f => f.error).length, [...importMateriasSelec]);
-                      }}
-                      disabled={importFilas.filter(f => !f.error).length === 0}
-                      style={{ flex: 2, padding: 12,
-                        backgroundColor: importFilas.filter(f=>!f.error).length > 0 ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta,
-                        borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>
-                        Importar {contar(importFilas.filter(f=>!f.error).length, 'válido', 'válidos')}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
-              )}
-
-              {/* ── Panel: CSV ── */}
-              {modoImportHorario === 'csv' && importMateriaConfirmada && (
-                <>
-                  <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Importar CSV — {materiasTxt(importMateriasSelec.size)}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => setImportAcordeon(v => !v)}
-                    style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-                      backgroundColor: tema.tarjeta, borderRadius: 6, padding: 8, marginBottom: 8 }}>
-                    <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>¿Cómo armar el CSV?</Text>
-                    <Text style={{ color: tema.acentoTexto ?? tema.acento }}>{importAcordeon ? '▲' : '▼'}</Text>
-                  </TouchableOpacity>
-                  {importAcordeon && (
-                    <View style={{ backgroundColor: tema.tarjeta, borderRadius: 6, padding: 10, marginBottom: 8 }}>
-                      <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>
-                        Columnas: fecha · hora_inicio · hora_fin · tipo (opcional){'\n'}
-                        Separadores: coma, punto y coma o tab
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                        <TouchableOpacity
-                          onPress={async () => { try { await compartirArchivo('ejemplo.csv', generarEjemploCSV(), 'text/csv'); } catch (e: any) { showAlert('Error', e.message); } }}
-                          style={{ flex: 1, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 6, padding: 7, alignItems: 'center' }}>
-                          <Text style={{ color: tema.sobreAcento, fontSize: 11 }}>⬇ Descargar</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => copiarConAviso(generarEjemploCSV())}
-                          style={{ flex: 1, backgroundColor: tema.fondo, borderRadius: 6, padding: 7, alignItems: 'center',
-                            borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
-                          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>📋 Copiar</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-                  {importFilas.length > 0 && (
-                    <View style={{ marginBottom: 8 }}>
-                      {filasDeVistaPrevia(importFilas).map((f, i) => (
-                        <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${fechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
-                        </Text>
-                      ))}
-                      {importFilas.length > filasDeVistaPrevia(importFilas).length && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - filasDeVistaPrevia(importFilas).length} más</Text>}
-                    </View>
-                  )}
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TouchableOpacity onPress={() => { setImportMateriaConfirmada(false); setImportFilas([]); setImportAcordeon(false); }}
-                      style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
-                      <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
-                    </TouchableOpacity>
-                    {importFilas.length === 0 ? (
-                      <TouchableOpacity
-                        onPress={async () => {
-                          try {
-                            const texto = await leerArchivo(['text/csv', 'text/plain', '*/*']);
-                            if (!texto) return;
-                            setImportFilas(parsearCSV(texto));
-                          } catch (e: any) { showAlert('Error', e.message); }
-                        }}
-                        style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                        <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir CSV</Text>
-                      </TouchableOpacity>
-                    ) : (
                       <TouchableOpacity
                         onPress={() => {
                           const bloques = bloquesDeFilas(importFilas);
@@ -2718,7 +2627,6 @@ export function HorarioScreen() {
                           Importar {contar(importFilas.filter(f=>!f.error).length, 'válido', 'válidos')}
                         </Text>
                       </TouchableOpacity>
-                    )}
                   </View>
                 </>
               )}
@@ -2727,40 +2635,14 @@ export function HorarioScreen() {
               {modoImportHorario === 'ics' && importMateriaConfirmada && (
                 <>
                   <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
-                    Importar ICS — {materiasTxt(importMateriasSelec.size)}
+                    Importar en {materiasTxt(importMateriasSelec.size)}
                   </Text>
-                  {importEventosICS.length === 0 ? (
-                    <>
-                      <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 12 }}>
-                        Importá un archivo .ics (Google Calendar, Outlook, etc.).{'\n'}
-                        Los eventos que se repiten se agregan por N semanas, o hasta donde diga el calendario.
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TouchableOpacity onPress={() => { setImportMateriaConfirmada(false); }}
-                          style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
-                          <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={async () => {
-                            try {
-                              const texto = await leerArchivo(['text/calendar', '*/*']);
-                              if (!texto) return;
-                              const eventos = eventosDeCalendario(texto, showAlert);
-                              if (eventos.length === 0) return;
-                              setImportEventosICS(eventos);
-                            } catch (e: any) { showAlert('Error', e.message); }
-                          }}
-                          style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                          <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>📂 Abrir ICS</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </>
-                  ) : (
                     <>
                       <Text style={{ color: tema.texto, fontSize: 14, marginBottom: 12 }}>
                         {contar(importEventosICS.length, 'evento', 'eventos')} — {contar(importEventosICS.filter(e => e.esRecurrente).length, 'recurrente', 'recurrentes')}
                       </Text>
-                      <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>Expandir recurrentes en semanas:</Text>
+                      {importEventosICS.some(e => e.esRecurrente) && (<>
+                      <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>¿Cuántas semanas repetir los eventos recurrentes?</Text>
                       <TextInput
                         accessibilityLabel="Cuántas semanas expandir"
                         style={{ backgroundColor: tema.tarjeta, color: tema.texto, padding: 10, borderRadius: 8,
@@ -2769,8 +2651,9 @@ export function HorarioScreen() {
                         value={importSemanasICS}
                         onChangeText={setImportSemanasICS}
                       />
+                      </>)}
                       <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TouchableOpacity onPress={() => setImportEventosICS([])}
+                        <TouchableOpacity onPress={() => setImportMateriaConfirmada(false)}
                           style={{ flex: 1, padding: 12, backgroundColor: tema.tarjeta, borderRadius: 8, alignItems: 'center' }}>
                           <Text style={{ color: tema.textoSecundario }}>← Volver</Text>
                         </TouchableOpacity>
@@ -2781,11 +2664,10 @@ export function HorarioScreen() {
                             setVistaPreviaICS(expandirEventosICS(importEventosICS, semanas, nombresTipoDe(config))); // se confirma en la vista previa
                           }}
                           style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
-                          <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Importar</Text>
+                          <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Continuar</Text>
                         </TouchableOpacity>
                       </View>
                     </>
-                  )}
                 </>
               )}
 
@@ -2804,6 +2686,15 @@ export function HorarioScreen() {
             setModalImport(false); resetImport();
             avisarImportados(total, 0, ids);
           }}
+        />
+        <VistaPreviaImportModal
+          bloques={importArchivo?.cambios.bloques ?? null}
+          cambios={importArchivo?.cambios}
+          etiquetaTipo={t => labelDeTipo(t as TipoBloque)}
+          primerDia={primerDia}
+          nota={textoSinMateria(importArchivo?.sinMateria ?? []) || undefined}
+          onCancelar={() => setImportArchivo(null)}
+          onImportar={confirmarArchivo}
         />
       </Modal>
 

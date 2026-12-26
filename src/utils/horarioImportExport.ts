@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { BloqueHorario, Config, Materia, TipoBloque } from '../types';
+import { BloqueHorario, Config, Evaluacion, Materia, TipoBloque } from '../types';
 import { isTauri } from './platform';
 import { leerBloque, MINUTOS_DIA, problemaDeBloque } from './bloques';
 import { esIsoValida, fechaCercana, hoyIso } from './calendario';
@@ -20,7 +20,7 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function normTxt(s: string): string {
+export function normTxt(s: string): string {
   return sinTildes(s).trim();
 }
 
@@ -83,6 +83,8 @@ export interface MateriaConBloques {
   nombre: string;
   numero: number;
   bloques: BloqueHorario[];
+  /** Tal como vienen en el archivo: hay que normalizarlas. */
+  evaluaciones?: Evaluacion[];
 }
 
 const HORA = '\\d{1,2}(?:[:.]\\d{2}(?::\\d{2})?)?(?:[ap]m)?';
@@ -283,7 +285,8 @@ export function parsearJSONMultiMateria(texto: string): MateriaConBloques[] {
     if (mat.bloques != null && !Array.isArray(mat.bloques)) throw new Error(`Materia "${mat.nombre}": "bloques" tiene que ser una lista`);
     const rawBloques: unknown[] = mat.bloques as unknown[] ?? [];
     const bloques: BloqueHorario[] = rawBloques.map((b, j) => mapearBloque(b, `${i + 1}.${j + 1}`));
-    return { id: typeof mat.id === 'string' ? mat.id : '', nombre: String(mat.nombre), numero: typeof mat.numero === 'number' ? mat.numero : 0, bloques };
+    return { id: typeof mat.id === 'string' ? mat.id : '', nombre: String(mat.nombre), numero: typeof mat.numero === 'number' ? mat.numero : 0, bloques,
+      ...(Array.isArray(mat.evaluaciones) ? { evaluaciones: mat.evaluaciones as Evaluacion[] } : {}) };
   });
 }
 
@@ -361,7 +364,10 @@ export function materiaDelQr(materias: Materia[], qr: { nombre?: unknown; numero
 }
 
 /** Reparte los horarios de un archivo entre las materias. `cambiadas` trae solo las que hay que guardar. */
-export function repartirHorarios(materias: Materia[], importadas: MateriaConBloques[]): {
+export function repartirHorarios(
+  materias: Materia[], importadas: MateriaConBloques[],
+  sumar: (m: Materia, imp: MateriaConBloques) => Materia = (m, imp) => sumarBloques(m, imp.bloques),
+): {
   cambiadas: Materia[]; encontradas: number; sinMateria: string[];
 } {
   const actuales = new Map<string, Materia>();
@@ -373,7 +379,7 @@ export function repartirHorarios(materias: Materia[], importadas: MateriaConBloq
     encontradas.add(m.id);
     // Sobre lo ya sumado: el archivo puede traer la misma materia más de una vez.
     const antes = actuales.get(m.id) ?? m;
-    const despues = sumarBloques(antes, imp.bloques);
+    const despues = sumar(antes, imp);
     if (despues !== antes) actuales.set(m.id, despues);
   }
   return { cambiadas: [...actuales.values()], encontradas: encontradas.size, sinMateria };
@@ -741,13 +747,22 @@ export function exportarJSONMateria(materia: Materia): string {
   }, null, 2);
 }
 
-export function exportarJSONMultiMateria(materias: Materia[]): string {
+/** Sin nota ni id: el horario se suele compartir. Un grupo va entero para que cada prueba siga valiendo lo mismo. */
+function evaluacionesParaCompartir(evaluaciones: Evaluacion[]): object[] {
+  const limpia = ({ id: _id, nota: _nota, ocultarCuentaRegresiva: _o, ...resto }: any) => resto;
+  return evaluaciones
+    .filter(e => (e.tipo === 'grupo' ? e.subEvaluaciones.some(s => s.fecha) : e.fecha))
+    .map(e => (e.tipo === 'grupo' ? { ...limpia(e), subEvaluaciones: e.subEvaluaciones.map(limpia) } : limpia(e)));
+}
+
+export function exportarJSONMultiMateria(materias: Materia[], incluirEvaluaciones = false): string {
   return JSON.stringify({
     materias: materias.map(m => ({
       nombre: m.nombre,
       // Desempata al importar si hay dos materias con el mismo nombre.
       numero: m.numero,
       bloques: (m.bloques ?? []).map(({ id: _id, ...b }) => b),
+      ...(incluirEvaluaciones ? { evaluaciones: evaluacionesParaCompartir(m.evaluaciones) } : {}),
     })),
   }, null, 2);
 }
@@ -760,15 +775,6 @@ export function generarEjemploCSV(): string {
     '15/03/2026,08:00,10:00,Teorica,Aula 3',
     '17/03/2026,14:00,16:00,Practica,',
     '25/03/2026,09:00,11:00,Otro,',
-  ].join('\n');
-}
-
-export function generarEjemploTexto(): string {
-  return [
-    'fecha\thoraInicio\thoraFin\ttipo\tsalon',
-    '15/03/2026\t08:00\t10:00\tTeorica\tAula 3',
-    '17/03/2026\t14:00\t16:00\tPractica\t',
-    '25/03/2026\t09:00\t11:00\tOtro\t',
   ].join('\n');
 }
 

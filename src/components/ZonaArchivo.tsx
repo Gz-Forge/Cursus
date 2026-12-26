@@ -12,6 +12,8 @@ interface Props {
   /** Se soltó un archivo, sirva o no. */
   onIntento?: () => void;
   extensiones: string[];
+  /** Qué archivos sirven, en palabras. Reemplaza a la lista de extensiones y se ve también en el celular. */
+  detalle?: string;
   etiquetaBoton?: string;
   texto?: string;
   cargando?: boolean;
@@ -26,7 +28,7 @@ interface Props {
  * de elegir archivo. En celular se muestra solo el botón.
  */
 export function ZonaArchivo({
-  onArchivo, onElegir, onIntento, extensiones,
+  onArchivo, onElegir, onIntento, extensiones, detalle,
   etiquetaBoton = '📂 Elegir archivo',
   texto = 'Arrastrá el archivo acá',
   cargando = false,
@@ -125,7 +127,14 @@ export function ZonaArchivo({
     </TouchableOpacity>
   );
 
-  if (!esWeb) return boton;
+  if (!esWeb) {
+    return detalle ? (
+      <View style={{ gap: 6 }}>
+        {boton}
+        <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center' }}>{detalle}</Text>
+      </View>
+    ) : boton;
+  }
 
   const colorEncima = tema.acentoLineas ?? tema.acento;
   return (
@@ -144,7 +153,7 @@ export function ZonaArchivo({
     >
       <Text style={{ color: tema.texto, fontSize: 14, fontWeight: '600', textAlign: 'center' }}>{texto}</Text>
       <Text style={{ color: tema.textoSecundario, fontSize: 12, textAlign: 'center' }}>
-        Formatos: {extensiones.join(', ')}
+        {detalle ?? `Formatos: ${extensiones.join(', ')}`}
       </Text>
       <View style={{ alignSelf: 'stretch' }}>{boton}</View>
     </View>

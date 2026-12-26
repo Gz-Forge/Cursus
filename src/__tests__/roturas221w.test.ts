@@ -51,8 +51,8 @@ describe('Ronda 23', () => {
   it('R23-7, R23-8 y R23-14: avisos y botones al sumar clases', () => {
     PANTALLAS.forEach(p => {
       expect(leer(p)).toContain('avisarOcultas([bloqueActualizado])');
-      expect(leer(p).match(/disabled=\{filasParseadas\.every\(f => f\.error\)\}/g)).toHaveLength(2);
-      expect(leer(p)).toContain('No hay horarios para leer');
+      // 2.2.1: sin ninguna fila válida no se llega al botón, y se dice por qué.
+      expect(leer(p)).toContain('textoFilasMal(leido.filas)');
     });
   });
 

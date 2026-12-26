@@ -1,5 +1,5 @@
 jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() } }));
-import { generarEjemploCSV, generarEjemploTexto, parsearCSV } from '../utils/horarioImportExport';
+import { generarEjemploCSV, parsearCSV } from '../utils/horarioImportExport';
 import { leerJson } from '../utils/json';
 
 const corto = (t: string) => parsearCSV(t).map(f => f.error ?? [f.fecha, f.horaInicio! / 60, f.horaFin! / 60, f.tipo, f.salon ?? '']);
@@ -43,7 +43,7 @@ describe('ronda 18: tablas de horarios', () => {
     }
   });
   test('los ejemplos de la app', () => {
-    for (const t of [generarEjemploCSV(), generarEjemploTexto()]) expect(corto(t).map(f => (f as unknown[])[3])).toEqual(['teorica', 'practica', 'otro']);
+    for (const t of [generarEjemploCSV(), generarEjemploCSV().replace(/,/g, '\t')]) expect(corto(t).map(f => (f as unknown[])[3])).toEqual(['teorica', 'practica', 'otro']);
   });
 });
 
