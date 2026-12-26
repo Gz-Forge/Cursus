@@ -1,13 +1,13 @@
 // src/components/SyncDispositivosModal.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { naranjaAviso } from '../theme/contraste';
+import { naranjaAviso, verdeBien } from '../theme/contraste';
 import { View, Text, TouchableOpacity,
   KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
 import { Modal } from './ModalApp';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Rect, Path } from 'react-native-svg';
-import * as Clipboard from 'expo-clipboard';
+import { copiarTexto } from '../utils/copiar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
@@ -19,7 +19,7 @@ import {
   capturarSnapshot, aplicarPerfilSync,
   comprimirPayload, descomprimirPayload,
 } from '../utils/deviceSnapshot';
-import { hayLugarParaPerfil, perfilesPropios } from '../utils/perfiles';
+import { hayLugarParaPerfil, MAX_PERFILES, perfilesPropios } from '../utils/perfiles';
 import { QrScannerModal } from './QrScannerModal';
 import { encryptPayload, decryptPayload } from '../utils/crypto';
 import { CodigoError, mensajeTecnico } from '../utils/errores';
@@ -27,6 +27,7 @@ import { formatearCuentaRegresiva } from '../utils/fecha';
 import { ProgresoPasos } from './ProgresoPasos';
 import { pasoFlujo } from '../utils/sincronizar';
 import { ErrorConCodigo } from './ErrorConCodigo';
+import { CajaVentana } from './CajaVentana';
 
 type Estado =
   | 'idle'
@@ -63,8 +64,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const timerCopiado = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timerCopiado.current) clearTimeout(timerCopiado.current); }, []);
   const copiarCodigo = async (texto: string) => {
-    let ok = false;
-    try { ok = await Clipboard.setStringAsync(texto); } catch { ok = false; }
+    const ok = await copiarTexto(texto);
     setCopiado(ok ? 'ok' : 'error');
     if (timerCopiado.current) clearTimeout(timerCopiado.current);
     timerCopiado.current = setTimeout(() => setCopiado(null), 1800);
@@ -100,6 +100,14 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
     setErrorClave('');
     setEncryptedBlob('');
   }, []);
+
+  /** Vuelve al paso que falló, con lo que ya se había escrito. */
+  const reintentar = () => {
+    if (errorCodigo === 'SYNC-01') setEstado('emisor_ingresando_clave');
+    else if (errorCodigo === 'SYNC-05' && pendingPayload) setEstado('receptor_confirmando');
+    else if (errorCodigo === 'SYNC-02' || errorCodigo === 'SYNC-04') setEstado('receptor_escaneando');
+    else resetear();
+  };
 
   useEffect(() => {
     if (!visible) resetear();
@@ -183,6 +191,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       return;
     }
     const mio = intento.current;
+    setCodigoManual(trimmed);
     setEstado('receptor_descargando');
     try {
       const datos = await leerSesionSync(trimmed);
@@ -280,7 +289,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             </Text>
             <TouchableOpacity onPress={() => { setPassphrase(''); setShowPass(false); setEstado('emisor_ingresando_clave'); }} style={btnStyle()}>
               <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>📤  Enviar mis datos</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11, marginTop: 2 }}>
+              <Text style={{ color: tema.sobreAcento, opacity: 0.85, fontSize: 11, marginTop: 2 }}>
                 Desde este dispositivo al otro
               </Text>
             </TouchableOpacity>
@@ -325,7 +334,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               <View>
                 {requisitosClave(passphrase).map(r => (
                   <Text key={r.texto} accessibilityLabel={`${r.texto}: ${r.cumple ? 'cumple' : 'falta'}`}
-                    style={{ color: r.cumple ? '#4CAF50' : tema.textoSecundario, fontSize: 12, lineHeight: 19 }}>
+                    style={{ color: r.cumple ? verdeBien(tema.superficie) : tema.textoSecundario, fontSize: 12, lineHeight: 19 }}>
                     {r.cumple ? '✓' : '○'} {r.texto}
                   </Text>
                 ))}
@@ -412,7 +421,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               accessibilityHint="Copia el código al portapapeles"
               style={{
                 flexDirection: 'row', alignItems: 'center', gap: 10,
-                backgroundColor: copiado === 'ok' ? '#1f3a24' : tema.tarjeta, borderRadius: 10,
+                backgroundColor: copiado === 'ok' ? '#4CAF5022' : tema.tarjeta, borderRadius: 10,
                 borderWidth: 1, borderColor: copiado === 'ok' ? '#4CAF50' : 'transparent',
                 paddingVertical: 10, paddingHorizontal: 18, marginBottom: 4,
                 ...(Platform.OS === 'web' ? { cursor: 'pointer' } as any : {}),
@@ -430,7 +439,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               accessibilityLiveRegion="polite"
               style={{
                 fontSize: 11, marginBottom: 6,
-                color: copiado === 'ok' ? '#4CAF50' : copiado === 'error' ? '#F44336' : tema.textoSecundario,
+                color: copiado === 'ok' ? verdeBien(tema.superficie) : copiado === 'error' ? '#F44336' : tema.textoSecundario,
                 fontWeight: copiado ? '600' : '400',
               }}
             >
@@ -486,9 +495,9 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             <TouchableOpacity
               onPress={() => descargarComoReceptor(codigoManual)}
               disabled={codigoManual.trim().length < 8}
-              style={btnStyle(codigoManual.trim().length >= 8 ? (tema.acentoFondo ?? tema.acento) : tema.borde)}
+              style={codigoManual.trim().length >= 8 ? btnStyle() : btnDeshabilitado}
             >
-              <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Conectar</Text>
+              <Text style={{ color: codigoManual.trim().length >= 8 ? tema.sobreAcento : tema.textoSecundario, fontWeight: '700' }}>Conectar</Text>
             </TouchableOpacity>
           </View>
         );
@@ -554,6 +563,14 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               "{nombreEmisor}" · {cantMaterias} materia{cantMaterias !== 1 ? 's' : ''}
             </Text>
 
+            {!puedeCrearNuevo && (
+              <Text style={{ color: tema.textoSecundario, fontSize: 13, marginBottom: 10 }}>
+                Ya tenés {MAX_PERFILES} perfiles: para recibirlo hay que reemplazar uno.
+              </Text>
+            )}
+            <Text style={{ color: tema.textoSecundario, fontSize: 12, lineHeight: 17, marginBottom: 10 }}>
+              Si reemplazás un perfil, sus materias y su configuración se cambian por las del otro dispositivo. Antes guardamos una copia.
+            </Text>
             {perfilesPropios(perfiles).map(p => (
               <TouchableOpacity
                 key={p.id}
@@ -614,7 +631,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
         return (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>
             <Text style={{ fontSize: 52 }}>✅</Text>
-            <Text style={{ color: '#4CAF50', fontWeight: '700', fontSize: 16, marginTop: 8 }}>
+            <Text style={{ color: verdeBien(tema.superficie), fontWeight: '700', fontSize: 16, marginTop: 8 }}>
               ¡Sincronización completa!
             </Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 4, textAlign: 'center' }}>
@@ -627,7 +644,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
         return (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>
             <ErrorConCodigo codigo={errorCodigo} tecnico={errorMsg || undefined} />
-            <TouchableOpacity onPress={resetear} style={{ marginTop: 16 }}>
+            <TouchableOpacity onPress={reintentar} style={{ marginTop: 16 }}>
               <Text style={{ color: tema.acentoTexto ?? tema.acento }}>Intentar de nuevo</Text>
             </TouchableOpacity>
           </View>
@@ -656,13 +673,19 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             activeOpacity={1}
             onPress={() => {}}
             style={{
-              backgroundColor: tema.superficie,
-              borderTopLeftRadius: 20, borderTopRightRadius: 20,
-              padding: 24, paddingBottom: Platform.OS !== 'web' ? 36 + safeBottomModal : 36,
+              maxHeight: '100%', flexShrink: 1,
               ...(Platform.OS === 'web'
-                ? { maxWidth: 480, alignSelf: 'center', width: '100%', borderRadius: 16, marginBottom: 'auto', marginTop: 'auto' }
+                ? { maxWidth: 480, alignSelf: 'center', width: '100%', marginBottom: 'auto', marginTop: 'auto' }
                 : {}),
             }}
+          >
+          <CajaVentana
+            estilo={{
+              backgroundColor: tema.superficie,
+              borderTopLeftRadius: 20, borderTopRightRadius: 20,
+              ...(Platform.OS === 'web' ? { borderRadius: 16 } : {}),
+            }}
+            contenido={{ padding: 24, paddingBottom: Platform.OS !== 'web' ? 36 + safeBottomModal : 36 }}
           >
             {(() => {
               // Punto 36: paso del recorrido arriba de cada pantalla
@@ -690,6 +713,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 <Text style={{ color: tema.textoSecundario }}>Cerrar</Text>
               </TouchableOpacity>
             )}
+          </CajaVentana>
           </TouchableOpacity>
         </TouchableOpacity>
         </KeyboardAvoidingView>

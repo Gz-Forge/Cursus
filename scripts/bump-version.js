@@ -2,7 +2,7 @@
 /**
  * bump-version.js
  * Abre una ventana en el navegador para ver y actualizar la versión de la app
- * en todos los archivos del proyecto donde aparezca.
+ * en los archivos que la declaran (ver CAMPOS). La entrada de novedades se escribe a mano.
  *
  * Uso: node scripts/bump-version.js
  */
@@ -14,18 +14,15 @@ const { exec } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 
-// ─── Directorios y archivos a ignorar ────────────────────────────────────────
-const IGNORE_DIRS = new Set([
-  'node_modules', '.git', '.expo', 'dist', 'build',
-  'android', 'ios', '.tauri', 'coverage',
-]);
-const INCLUDE_EXTS = new Set([
-  '.json', '.ts', '.tsx', '.js', '.jsx', '.md',
-]);
-// Archivos individuales a ignorar (se compara el nombre base)
-const IGNORE_FILES = new Set([
-  'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
-]);
+// ─── Archivos que declaran la versión de la app ──────────────────────────────
+// Solo estos: el historial de novedades, los comentarios y las pruebas nombran versiones viejas a propósito.
+const CAMPOS = {
+  'package.json': /^(  "version": ")([^"]*)(")/m,
+  'package-lock.json': /^((?:  |      )"version": ")([^"]*)(")/gm,
+  'app.json': /^(    "version": ")([^"]*)(")/m,
+  'src-tauri/tauri.conf.json': /^(  "version": ")([^"]*)(")/m,
+  'src-tauri/Cargo.toml': /^(version = ")([^"]*)(")/m,
+};
 
 // ─── Leer versión actual desde package.json ──────────────────────────────────
 function readCurrentVersion() {
@@ -33,55 +30,36 @@ function readCurrentVersion() {
   return pkg.version;
 }
 
-// ─── Buscar todos los archivos que contienen la versión ──────────────────────
-function findFilesWithVersion(version) {
-  const results = [];
-
-  function walk(dir) {
-    let entries;
-    try { entries = fs.readdirSync(dir); } catch { return; }
-
-    for (const entry of entries) {
-      if (IGNORE_DIRS.has(entry)) continue;
-      const full = path.join(dir, entry);
-      let stat;
-      try { stat = fs.statSync(full); } catch { continue; }
-
-      if (stat.isDirectory()) {
-        walk(full);
-      } else if (
-        INCLUDE_EXTS.has(path.extname(entry).toLowerCase()) &&
-        !IGNORE_FILES.has(entry)
-      ) {
-        let content;
-        try { content = fs.readFileSync(full, 'utf8'); } catch { continue; }
-        const count = (content.match(new RegExp(escapeRegex(version), 'g')) || []).length;
-        if (count > 0) {
-          results.push({
-            file: path.relative(ROOT, full).replace(/\\/g, '/'),
-            count,
-          });
-        }
-      }
-    }
-  }
-
-  walk(ROOT);
-  return results;
+// ─── Cambiar el número en un archivo ─────────────────────────────────────────
+/** Devuelve el texto con la versión nueva y cuántas veces cambió. En package-lock, solo las dos de la app. */
+function conVersion(archivo, contenido, vieja, nueva) {
+  let count = 0;
+  const texto = contenido.replace(CAMPOS[archivo], (todo, antes, version, despues, desde) => {
+    if (version !== vieja) return todo;
+    if (archivo === 'package-lock.json' && desde > contenido.indexOf('"node_modules/')) return todo;
+    count++;
+    return antes + nueva + despues;
+  });
+  return { texto, count };
 }
 
-// ─── Reemplazar versión en todos los archivos ────────────────────────────────
+// ─── Buscar los archivos que tienen la versión ───────────────────────────────
+function findFilesWithVersion(version) {
+  return Object.keys(CAMPOS)
+    .filter(file => fs.existsSync(path.join(ROOT, file)))
+    .map(file => ({ file, count: conVersion(file, fs.readFileSync(path.join(ROOT, file), 'utf8'), version, version).count }))
+    .filter(f => f.count > 0);
+}
+
+// ─── Reemplazar versión en esos archivos ─────────────────────────────────────
 function replaceVersionInFiles(oldVer, newVer) {
-  const files = findFilesWithVersion(oldVer);
   const updated = [];
   const errors  = [];
 
-  for (const { file } of files) {
+  for (const { file } of findFilesWithVersion(oldVer)) {
     const full = path.join(ROOT, file);
     try {
-      const original = fs.readFileSync(full, 'utf8');
-      const replaced  = original.split(oldVer).join(newVer);
-      fs.writeFileSync(full, replaced, 'utf8');
+      fs.writeFileSync(full, conVersion(file, fs.readFileSync(full, 'utf8'), oldVer, newVer).texto, 'utf8');
       updated.push(file);
     } catch (e) {
       errors.push({ file, error: e.message });
@@ -89,10 +67,6 @@ function replaceVersionInFiles(oldVer, newVer) {
   }
 
   return { updated, errors };
-}
-
-function escapeRegex(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // ─── HTML de la interfaz ─────────────────────────────────────────────────────
@@ -300,7 +274,7 @@ function buildHTML(version, files) {
 <body>
   <div class="card">
     <h1>Bump Version — Cursus</h1>
-    <p class="subtitle">Reemplaza la versión en todos los archivos del proyecto</p>
+    <p class="subtitle">Cambia la versión en los archivos que la declaran</p>
 
     <div class="version-row">
       <div>
@@ -420,7 +394,7 @@ const server = http.createServer((req, res) => {
   res.end('Not found');
 });
 
-server.listen(0, '127.0.0.1', () => {
+if (require.main === module) server.listen(0, '127.0.0.1', () => {
   const { port } = server.address();
   const url = `http://127.0.0.1:${port}`;
   console.log(`\n  Bump Version abierto en: ${url}\n  Presioná Ctrl+C para cerrar.\n`);
@@ -435,3 +409,5 @@ server.listen(0, '127.0.0.1', () => {
     if (err) console.log(`  Abrí manualmente: ${url}`);
   });
 });
+
+module.exports = { conVersion };

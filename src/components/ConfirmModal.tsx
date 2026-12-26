@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 
@@ -25,9 +25,11 @@ export function ConfirmModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancelar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }}>
+        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 400, maxHeight: '100%' }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>{titulo}</Text>
-          <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 24 }}>{mensaje}</Text>
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1, marginBottom: 24 }} persistentScrollbar>
+            <Text style={{ color: tema.textoSecundario, fontSize: 14 }}>{mensaje}</Text>
+          </ScrollView>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {!soloConfirmar && (
               <TouchableOpacity

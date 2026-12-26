@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 
@@ -75,10 +76,13 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
           activeOpacity={1}
           onPress={onCerrar}
         >
-          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: 360, maxWidth: '92%' }}>
-            <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ width: 360, maxWidth: '92%', maxHeight: '100%', flexShrink: 1 }}>
+            <CajaVentana
+              estilo={{ backgroundColor: tema.superficie, borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } }}
+              contenido={{ padding: 24 }}
+            >
               {contenido}
-            </View>
+            </CajaVentana>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
@@ -88,9 +92,12 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onCerrar} />
-      <View style={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 32 + safeBottomModal }}>
+      <CajaVentana
+        estilo={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        contenido={{ padding: 24, paddingBottom: 32 + safeBottomModal }}
+      >
         {contenido}
-      </View>
+      </CajaVentana>
     </Modal>
   );
 }

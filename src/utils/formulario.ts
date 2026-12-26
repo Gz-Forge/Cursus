@@ -4,7 +4,16 @@
 import { normalizarTipo } from './importExport';
 import { asignadoGrupo } from './calculos';
 import { unirConY } from './texto';
-import type { Evaluacion, Materia } from '../types';
+import type { BloqueHorario, Evaluacion, Materia } from '../types';
+
+type BloqueEscrito = Pick<BloqueHorario, 'fecha' | 'horaInicio' | 'horaFin' | 'tipo'> & { salon?: string; descripcion?: string };
+
+/** El formulario de una clase tiene algo escrito que todavía no se agregó ni se guardó. Sin `original`, es una clase nueva. */
+export function bloqueSinGuardar(b: BloqueEscrito, original?: BloqueEscrito): boolean {
+  const o: BloqueEscrito = original ?? { fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica' };
+  return b.fecha !== o.fecha || b.horaInicio !== o.horaInicio || b.horaFin !== o.horaFin || b.tipo !== o.tipo
+    || (b.salon ?? '').trim() !== (o.salon ?? '').trim() || (b.descripcion ?? '').trim() !== (o.descripcion ?? '').trim();
+}
 
 export type NivelContador = 'normal' | 'cerca' | 'lleno';
 

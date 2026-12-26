@@ -73,7 +73,7 @@ export function CarreraScreen() {
   const navigation = useNavigation<any>();
   const isFocused = useIsFocused();
   const [vista, setVista] = useState<Vista>('carrera');
-  const [semestreActual, setSemestreActual] = useState(1);
+  const [semestreElegido, setSemestreActual] = useState(1);
   const [filtroEstados, setFiltroEstados] = useState<EstadoMateria[]>([]);
   const [tiposElegidos, setFiltroTipos] = useState<string[]>([]);
   // Un tipo que se renombró o se borró ya no se puede destildar: deja de filtrar.
@@ -215,10 +215,13 @@ export function CarreraScreen() {
 
   const semestres = [...new Set(materias.map(m => m.semestre))].sort((a, b) => a - b);
   const coloresSem = useColoresSemestres(semestres);
+  // El elegido puede no existir: otro perfil, o se borraron sus materias.
+  const semestreActual = semestres.length === 0 || semestres.includes(semestreElegido) ? semestreElegido : semestres[0];
 
   // Ref para que el keydown siempre vea el array actualizado sin recrear el listener
   const semestresRef = React.useRef(semestres);
-  React.useEffect(() => { semestresRef.current = semestres; }, [semestres]);
+  const semestreActualRef = React.useRef(semestreActual);
+  React.useEffect(() => { semestresRef.current = semestres; semestreActualRef.current = semestreActual; }, [semestres, semestreActual]);
 
   // ← → / A D para navegar entre semestres cuando el panel semestre está activo (escritorio)
   useEffect(() => {
@@ -229,15 +232,11 @@ export function CarreraScreen() {
       if (tag === 'input' || tag === 'textarea' || hayVentanaAbierta()) return;
       const sems = semestresRef.current;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        setSemestreActual(s => {
-          const idx = sems.indexOf(s);
-          return idx > 0 ? sems[idx - 1] : s;
-        });
+        const idx = sems.indexOf(semestreActualRef.current);
+        if (idx > 0) setSemestreActual(sems[idx - 1]);
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        setSemestreActual(s => {
-          const idx = sems.indexOf(s);
-          return idx < sems.length - 1 ? sems[idx + 1] : s;
-        });
+        const idx = sems.indexOf(semestreActualRef.current);
+        if (idx < sems.length - 1) setSemestreActual(sems[idx + 1]);
       }
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -1294,7 +1293,10 @@ export function CarreraScreen() {
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             onPress={() => setModalDisponibles(false)}
           />
-          <View style={{ backgroundColor: tema.tarjeta, borderRadius: 14, padding: 20, width: '100%', maxWidth: 360 }}>
+          <ScrollView
+            style={{ backgroundColor: tema.tarjeta, borderRadius: 14, width: '100%', maxWidth: 360, flexGrow: 0 }}
+            contentContainerStyle={{ padding: 20 }}
+          >
             {(() => {
               const primerSem = listaDisponiblesMostradas.filter(m => m.semestre % 2 !== 0);
               const segundoSem = listaDisponiblesMostradas.filter(m => m.semestre % 2 === 0);
@@ -1365,7 +1367,7 @@ export function CarreraScreen() {
                     )}
                   </View>
 
-                  <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator persistentScrollbar>
+                  <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled showsVerticalScrollIndicator persistentScrollbar>
                     {listaDisponiblesMostradas.length === 0 ? (
                       <Text style={{ color: tema.textoSecundario, textAlign: 'center', paddingVertical: 16, fontSize: 13 }}>
                         {sinEstadosDisponibles
@@ -1403,7 +1405,7 @@ export function CarreraScreen() {
                 </>
               );
             })()}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -1421,8 +1423,9 @@ export function CarreraScreen() {
             backgroundColor: tema.superficie, borderRadius: isWeb ? 16 : 0,
             borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20,
             paddingBottom: isWeb ? 20 : 20 + safeBottomModal,
-            width: isWeb ? '100%' : undefined, maxWidth: isWeb ? 400 : undefined,
+            width: isWeb ? '100%' : undefined, maxWidth: isWeb ? 400 : undefined, maxHeight: '100%',
           }}>
+            <ScrollView style={{ flexGrow: 0 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
               Mostrar en la carrera
             </Text>
@@ -1472,6 +1475,7 @@ export function CarreraScreen() {
             >
               <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Listo</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>

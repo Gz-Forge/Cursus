@@ -5,9 +5,10 @@ import { Materia, Config } from '../types';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../utils/calculos';
-import { admiteOtraOpcion, buscarPrevias, cumpleALaVez, escribirGrupos, grupoCumplido, GrupoPrevias, leerGrupos, MAX_OPCIONES_GRUPO, previaCumplida } from '../utils/previas';
+import { admiteOtraOpcion, buscarPrevias, cumpleALaVez, escribirGrupos, grupoCumplido, GrupoPrevias, leerGrupos, MAX_OPCIONES_GRUPO, previaCumplida, previasCruzadas } from '../utils/previas';
 import { estadoA11y } from '../utils/estadoA11y';
 import { Interruptor } from './Interruptor';
+import { naranjaAviso } from '../theme/contraste';
 
 interface Props {
   previas: number[];
@@ -52,6 +53,8 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
       || (simultaneas.includes(num) && cumpleALaVez(estado))) };
   };
   const comunes = previas.map(infoDe);
+  const propia = materias.find(m => m.id === excluirId)?.numero;
+  const cruzadas = propia === undefined ? [] : previasCruzadas(materias, propia, comunes.filter(i => !i.cumplida).map(i => i.num), simultaneas);
   const grupos = leerGrupos(opciones);
   const miembros = (g: GrupoPrevias<number>) => [...g.juntas, ...g.sueltas];
   const cumplido = (g: GrupoPrevias<number>) => grupoCumplido(g, n => infoDe(n).cumplida);
@@ -275,6 +278,11 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
         {interruptor(previas)}
       </View>
       {destino === 'comunes' && buscador}
+      {cruzadas.map(n => (
+        <Text key={n} style={{ color: naranjaAviso(tema.fondo), fontSize: 12, marginTop: 6 }}>
+          Para cursar {infoDe(n).m?.nombre || `la ${n}`} hace falta antes esta misma materia: así no se puede cursar ninguna de las dos.
+        </Text>
+      ))}
 
       {grupos.map((g, gi) => (
         <View key={gi} style={caja}>

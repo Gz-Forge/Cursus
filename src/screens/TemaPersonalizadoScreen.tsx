@@ -4,7 +4,7 @@ import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   Platform, Image, ImageBackground,
 } from 'react-native';
-import { naranjaAviso, textoSobre, rielApagado } from '../theme/contraste';
+import { naranjaAviso, textoSobre, rielApagado, verdeBien } from '../theme/contraste';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
@@ -12,7 +12,7 @@ import { useTema, ThemeContext, sanitizarTema } from '../theme/ThemeContext';
 import { TEMAS_PREARMADOS } from '../theme/temasPrearmados';
 import {
   migrarTemas, aplicarTemaGuardado, coloresMiniatura, renombrarTema, restaurarTema,
-  guardarColoresEnTema, nombreTemaValido, puedeRestaurar, MAX_NOMBRE_TEMA,
+  guardarColoresEnTema, nombreTemaValido, nombreRepetido, puedeRestaurar, MAX_NOMBRE_TEMA,
 } from '../theme/temasGuardados';
 import { MateriaCard } from '../components/MateriaCard';
 import { SemestreSection } from '../components/SemestreSection';
@@ -1215,6 +1215,8 @@ export function TemaPersonalizadoScreen() {
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [renombrando, setRenombrando] = useState(false);
   const [nombreEdit, setNombreEdit] = useState('');
+  /** El campo de opacidad quedó vacío mientras se escribe. */
+  const [opacidadVacia, setOpacidadVacia] = useState(false);
 
   // Tus temas: la store los migra al cargar; el respaldo cubre el instante previo a esa migración.
   const temas: TemaGuardado[] = config.temasGuardados ?? migrarTemas(config)?.temasGuardados ?? [];
@@ -1240,6 +1242,14 @@ export function TemaPersonalizadoScreen() {
       { labelConfirmar: 'Salir sin guardar', destructivo: true },
     );
   }), [navigation, cambiosSinGuardar, showConfirm]);
+
+  // Recargar o cerrar la pestaña no pasa por la navegación: lo pregunta el navegador.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !cambiosSinGuardar) return;
+    const preguntar = (e: BeforeUnloadEvent) => { if (!saliendo.current) e.preventDefault(); };
+    window.addEventListener('beforeunload', preguntar);
+    return () => window.removeEventListener('beforeunload', preguntar);
+  }, [cambiosSinGuardar]);
 
   const actualizarDraft = (parcial: Partial<TemaPersonalizado>) => {
     setDraft(prev => ({ ...prev, ...parcial }));
@@ -1318,6 +1328,10 @@ export function TemaPersonalizadoScreen() {
     if (!temaActivo) return;
     if (!nombreTemaValido(nombreEdit)) {
       showAviso('Nombre inválido', `El nombre no puede estar vacío ni tener más de ${MAX_NOMBRE_TEMA} caracteres.`);
+      return;
+    }
+    if (nombreRepetido(temas, temaActivo.id, nombreEdit)) {
+      showAviso('Nombre repetido', `Ya tenés un tema "${nombreEdit.trim()}".`);
       return;
     }
     actualizarConfig({ temasGuardados: renombrarTema(temas, temaActivo.id, nombreEdit) });
@@ -1511,7 +1525,7 @@ export function TemaPersonalizadoScreen() {
                 backgroundColor: '#4CAF5022', borderRadius: 8, padding: 10,
                 marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8,
               }}>
-                <Text style={{ color: '#4CAF50', fontSize: 12, flex: 1 }}>✓ Cambios guardados y aplicados.</Text>
+                <Text style={{ color: verdeBien(tema.fondo), fontSize: 12, flex: 1 }}>✓ Cambios guardados y aplicados.</Text>
               </View>
             )}
 
@@ -1591,8 +1605,10 @@ export function TemaPersonalizadoScreen() {
                     width: 70, backgroundColor: tema.fondo, color: tema.texto,
                     padding: 8, borderRadius: 6, fontSize: 14, textAlign: 'center',
                   }}
-                  value={String(draft.opacidadSuperficie ?? 85)}
+                  value={opacidadVacia ? '' : String(draft.opacidadSuperficie ?? 85)}
+                  onBlur={() => setOpacidadVacia(false)}
                   onChangeText={v => {
+                    setOpacidadVacia(v === '');
                     const n = parseInt(v, 10);
                     if (!isNaN(n)) actualizarDraft({ opacidadSuperficie: Math.max(0, Math.min(100, n)) });
                   }}
@@ -1607,7 +1623,7 @@ export function TemaPersonalizadoScreen() {
                   <TouchableOpacity
                     accessibilityRole="button" {...estadoA11y({ selected: (draft.opacidadSuperficie ?? 85) === v })}
                     key={v}
-                    onPress={() => actualizarDraft({ opacidadSuperficie: v })}
+                    onPress={() => { setOpacidadVacia(false); actualizarDraft({ opacidadSuperficie: v }); }}
                     style={{
                       paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6,
                       backgroundColor: (draft.opacidadSuperficie ?? 85) === v ? (tema.acentoFondo ?? tema.acento) : tema.fondo,

@@ -14,6 +14,7 @@ export function PromptsIAScreen() {
   const { config, materias } = useStore();
   const [modulosSeleccionados, setModulosSeleccionados] = useState<Set<ModuloIA>>(new Set(TODOS_MODULOS));
   const [modoCarrera, setModoCarrera] = useState<'crear' | 'revisar'>('crear');
+  const prompt = generarPromptCombinado(modulosSeleccionados, config, materias, modoCarrera);
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
@@ -119,19 +120,23 @@ export function PromptsIAScreen() {
         </View>
 
         {/* Preview y botón copiar */}
-        {modulosSeleccionados.size === 0 ? (
+        {!prompt ? (
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 20, alignItems: 'center' }}>
-            <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>Seleccioná al menos un módulo para generar el prompt.</Text>
+            <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>
+              {modulosSeleccionados.size === 0
+                ? 'Seleccioná al menos un módulo para generar el prompt.'
+                : 'No hay materias con horarios definidos para configurar colores.'}
+            </Text>
           </View>
         ) : (
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 20 }}>
             <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
               <Text style={{ color: tema.textoSecundario, fontSize: 11, fontFamily: 'monospace' }}>
-                {generarPromptCombinado(modulosSeleccionados, config, materias, modoCarrera)}
+                {prompt}
               </Text>
             </ScrollView>
             <TouchableOpacity
-              onPress={() => copiarConAviso(generarPromptCombinado(modulosSeleccionados, config, materias, modoCarrera), 'El prompt fue copiado al portapapeles.')}
+              onPress={() => copiarConAviso(prompt, 'El prompt fue copiado al portapapeles.')}
               accessibilityRole="button"
               style={{ marginTop: 10, backgroundColor: tema.acentoFondo ?? tema.acento, padding: 10, borderRadius: 8, alignItems: 'center' }}
             >

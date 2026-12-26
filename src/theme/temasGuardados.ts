@@ -72,6 +72,24 @@ export function nombreTemaValido(nombre: string): string | null {
   return n.length >= 1 && n.length <= MAX_NOMBRE_TEMA ? n : null;
 }
 
+/** true si otro tema ya se llama así (sin mirar mayúsculas). */
+export function nombreRepetido(temas: TemaGuardado[], id: string, nombre: string): boolean {
+  const n = nombre.trim().toLowerCase();
+  return temas.some(t => t.id !== id && t.nombre.trim().toLowerCase() === n);
+}
+
+/**
+ * El tema que aplica "Personalizado" en Ajustes: el activo o, si el activo es Oscuro o Claro, el último que se
+ * usó (sus colores quedan en la configuración). Sin ninguno usado, el primero de la lista.
+ */
+export function temaDePersonalizado(config: Partial<ConfigTemas>): TemaGuardado | undefined {
+  const propios = (config.temasGuardados ?? []).filter(t => t.modo === 'personalizado');
+  const usados = JSON.stringify(config.temaPersonalizado);
+  return propios.find(t => t.id === config.temaGuardadoActivoId)
+    ?? propios.find(t => t.colores && JSON.stringify(t.colores) === usados)
+    ?? propios[0];
+}
+
 export function renombrarTema(temas: TemaGuardado[], id: string, nombre: string): TemaGuardado[] {
   const n = nombreTemaValido(nombre);
   if (!n) return temas;
@@ -83,7 +101,10 @@ export function restaurarTema(temas: TemaGuardado[], id: string): TemaGuardado[]
   return temas.map(t => {
     if (t.id !== id) return t;
     const p = buscarPrearmadoPorBase(t.base);
-    return p ? desdePrearmado(p) : t;
+    if (!p) return t;
+    const original = desdePrearmado(p);
+    // Si otro tema tomó su nombre, conserva el que tiene.
+    return nombreRepetido(temas, id, original.nombre) ? { ...original, nombre: t.nombre } : original;
   });
 }
 

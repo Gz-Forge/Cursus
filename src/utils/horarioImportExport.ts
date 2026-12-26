@@ -8,6 +8,7 @@ import { leerBloque, MINUTOS_DIA, problemaDeBloque } from './bloques';
 import { esIsoValida, fechaCercana, hoyIso } from './calendario';
 import { leerJson } from './json';
 import { enUnRenglon } from './texto';
+import { contar } from './cantidad';
 import { leerTextoBlob, leerTextoTelefono } from './textoArchivo';
 
 // ── Helpers internos ──────────────────────────────────────────────────
@@ -842,9 +843,18 @@ async function compartirArchivoTauri(nombre: string, contenido: string): Promise
   if (ruta) await writeTextFile(ruta, contenido);
 }
 
+export const ARCHIVO_VACIO = 'El archivo está vacío. Elegí otro o generalo de nuevo.';
+
 const MAX_ARCHIVO_CHARS = 5 * 1024 * 1024; // 5 MB en caracteres
 
+/** null si se canceló; un archivo vacío es un error, para que no parezca que no pasó nada. */
 export async function leerArchivo(tipos: string[]): Promise<string | null> {
+  const texto = await elegirArchivo(tipos);
+  if (texto !== null && !texto.trim()) throw new Error(ARCHIVO_VACIO);
+  return texto;
+}
+
+async function elegirArchivo(tipos: string[]): Promise<string | null> {
   if (isTauri()) return leerArchivoTauri(tipos);
   const resultado = await DocumentPicker.getDocumentAsync({ type: tipos });
   if (resultado.canceled) return null;
@@ -890,4 +900,25 @@ export async function compartirArchivo(
     encoding: FileSystem.EncodingType.UTF8,
   });
   await Sharing.shareAsync(ruta, { mimeType, dialogTitle: `Exportar ${nombre}` });
+}
+
+/** Las cinco primeras filas y todas las que tienen un error: esas no se importan y hay que verlas. */
+export function filasDeVistaPrevia(filas: FilaParseada[]): FilaParseada[] {
+  return filas.filter((f, i) => i < 5 || !!f.error);
+}
+
+/** Por qué no se ven las clases recién importadas de estas materias; '' si no hay ninguna. */
+export const avisoSinCursar = (nombres: string[], cursando: string): string => (nombres.length === 0 ? ''
+  : `Horarios muestra solo las materias en "${cursando}". Para ver estas clases, marcá: ${nombres.join(', ')}.`);
+
+/** Qué decir después de importar clases. `sinCursar`: materias elegidas que no están en curso. */
+export function textoImportados(total: number, conError: number, sinCursar: string[], cursando = 'Cursando'): { titulo: string; texto: string } {
+  const partes = [total > 0
+    ? `${contar(total, 'bloque agregado', 'bloques agregados')}.`
+    : 'Esas clases ya estaban en el horario.'];
+  if (conError > 0) {
+    partes.push(conError === 1 ? '1 fila no se importó porque tenía errores.' : `${conError} filas no se importaron porque tenían errores.`);
+  }
+  if (total > 0 && sinCursar.length > 0) partes.push(avisoSinCursar(sinCursar, cursando));
+  return { titulo: total === 0 ? 'No hay nada nuevo' : conError > 0 ? 'Importado en parte' : 'Importado', texto: partes.join('\n\n') };
 }

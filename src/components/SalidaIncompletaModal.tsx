@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { useTema } from '../theme/ThemeContext';
 import { tituloFaltantes, esFaltanteGrupo } from '../utils/formulario';
 
@@ -23,7 +24,7 @@ export function SalidaIncompletaModal({ faltantes, labelDescartar, detalleDescar
   return (
     <Modal visible={faltantes !== null} transparent animationType="fade" onRequestClose={onCompletar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
+        <CajaVentana estilo={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 400 }} contenido={{ padding: 22 }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>
             {faltantes ? tituloFaltantes(faltantes) : ''}
           </Text>
@@ -49,7 +50,7 @@ export function SalidaIncompletaModal({ faltantes, labelDescartar, detalleDescar
               <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Completar</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </CajaVentana>
       </View>
     </Modal>
   );

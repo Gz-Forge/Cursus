@@ -31,7 +31,8 @@ export function CampoNumerico({ label, texto, onTexto, min, max, paso = 1, decim
   const base = isNaN(actual) ? min : actual;
   // Quien guarda un número devuelve "7" al escribir "7,": mientras valgan lo mismo se muestra lo escrito.
   const [escrito, setEscrito] = useState<string | null>(null);
-  const visible = decimal && escrito !== null && parsearDecimal(escrito) === parsearDecimal(texto) ? escrito : texto;
+  // Vacío también se muestra: si volviera el número anterior, lo próximo que se escribe quedaría pegado a él.
+  const visible = escrito !== null && (escrito === '' || (decimal && parsearDecimal(escrito) === parsearDecimal(texto))) ? escrito : texto;
   const cambiar = (delta: number) => {
     setEscrito(null);
     const n = pasoNumero(isNaN(actual) ? (delta > 0 ? min - paso : min) : base, delta, min, max);
@@ -67,7 +68,7 @@ export function CampoNumerico({ label, texto, onTexto, min, max, paso = 1, decim
         {boton('−', () => cambiar(-paso), puedeRestar)}
         <TextInput
           value={visible}
-          onChangeText={v => { if (decimal) setEscrito(textoEditableDecimal(v)); onTexto(v); }}
+          onChangeText={v => { setEscrito(decimal ? textoEditableDecimal(v) : v === '' ? '' : null); onTexto(v); }}
           onBlur={() => setEscrito(null)}
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           placeholder={placeholder ?? '—'}

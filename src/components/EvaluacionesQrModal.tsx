@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { QrGrande } from './QrGrande';
 import { codificarEvaluacionesQr } from '../utils/qrPayload';
 import { useTema } from '../theme/ThemeContext';
@@ -37,7 +38,7 @@ export function EvaluacionesQrModal({ visible, evaluaciones, onCerrar }: Props) 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onCerrar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 420, alignItems: 'center' }}>
+        <CajaVentana estilo={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 420 }} contenido={{ padding: 24, alignItems: 'center' }}>
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700', marginBottom: 16 }}>
             Compartir evaluaciones por QR
           </Text>
@@ -63,7 +64,7 @@ export function EvaluacionesQrModal({ visible, evaluaciones, onCerrar }: Props) 
           <TouchableOpacity onPress={onCerrar} style={{ marginTop: 16, padding: 10 }}>
             <Text style={{ color: tema.textoSecundario }}>Cerrar</Text>
           </TouchableOpacity>
-        </View>
+        </CajaVentana>
       </View>
     </Modal>
   );

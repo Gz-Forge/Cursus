@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Pressable, Platform, useWindowDimensions 
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { estadoA11y } from '../utils/estadoA11y';
+import { altoBarraEstado } from '../utils/barraEstado';
 
 interface Props<K extends string> {
   opciones: { key: K; label: string }[];
@@ -32,7 +33,7 @@ export function SelectorDesplegable<K extends string>({ opciones, valor, onCambi
     const nodo = botonRef.current;
     if (!nodo) { setAbierto(true); return; }
     nodo.measureInWindow((x, y, w, h) => {
-      setCaja({ x, y, w, h });
+      setCaja({ x, y: y + altoBarraEstado(), w, h });
       setAbierto(true);
     });
   };

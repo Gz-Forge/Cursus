@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { useTema } from '../theme/ThemeContext';
 
 interface Props {
@@ -18,7 +19,7 @@ export function GuardarAlSalirModal({ visible, nombre, onGuardar, onDescartar, o
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onSeguir}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
+        <CajaVentana estilo={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 400 }} contenido={{ padding: 22 }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>¿Guardar la materia?</Text>
           <Text numberOfLines={4} style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 20 }}>
             Todavía no guardaste "{nombre.trim()}". Si la descartás, se pierde lo que cargaste.
@@ -34,7 +35,7 @@ export function GuardarAlSalirModal({ visible, nombre, onGuardar, onDescartar, o
               <Text style={{ color: '#F44336', fontWeight: '600' }}>Descartar</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </CajaVentana>
       </View>
     </Modal>
   );

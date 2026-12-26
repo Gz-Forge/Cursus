@@ -1,4 +1,5 @@
 import { repararConfig } from './configImport';
+import { sinPreviaPropia } from './previas';
 import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
 import { AppState, Perfil, PerfilesMeta } from '../types';
@@ -113,8 +114,9 @@ function interpretarEstado(raw: string): AppState | null {
   try {
     const e = JSON.parse(raw);
     if (!e || typeof e !== 'object' || !Array.isArray(e.materias)) return null;
-    const materias = repararMaterias(e.materias);
-    if (!materias) return null;
+    const reparadas = repararMaterias(e.materias);
+    if (!reparadas) return null;
+    const materias = sinPreviaPropia(reparadas);
     const config = repararConfig(e.config);
     return materias === e.materias && config === e.config ? (e as AppState) : { ...e, materias, config };
   } catch {

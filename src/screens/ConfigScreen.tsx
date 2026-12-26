@@ -9,6 +9,7 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla } from '../utils/useFondoPantalla';
 import { useStore } from '../store/useStore';
 import { showAviso } from '../utils/avisos';
+import { colorDeEvaluacion, colorDeMateria, textoDeEvaluacion } from '../utils/vistaMes';
 import { TextoAlSalir } from '../components/TextoAlSalir';
 import { formatearDecimal } from '../utils/decimal';
 import { recortarIcono } from '../utils/iconoEstado';
@@ -23,7 +24,7 @@ import { CampoNumerico } from '../components/CampoNumerico';
 import { CampoUmbralExamen } from '../components/CampoUmbralExamen';
 import { SelectorColor } from '../components/SelectorColor';
 import { useNavigation } from '@react-navigation/native';
-import { aplicarTemaGuardado } from '../theme/temasGuardados';
+import { aplicarTemaGuardado, temaDePersonalizado } from '../theme/temasGuardados';
 import { PeriodoExamenModal } from '../components/PeriodoExamenModal';
 import { SyncDispositivosModal } from '../components/SyncDispositivosModal';
 import { BorrarTodoModal } from '../components/BorrarTodoModal';
@@ -77,12 +78,6 @@ function formatearFecha(iso: string): string {
   const [a, m, d] = iso.split('-');
   return a && m && d ? `${d}/${m}/${a}` : iso;
 }
-
-// ── Paleta de colores predeterminados (misma que HorarioScreen) ──────────────
-const COLORES_BLOQUES_DEFAULT = [
-  '#4CAF50', '#2196F3', '#9C27B0', '#FF9800', '#009688',
-  '#E91E63', '#00BCD4', '#8BC34A', '#FF5722', '#607D8B',
-];
 
 // ── Paleta completa para el color picker ────────────────────────────────────
 // ── Color: paleta, selector visual y código (punto 29) ─────────────────────
@@ -454,9 +449,7 @@ export function ConfigScreen() {
                   key={t}
                   onPress={() => {
                     if (t === 'personalizado') {
-                      const lista = config.temasGuardados ?? [];
-                      const activo = lista.find(g => g.id === config.temaGuardadoActivoId);
-                      const guardado = activo?.modo === 'personalizado' ? activo : lista.find(g => g.modo === 'personalizado');
+                      const guardado = temaDePersonalizado(config);
                       actualizarConfig(guardado ? aplicarTemaGuardado(guardado, config) : { tema: t });
                     } else actualizarConfig({ tema: t });
                   }}
@@ -1214,8 +1207,7 @@ export function ConfigScreen() {
                               case 'otro':     return config.labelOtro     || 'Otro';
                             }
                           })();
-                          const colorPorDefecto = COLORES_BLOQUES_DEFAULT[m.numero % COLORES_BLOQUES_DEFAULT.length];
-                          const colorActual: ColorBloque = coloresMateria[tipo] ?? { fondo: colorPorDefecto, texto: '#ffffff' };
+                          const colorActual: ColorBloque = colorDeMateria(m, config, tipo);
                           const blockKey = `b|${m.id}|${tipo}`;
                           const bloqueExpandido = !!acordeonBloques[blockKey];
 
@@ -1262,7 +1254,10 @@ export function ConfigScreen() {
                               {grupos.map(grupo => {
                                 const grupoKey = `g|${grupo.id}`;
                                 const grupoExpandido = !!acordeonBloques[grupoKey];
-                                const colorActual: ColorBloque = config.coloresGruposEvaluacion?.[grupo.id] ?? { fondo: '#9C27B0', texto: '#ffffff' };
+                                const colorActual: ColorBloque = {
+                                  fondo: colorDeEvaluacion({ materiaId: m.id, evaluacionId: '', grupoId: grupo.id }, config),
+                                  texto: textoDeEvaluacion({ materiaId: m.id, evaluacionId: '', grupoId: grupo.id }, config),
+                                };
 
                                 const actualizarColorGrupo = (campo: 'fondo' | 'texto', valor: string) => {
                                   actualizarConfig({
@@ -1349,7 +1344,10 @@ export function ConfigScreen() {
                               {evalsConFecha.map(ev => {
                                 const evalKey = `e|${ev.id}`;
                                 const evalExpandida = !!acordeonBloques[evalKey];
-                                const colorActual: ColorBloque = config.coloresEvaluacionesSimples?.[ev.id] ?? { fondo: '#FF9800', texto: '#ffffff' };
+                                const colorActual: ColorBloque = {
+                                  fondo: colorDeEvaluacion({ materiaId: m.id, evaluacionId: ev.id }, config),
+                                  texto: textoDeEvaluacion({ materiaId: m.id, evaluacionId: ev.id }, config),
+                                };
 
                                 const actualizarColorEval = (campo: 'fondo' | 'texto', valor: string) => {
                                   actualizarConfig({

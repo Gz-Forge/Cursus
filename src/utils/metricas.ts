@@ -106,3 +106,25 @@ export function textoPromedio(valor: number): string {
   const r = Math.round(valor * 10) / 10;
   return `promedio ${String(r).replace('.', ',')}`;
 }
+
+/** Eje de un gráfico de notas: llega justo al máximo, con marcas enteras si se puede. */
+export function ejeDeNotas(max: number): { maxValue: number; noOfSections: number } {
+  if (!Number.isInteger(max)) return { maxValue: max, noOfSections: 5 };
+  const exacto = [5, 4, 3, 2, 10].find(d => max % d === 0);
+  return { maxValue: max, noOfSections: exacto ?? (max <= 11 ? max : 5) };
+}
+
+/**
+ * Orden completo después de subir o bajar `id` dentro de su lista. `listas` es lo que se ve en pantalla:
+ * el orden guardado puede venir incompleto de un archivo. null si no se puede mover.
+ */
+export function moverEnOrden(listas: string[][], id: string, direccion: 'arriba' | 'abajo'): string[] | null {
+  const lista = listas.find(l => l.includes(id));
+  if (!lista) return null;
+  const desde = lista.indexOf(id);
+  const hasta = desde + (direccion === 'arriba' ? -1 : 1);
+  if (hasta < 0 || hasta >= lista.length) return null;
+  const nueva = [...lista];
+  [nueva[desde], nueva[hasta]] = [nueva[hasta], nueva[desde]];
+  return listas.flatMap(l => (l === lista ? nueva : l));
+}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { naranjaAviso } from '../theme/contraste';
+import { naranjaAviso, verdeBien } from '../theme/contraste';
 import {
   View, Text, ScrollView, TouchableOpacity, Platform,
   ActivityIndicator,
@@ -11,10 +11,11 @@ import { useRoute } from '@react-navigation/native';
 import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
-import * as Clipboard from 'expo-clipboard';
+import { copiarConAviso } from '../utils/copiar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
+import { ARCHIVO_VACIO } from '../utils/horarioImportExport';
 import { fileIO } from '../utils/fileIO';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { construirPayload, resumenExportacion, bytesUtf8 } from '../utils/exportPayload';
@@ -28,7 +29,7 @@ import { generarQrDataUrls, descargarQrsPng, descargarQrsPdf, descargarQrsZip } 
 import { Materia, Perfil, Config } from '../types';
 import { detectarDuplicados, combinarTipos, leerCarreraJson, esCarreraObjeto, aplicarConfigJson, mergeImportar, materiasAJson, previsualizarImportacion } from '../utils/importExport';
 import { leerExportacionCompleta, esExportacionCompleta, versionExportacion, VERSION_EXPORTACION_ACTUAL, resumenConfig, type PerfilImportable } from '../utils/importCompleto';
-import { sanitizarConfigImportada } from '../utils/configImport';
+import { avisoAjenos, coloresDesdeJson, traeColores } from '../utils/coloresImport';
 import { avisoInalcanzables } from '../utils/previasJson';
 import { materiasInalcanzables } from '../utils/previas';
 import { DuplicadosModal } from '../components/DuplicadosModal';
@@ -88,24 +89,7 @@ export function ImportarExportarScreen() {
   );
 }
 
-/**
- * Colores de horario/evaluaciones que trae un JSON, validados y sumados a los actuales.
- * Sirve para el JSON de colores suelto y para la sección "config" del formato todo-en-uno.
- */
-function coloresDesdeJson(d: any, actual: Config): Partial<Config> {
-  const { config: c } = sanitizarConfigImportada({
-    coloresHorario: d?.coloresHorario,
-    coloresEvaluacionesGrupales: d?.coloresEvaluacionesGrupales,
-    coloresGruposEvaluacion: d?.coloresGruposEvaluacion,
-    coloresEvaluacionesSimples: d?.coloresEvaluacionesSimples,
-  });
-  const out: Partial<Config> = {};
-  if (c.coloresHorario) out.coloresHorario = { ...(actual.coloresHorario ?? {}), ...c.coloresHorario };
-  if (c.coloresEvaluacionesGrupales) out.coloresEvaluacionesGrupales = c.coloresEvaluacionesGrupales;
-  if (c.coloresGruposEvaluacion) out.coloresGruposEvaluacion = { ...(actual.coloresGruposEvaluacion ?? {}), ...c.coloresGruposEvaluacion };
-  if (c.coloresEvaluacionesSimples) out.coloresEvaluacionesSimples = { ...(actual.coloresEvaluacionesSimples ?? {}), ...c.coloresEvaluacionesSimples };
-  return out;
-}
+const MAX_MATERIAS_IMPORT = 500;
 
 function PanelImportar() {
   const tema = useTema();
@@ -162,16 +146,26 @@ function PanelImportar() {
     try {
       contenido = await fileIO.importarArchivo();
     } catch (e) {
+      setPendingImport(null);
       showError('IMP-01', e);
       setCargando(false);
       return;
     }
     setCargando(false);
-    if (!contenido) return;
+    if (contenido === null) return;
     procesarContenido(contenido);
   };
 
+  const demasiadas = (lista: unknown[]): boolean => {
+    if (lista.length <= MAX_MATERIAS_IMPORT) return false;
+    showAlert('Archivo demasiado grande', `Trae ${lista.length} materias y el máximo es ${MAX_MATERIAS_IMPORT} por importación.`);
+    return true;
+  };
+
   const procesarContenido = async (contenido: string) => {
+    // La vista previa es del archivo anterior: si este falla, no puede quedar lista para importar.
+    setPendingImport(null);
+    if (!contenido.trim()) { showAlert('No hay nada para importar', ARCHIVO_VACIO); return; }
     let datos: unknown;
     try {
       datos = leerJson(contenido);
@@ -181,26 +175,23 @@ function PanelImportar() {
     }
 
     // Detectar JSON de colores (generado por prompt IA)
-    if (
-      typeof datos === 'object' && datos !== null &&
-      !Array.isArray(datos) &&
-      ((datos as any).coloresHorario || (datos as any).coloresEvaluacionesGrupales ||
-       (datos as any).coloresGruposEvaluacion || (datos as any).coloresEvaluacionesSimples)
-    ) {
-      const updates = coloresDesdeJson(datos, config);
-      if (Object.keys(updates).length === 0) {
-        showAviso('Sin cambios', 'El archivo no contiene colores válidos.');
+    if (traeColores(datos) && (datos as any).cursus_config !== 1 && (datos as any).cursus_todo_en_uno !== 1) {
+      const { colores, ajenos } = coloresDesdeJson(datos, config, materias);
+      if (Object.keys(colores).length === 0) {
+        showAlert('Sin cambios', ajenos > 0 ? avisoAjenos(ajenos) : 'El archivo no contiene colores válidos.');
         return;
       }
-      actualizarConfig(updates);
-      showAviso('Colores importados', 'Los colores se aplicaron correctamente.');
+      if (!(await hacerCopiaPrevia('importar'))) return;
+      actualizarConfig(colores);
+      avisarFin('Colores importados', ajenos > 0 ? avisoAjenos(ajenos) : 'Los colores se aplicaron correctamente.', ajenos > 0);
       return;
     }
 
-    // Detectar formato todo-en-uno
+    // Detectar formato todo-en-uno. Una IA puede olvidar la marca si solo trae la sección "config".
     if (
       typeof datos === 'object' && datos !== null &&
-      (datos as any).cursus_todo_en_uno === 1
+      ((datos as any).cursus_todo_en_uno === 1
+        || (Object.keys(datos).length === 1 && (datos as any).config && typeof (datos as any).config === 'object'))
     ) {
       const cfg = (datos as any).config;
       let configUpdate: Partial<Config> = {};
@@ -214,15 +205,19 @@ function PanelImportar() {
           configIgnorados = ['config'];
         }
         // Los colores van dentro de "config" en este formato.
-        configUpdate = { ...configUpdate, ...coloresDesdeJson(cfg, config) };
+        const { colores, ajenos } = coloresDesdeJson(cfg, config, materias);
+        configUpdate = { ...configUpdate, ...colores };
+        if (ajenos > 0) configIgnorados.push(avisoAjenos(ajenos));
       }
       const nCampos = Object.keys(configUpdate).length;
       const avisoIgnorados = configIgnorados.length > 0
         ? `\n\n⚠️ ${contar(configIgnorados.length, 'ignorado por inválido', 'ignorados por inválidos')}:\n${configIgnorados.map(x => `• ${x}`).join('\n')}`
         : '';
       if (Array.isArray((datos as any).materias)) {
+        if (demasiadas((datos as any).materias)) return;
         setPendingImport({ json: (datos as any).materias, tiposArchivo: [], configUpdate, configIgnorados });
       } else if (nCampos > 0) {
+        if (!(await hacerCopiaPrevia('importar'))) return;
         actualizarConfig(configUpdate);
         if (avisoIgnorados) showAlert('Configuración aplicada', `${contar(nCampos, 'campo aplicado', 'campos aplicados')}.${avisoIgnorados}`);
         else showAviso('Configuración aplicada', `${contar(nCampos, 'campo aplicado', 'campos aplicados')}.`);
@@ -237,6 +232,7 @@ function PanelImportar() {
     if (esArrayCarrera || esCarreraObjeto(datos)) {
       const carrera = leerCarreraJson(datos);
       if (carrera) {
+        if (demasiadas(carrera.materias)) return;
         setPendingImport({ json: carrera.materias, tiposArchivo: carrera.tipos });
         return;
       }
@@ -269,6 +265,10 @@ function PanelImportar() {
       try {
         if (!(await hacerCopiaPrevia('importar'))) return;
         const resultado = aplicarConfigJson(datos, actualizarConfig, config);
+        const { colores, ajenos } = coloresDesdeJson(datos, config, materias);
+        if (Object.keys(colores).length > 0) actualizarConfig(colores);
+        resultado.aplicados.push(...Object.keys(colores));
+        if (ajenos > 0) resultado.ignorados.push({ campo: 'colores', motivo: avisoAjenos(ajenos) });
         if (resultado.aplicados.length === 0 && resultado.ignorados.length === 0) {
           showAlert('Sin cambios', 'El archivo no contiene campos de configuración reconocidos.');
           return;
@@ -286,13 +286,22 @@ function PanelImportar() {
       return;
     }
 
+    // Los horarios y las evaluaciones sueltos se importan desde su pantalla.
+    const primera = (Array.isArray(datos) ? datos : (datos as any)?.materias)?.[0];
+    if (!Array.isArray(datos) && Array.isArray(primera?.bloques)) {
+      showAlert('Es un archivo de horarios', 'Importalo desde Horarios → Datos → Importar.');
+      return;
+    }
+    if (Array.isArray(datos) && (Array.isArray(primera?.evaluaciones) || primera?.pesoEnMateria !== undefined)) {
+      showAlert('Es un archivo de evaluaciones', 'Importalo desde una materia: abrila para editarla y, en Evaluaciones, tocá "Importar evaluaciones". Si trae varias materias, se reparten solas.');
+      return;
+    }
+
     showAlert(
       'Formato no reconocido',
       'El archivo no tiene un formato conocido.\n\nFormatos aceptados:\n• Carrera: generado con el prompt de IA (Ajustes → Datos → Armar mi carrera con IA)\n• Plan completo: generado con "Todo en uno"\n• Exportación completa: generada desde esta pantalla\n• Configuración: generada con "Generar configuración" en Prompts para IA\n• Colores: generados con el prompt de colores de horario',
     );
   };
-
-  const MAX_MATERIAS_IMPORT = 500;
 
   /**
    * Escribe el perfil importado en el destino elegido: materias + configuración juntas,
@@ -356,10 +365,6 @@ function PanelImportar() {
 
   const doImport = async (modo: ModoImport) => {
     if (!pendingImport) return;
-    if (pendingImport.json.length > MAX_MATERIAS_IMPORT) {
-      showAlert('Archivo demasiado grande', `El máximo es ${MAX_MATERIAS_IMPORT} materias por importación.`);
-      return;
-    }
     setCargando(true);
     try {
       const merged = mergeImportar(
@@ -435,6 +440,7 @@ function PanelImportar() {
           cargando={cargando}
           onElegir={handleImportarJson}
           onArchivo={t => procesarContenido(t)}
+          onIntento={() => setPendingImport(null)}
         />
       </View>
 
@@ -442,7 +448,7 @@ function PanelImportar() {
         const cantConfig = Object.keys(pendingImport.configUpdate ?? {}).length;
         const modos: { id: ModoImport; label: string; desc: string }[] = [
           { id: 'solo_nuevas', label: 'Solo nuevas', desc: 'Agrega las materias nuevas, las existentes no se modifican' },
-          { id: 'actualizar', label: 'Actualizar estructura', desc: 'Actualiza semestre / créditos / previas. Preserva notas, evaluaciones y horarios' },
+          { id: 'actualizar', label: 'Actualizar estructura', desc: 'Actualiza semestre / créditos / previas. Conserva notas, evaluaciones y horarios, y suma las clases y evaluaciones que falten' },
           { id: 'reemplazar', label: 'Reemplazar todo', desc: 'Borra las materias actuales y carga solo las del archivo' },
         ];
         const modoInfo = modos.find(m => m.id === modoElegido)!;
@@ -450,9 +456,9 @@ function PanelImportar() {
         const colorAcento = tema.acentoTexto ?? tema.acento;
         const d = previa?.datos ?? null;
         const filas: { id: 'nuevas' | 'cambian' | 'borran'; label: string; color: string; nombres: string[] }[] = d ? [
-          { id: 'nuevas', label: `＋ ${d.nuevas.length} nuevas`, color: '#4CAF50', nombres: d.nuevas },
-          { id: 'cambian', label: `✎ ${d.cambian.length} ${esReemplazo ? 'se reemplazan' : 'cambian'}`, color: colorAcento, nombres: d.cambian },
-          { id: 'borran', label: `✕ ${d.borran.length} se borran`, color: '#FF5722', nombres: d.borran },
+          { id: 'nuevas', label: `＋ ${contar(d.nuevas.length, 'nueva', 'nuevas')}`, color: verdeBien(tema.tarjeta), nombres: d.nuevas },
+          { id: 'cambian', label: `✎ ${esReemplazo ? contar(d.cambian.length, 'se reemplaza', 'se reemplazan') : contar(d.cambian.length, 'cambia', 'cambian')}`, color: colorAcento, nombres: d.cambian },
+          { id: 'borran', label: `✕ ${contar(d.borran.length, 'se borra', 'se borran')}`, color: '#FF5722', nombres: d.borran },
         ] : [];
         return (
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 14, marginTop: 12 }}>
@@ -519,7 +525,7 @@ function PanelImportar() {
                   );
                 })}
                 {d.sinCambios > 0 && (
-                  <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{d.sinCambios} quedan igual</Text>
+                  <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{contar(d.sinCambios, 'queda igual', 'quedan igual')}</Text>
                 )}
                 {d.avisos.map(a => (
                   <Text key={a} style={{ color: naranjaAviso(tema.fondo), fontSize: 13, lineHeight: 18, marginTop: 8 }}>{a}</Text>
@@ -919,8 +925,7 @@ function PanelMetodos({
       const contenido = JSON.stringify(payload, null, 2);
       setProgreso({ paso: 2, total: 2, texto: 'copiando' });
       await pintar();
-      await Clipboard.setStringAsync(contenido);
-      showAviso('Copiado', 'El JSON fue copiado al portapapeles.');
+      await copiarConAviso(contenido, 'El JSON fue copiado al portapapeles.');
     } catch (e) {
       showError('EXP-02', e);
     } finally {
@@ -979,6 +984,10 @@ function PanelMetodos({
       setProgreso({ paso: 1, total: 3, texto: 'preparando la carrera' });
       await pintar();
       const c = await carreraDelPrimerPerfil();
+      if (c.materias.length === 0) {
+        showAviso('Sin materias', 'Ese perfil no tiene materias para compartir.');
+        return;
+      }
       const encoded = encodeCarrera(materiasAJson(c.materias), c.tipos);
       const chunks = splitEnChunks(encoded);
       setProgreso({ paso: 2, total: 3, texto: `generando ${chunks.length} QR` });

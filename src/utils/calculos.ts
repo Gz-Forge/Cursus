@@ -107,6 +107,19 @@ export function pesoSubEvaluacion(grupo: GrupoEvaluacion, sub?: SubEvaluacion): 
   return grupo.subEvaluaciones.length === 0 ? 0 : grupo.pesoEnMateria / grupo.subEvaluaciones.length;
 }
 
+/**
+ * Pesos al pasar un grupo a reparto individual: cada prueba conserva el suyo y las que no tienen se reparten
+ * lo que queda. Si los guardados ya no entran en el grupo, se vuelve a repartir parejo.
+ */
+export function pesosIndividuales(grupo: GrupoEvaluacion): SubEvaluacion[] {
+  const { subEvaluaciones: subs, pesoEnMateria: total } = grupo;
+  const puesto = subs.reduce((a, s) => a + (s.peso ?? 0), 0);
+  const deCero = puesto > total + 0.01;
+  const sinPeso = deCero ? subs.length : subs.filter(s => s.peso === undefined).length;
+  const parte = Math.floor(((deCero ? total : Math.max(0, total - puesto)) / Math.max(1, sinPeso)) * 10000 + 1e-6) / 10000;
+  return subs.map(s => (deCero || s.peso === undefined ? { ...s, peso: parte } : s));
+}
+
 /** Reparto individual: cuánto del peso del grupo ya está asignado a pruebas. */
 export function asignadoGrupo(grupo: GrupoEvaluacion): { asignado: number; total: number; excede: boolean } {
   const total = grupo.pesoEnMateria;

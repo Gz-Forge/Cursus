@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { materiasTxt } from '../utils/cantidad';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardador, useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
@@ -126,7 +127,7 @@ function PerfilDanadoModal() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => {}}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 420 }}>
+        <CajaVentana estilo={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 420 }} contenido={{ padding: 22 }}>
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700' }}>No pudimos leer "{nombre}"</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 14, marginTop: 8 }}>
             {confirmarVacio
@@ -148,7 +149,7 @@ function PerfilDanadoModal() {
               {boton('Empezar sin datos', () => setConfirmarVacio(true))}
             </>
           )}
-        </View>
+        </CajaVentana>
       </View>
     </Modal>
   );

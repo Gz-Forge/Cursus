@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Modal } from './ModalApp';
+import { CajaVentana } from './CajaVentana';
 import { useTema } from '../theme/ThemeContext';
 import { contar } from '../utils/cantidad';
 
@@ -25,7 +26,7 @@ export function EvaluacionesRecibidasModal({
   return (
     <Modal visible={cantidadRecibidas !== null} transparent animationType="fade" onRequestClose={onCancelar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
+        <CajaVentana estilo={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 400 }} contenido={{ padding: 22 }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>
             Evaluaciones recibidas
           </Text>
@@ -60,7 +61,7 @@ export function EvaluacionesRecibidasModal({
           >
             <Text style={{ color: tema.textoSecundario, fontWeight: '600' }}>Cancelar</Text>
           </TouchableOpacity>
-        </View>
+        </CajaVentana>
       </View>
     </Modal>
   );

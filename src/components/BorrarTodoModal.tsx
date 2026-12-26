@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { textoConfirmaBorrado } from '../utils/borrarTodo';
@@ -30,7 +30,9 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={cerrar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400 }}>
+        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 22, width: '100%', maxWidth: 400, maxHeight: '100%' }}>
+          {/* Con el teclado abierto se achica el texto, no el campo ni los botones. */}
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>¿Borrar todo?</Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: 8 }}>
             {cantidadMaterias === 1 ? 'Se borra la materia' : `Se borran las ${cantidadMaterias} materias`} de este perfil y la configuración vuelve a la de fábrica. Antes guardamos una copia en este dispositivo.
@@ -41,6 +43,7 @@ export function BorrarTodoModal({ visible, cantidadMaterias, onCancelar, onConfi
               <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700' }}>Hacer copia</Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
           <TextInput
             accessibilityLabel="Escribí BORRAR para confirmar"
             value={texto}

@@ -69,6 +69,8 @@ export function FabSpeedDial({ acciones }: Props) {
               // Cerrado sigue montado, en tamaño cero: que no lo encuentren el teclado ni el lector de pantalla.
               aria-hidden={!abierto}
               importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}
+              // En Android, aunque mida cero, sigue recibiendo los toques de lo que hay debajo.
+              pointerEvents={abierto ? 'auto' : 'none'}
               style={[s.miniContenedor, { transform: [{ translateY: offsetY }, { scale: vals.escala }] }]}
             >
               <Text style={[s.miniLabel, { color: tema.texto, backgroundColor: tema.tarjeta, borderColor: tema.acentoLineas ?? tema.acento }]}>

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
@@ -41,10 +41,22 @@ function SliderTiendas({ indice, onCambiar, paginas, acento, texto, textoSecunda
     if (paginas && ancho > 0) scrollRef.current?.scrollTo({ x: i * ancho, animated: true });
   };
 
-  const alTerminarScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (ancho <= 0) return;
-    const i = Math.round(e.nativeEvent.contentOffset.x / ancho);
-    if (i !== indice && i >= 0 && i < TIENDAS.length) onCambiar(i);
+  const elegirPorPosicion = (x: number, pagina: number) => {
+    if (pagina <= 0) return;
+    const i = Math.round(x / pagina);
+    if (i >= 0 && i < TIENDAS.length) onCambiar(i);
+  };
+  const alTerminarScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    elegirPorPosicion(e.nativeEvent.contentOffset.x, ancho);
+
+  // El navegador no avisa cuando termina el deslizamiento: se espera a que deje de moverse.
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (espera.current) clearTimeout(espera.current); }, []);
+  const alMoverEnWeb = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const pagina = e.nativeEvent.layoutMeasurement.width;
+    if (espera.current) clearTimeout(espera.current);
+    espera.current = setTimeout(() => elegirPorPosicion(x, pagina), 150);
   };
 
   return (
@@ -77,6 +89,7 @@ function SliderTiendas({ indice, onCambiar, paginas, acento, texto, textoSecunda
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={alTerminarScroll}
+          onScroll={Platform.OS === 'web' ? alMoverEnWeb : undefined}
           contentOffset={{ x: indice * ancho, y: 0 }}
           scrollEventThrottle={16}
         >

@@ -1,11 +1,12 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { naranjaAviso } from '../theme/contraste';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { naranjaAviso, verdeBien } from '../theme/contraste';
 import { ConTeclado } from '../components/ConTeclado';
 import { notaEnTexto } from '../utils/numerosNotas';
 import { leerJson } from '../utils/json';
 import { paraArchivo } from '../utils/texto';
 import { ZonaArchivo } from '../components/ZonaArchivo';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
+import { EntradaTexto } from '../components/EntradaTexto';
 import { ancla, avisarTutorial, desplazable } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import LZString from 'lz-string';
@@ -34,12 +35,12 @@ import {
   exportarJSONMateria, generarEjemploCSV, generarEjemploTexto, generarEjemploJSONMateria,
   leerArchivo, compartirArchivo, sumarBloques, avisoRepetidas, bloquesDeFilas,
 } from '../utils/horarioImportExport';
-import { resumenEvaluaciones, MAX_EVALS_IMPORT, esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
+import { resumenEvaluaciones, textoIlegibles, MAX_EVALS_IMPORT, esFormatoMultiMateriaEval, normalizarEvaluacionesImportadas, repartirEvaluaciones } from '../utils/importExport';
 import { useAlert } from '../contexts/AlertContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { EstadoCursandoFila } from '../components/EstadoCursandoFila';
 import { SelectorTipoFormacion } from '../components/SelectorTipoFormacion';
-import { nivelContador, gruposQueExceden, faltantesGrupos, salidaDeCrear } from '../utils/formulario';
+import { bloqueSinGuardar, nivelContador, gruposQueExceden, tiposFaltantesDeMaterias, faltantesGrupos, salidaDeCrear } from '../utils/formulario';
 import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
@@ -134,6 +135,7 @@ export function CrearMateriaScreen() {
   const creditosInicial: number = route.params?.creditosNecesarios ?? 0;
   const { materias, config, guardarMateria, actualizarConfig } = useStore();
   const tema = useTema();
+  const { fontScale } = useWindowDimensions();
   const { showAlert, showConfirm } = useAlert();
   const { getLabel, getLabelSingular } = useEstadoEstilo();
 
@@ -231,10 +233,10 @@ export function CrearMateriaScreen() {
 
   const hayFiltrosActivos = filtroTipos.length > 0 || filtroFecha !== 'todos';
 
-  const bloquesFiltrados = useMemo(() => {
+  const filtrarBloques = useCallback((bloques: BloqueHorario[]) => {
     const hoy = new Date();
     const hoyISO = fechaIsoLocal(hoy);
-    let lista = [...(form.bloques ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio - b.horaInicio);
+    let lista = [...bloques].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio - b.horaInicio);
     if (filtroTipos.length > 0) lista = lista.filter(b => filtroTipos.includes(b.tipo));
     if (filtroFecha === 'futuros') {
       lista = lista.filter(b => b.fecha >= hoyISO);
@@ -250,7 +252,29 @@ export function CrearMateriaScreen() {
       if (hasta) lista = lista.filter(b => b.fecha <= hasta);
     }
     return lista;
-  }, [form.bloques, filtroTipos, filtroFecha, filtroDesde, filtroHasta, config.horarioPrimerDia]);
+  }, [filtroTipos, filtroFecha, filtroDesde, filtroHasta, config.horarioPrimerDia]);
+  const bloquesFiltrados = useMemo(() => filtrarBloques(form.bloques ?? []), [form.bloques, filtrarBloques]);
+
+  /** Lo recién agregado no se ve con el filtro puesto: sin decirlo parece que no se guardó. */
+  const avisarOcultas = (nuevos: BloqueHorario[]) => {
+    const ocultas = nuevos.length - filtrarBloques(nuevos).length;
+    if (ocultas === 0) return;
+    showAviso(ocultas === 1 ? 'Clase guardada' : `${ocultas} clases guardadas`, `No se ${ocultas === 1 ? 've' : 'ven'} en la lista por el filtro.`, {
+      label: 'Ver todas', onPress: () => { setFiltroFecha('todos'); setFiltroTipos([]); },
+    });
+  };
+
+  const bloqueOriginal = (form.bloques ?? []).find(b => b.id === bloqueEditandoId);
+  const claseSinGuardar = mostrarFormBloque && bloqueSinGuardar(bloqueNuevo, bloqueOriginal);
+  /** Antes de cerrar el formulario de una clase con cambios, pregunta. */
+  const descartandoClase = (seguir: () => void, salir = false) => {
+    if (!claseSinGuardar) { seguir(); return; }
+    showConfirm(
+      bloqueEditandoId ? 'Cambiaste una clase y no la guardaste' : 'Hay una clase sin agregar',
+      `${salir ? 'Si salís' : 'Si abrís otra'}, eso se pierde.`,
+      seguir, { labelConfirmar: 'Descartar', destructivo: true },
+    );
+  };
 
   // Si se borra la clase que se está editando, se cierra el formulario: guardarla no haría nada.
   useEffect(() => {
@@ -288,7 +312,7 @@ export function CrearMateriaScreen() {
   };
 
   // Recargar o cerrar la pestaña no pasa por la navegación: lo pregunta el navegador.
-  const hayAlgo = salidaDeCrear(form, [], formInicial) !== 'salir';
+  const hayAlgo = claseSinGuardar || salidaDeCrear(form, [], formInicial) !== 'salir';
   useEffect(() => {
     if (Platform.OS !== 'web' || !hayAlgo) return;
     const preguntar = (e: BeforeUnloadEvent) => { if (!saliendo.current) e.preventDefault(); };
@@ -304,14 +328,24 @@ export function CrearMateriaScreen() {
       if (useStore.getState().perfilActivoId !== perfilInicial) return;
       const faltantes = [...validarObligatorios(), ...faltantesGrupos(form.evaluaciones)];
       const salida = salidaDeCrear(form, faltantes, formInicial);
-      if (salida === 'salir') return;
+      if (salida === 'salir' && !claseSinGuardar) return;
       e.preventDefault();
+      if (claseSinGuardar) {
+        setTabActiva('horarios');
+        descartandoClase(() => {
+          if (salida === 'salir') { salirCon(e.data.action); return; }
+          cerrarFormBloque();
+          if (salida === 'faltan') setSalidaIncompleta({ faltantes, accion: e.data.action });
+          else setSalidaSinGuardar({ accion: e.data.action });
+        }, true);
+        return;
+      }
       if (salida === 'faltan') setSalidaIncompleta({ faltantes, accion: e.data.action });
       else setSalidaSinGuardar({ accion: e.data.action });
     });
     return unsubscribe;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigation, form, semestreStr]);
+  }, [navigation, form, semestreStr, claseSinGuardar, bloqueEditandoId]);
 
   const datosCompletos = !!form.nombre.trim() && form.semestre >= 1 && form.creditosQueDA > 0;
   useEffect(() => { if (datosCompletos) avisarTutorial('formularioCompleto'); }, [datosCompletos]);
@@ -332,9 +366,20 @@ export function CrearMateriaScreen() {
       showAviso('Revisá los porcentajes', `En "${excedidos[0]}" las pruebas suman más que el % del grupo.`);
       return;
     }
+    if (claseSinGuardar) {
+      setTabActiva('horarios');
+      showAviso(bloqueEditandoId ? 'Hay una clase sin guardar' : 'Hay una clase sin agregar', `Tocá "${bloqueEditandoId ? 'Guardar' : 'Agregar'}" o "Cancelar" en la clase antes de crear la materia.`);
+      return;
+    }
     guardarMateria(form);
     saliendo.current = true;
     navigation.goBack();
+  };
+
+  const cerrarFormBloque = () => {
+    setMostrarFormBloque(false);
+    setBloqueEditandoId(null);
+    setBloqueNuevo({ fecha: '', horaInicio: 480, horaFin: 600, tipo: 'teorica', salon: '', descripcion: '' });
   };
 
   const salirCon = (accion: any) => {
@@ -363,6 +408,7 @@ export function CrearMateriaScreen() {
       ...(bloqueNuevo.descripcion.trim() && { descripcion: bloqueNuevo.descripcion.trim() }),
     };
 
+    avisarOcultas([bloqueActualizado]);
     if (bloqueEditandoId) {
       setForm(f => ({
         ...f,
@@ -420,6 +466,7 @@ export function CrearMateriaScreen() {
     const aviso = avisoRepetidas(form, sumarBloques(form, nuevos), nuevos.length);
     setForm(prev => sumarBloques(prev, nuevos));
     if (aviso) showAviso('Clases repetidas', aviso);
+    else avisarOcultas(nuevos);
   };
 
   const importarDesdeJSON = async () => {
@@ -558,12 +605,14 @@ export function CrearMateriaScreen() {
         const recortadas = entradas
           .filter(e => Array.isArray(e.evaluaciones) && e.evaluaciones.filter(esEvalValida).length > MAX_EVALS_IMPORT)
           .map(e => e.materia);
-        const resumen = resumenEvaluaciones(reparto, entradas.length, recortadas);
-        if (reparto.repetidas > 0 || recortadas.length > 0 || reparto.ambiguas.length > 0) showAlert('Importar evaluaciones', resumen);
+        const ilegibles = entradas.reduce((n, e) => n + (Array.isArray(e.evaluaciones) ? e.evaluaciones.filter(x => !esEvalValida(x)).length : 0), 0);
+        const resumen = resumenEvaluaciones(reparto, entradas.length, recortadas, ilegibles);
+        if (ilegibles > 0 || reparto.repetidas > 0 || recortadas.length > 0 || reparto.ambiguas.length > 0) showAlert('Importar evaluaciones', resumen);
         else showAviso('Importar evaluaciones', resumen);
       } else {
         // Flat single-materia format: array of evaluaciones for current materia
         const validas = (parsed as unknown[]).filter(esEvalValida);
+        const ilegibles = validas.length < parsed.length ? ` ${textoIlegibles(parsed.length - validas.length)}` : '';
         // Con ids propios: el mismo archivo se puede usar en varias materias.
         const evaluaciones = conIdsNuevos(normalizarEvaluacionesImportadas(validas.slice(0, MAX_EVALS_IMPORT)));
         if (evaluaciones.length === 0) {
@@ -574,7 +623,7 @@ export function CrearMateriaScreen() {
           'Importar evaluaciones',
           `${validas.length > MAX_EVALS_IMPORT
             ? `El archivo trae ${validas.length} evaluaciones y entran solo las primeras ${MAX_EVALS_IMPORT}.`
-            : evaluaciones.length === 1 ? 'Se encontró 1 evaluación.' : `Se encontraron ${evaluaciones.length} evaluaciones.`} ¿Reemplazar las de esta materia?`,
+            : evaluaciones.length === 1 ? 'Se encontró 1 evaluación.' : `Se encontraron ${evaluaciones.length} evaluaciones.`}${ilegibles} ¿Reemplazar las de esta materia?`,
           () => setForm(f => ({ ...f, evaluaciones })),
           { labelConfirmar: 'Reemplazar', destructivo: true }
         );
@@ -637,7 +686,7 @@ export function CrearMateriaScreen() {
   const campo = (label: string, value: string, onChange: (v: string) => void, numerico = false, maxLength?: number, error?: boolean) => (
     <View style={{ marginBottom: 12 }}>
       <Text style={{ color: error ? '#F44336' : tema.textoSecundario, fontSize: 12, marginBottom: 4 }}>{label}</Text>
-      <TextInput
+      <EntradaTexto
         style={{
           backgroundColor: tema.tarjeta,
           color: tema.texto,
@@ -754,6 +803,7 @@ export function CrearMateriaScreen() {
         <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>TIPO DE FORMACIÓN</Text>
         <SelectorTipoFormacion
           tipos={config.tiposFormacion}
+          usados={tiposFaltantesDeMaterias(materias, config.tiposFormacion)}
           valor={form.tipoFormacion}
           onCambiar={t => setForm(f => ({ ...f, tipoFormacion: t }))}
           onAgregarTipo={t => actualizarConfig({ tiposFormacion: [...useStore.getState().config.tiposFormacion, t] })}
@@ -975,7 +1025,8 @@ export function CrearMateriaScreen() {
 
         <ScrollView
           nestedScrollEnabled
-          style={{ maxHeight: 260 }}
+          persistentScrollbar
+          style={{ maxHeight: 260 * Math.max(1, fontScale) }}
           contentContainerStyle={{ paddingBottom: 2 }}
         >
           {bloquesFiltrados.map((b, i) => (
@@ -996,7 +1047,7 @@ export function CrearMateriaScreen() {
                 style={{ paddingHorizontal: 10, paddingVertical: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel="Editar horario"
-                onPress={() => {
+                onPress={() => descartandoClase(() => {
                   setBloqueNuevo({
                     fecha: b.fecha,
                     horaInicio: b.horaInicio,
@@ -1009,7 +1060,7 @@ export function CrearMateriaScreen() {
                   setMostrarFormBloque(true);
                   setDropdownDia(false);
                   setDropdownMes(false);
-                }}
+                })}
               >
                 <Text style={{ color: tema.acento, fontSize: 15 }}>✎</Text>
               </TouchableOpacity>
@@ -1076,12 +1127,6 @@ export function CrearMateriaScreen() {
               value={bloqueNuevo.salon}
               onChangeText={v => {
                 setBloqueNuevo(b => ({ ...b, salon: v }));
-                if (bloqueEditandoId) {
-                  setForm(f => ({
-                    ...f,
-                    bloques: (f.bloques ?? []).map(b => b.id === bloqueEditandoId ? { ...b, salon: v } : b),
-                  }));
-                }
               }}
               placeholder="Ej: Aula 3, Lab 201..."
               placeholderTextColor={tema.textoSecundario}
@@ -1167,7 +1212,11 @@ export function CrearMateriaScreen() {
               </TouchableOpacity>
               {filasParseadas.length === 0 ? (
                 <TouchableOpacity
-                  onPress={() => setFilasParseadas(parsearCSV(textoTabla))}
+                  onPress={() => {
+                    const filas = parsearCSV(textoTabla);
+                    if (filas.length === 0) showAviso('No hay horarios para leer', 'Pegá al menos una fila con fecha y hora.');
+                    setFilasParseadas(filas);
+                  }}
                   style={{ flex: 1, padding: 9, backgroundColor: (tema.acentoFondo ?? tema.acento), borderRadius: 6, alignItems: 'center' }}>
                   <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>Parsear</Text>
                 </TouchableOpacity>
@@ -1177,6 +1226,7 @@ export function CrearMateriaScreen() {
                     agregarImportadas(bloquesDeFilas(filasParseadas));
                     setModoImport(null); setTextoTabla(''); setFilasParseadas([]);
                   }}
+                  disabled={filasParseadas.every(f => f.error)}
                   style={{ flex: 1, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
                   <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
                     Agregar {contar(filasParseadas.filter(f => !f.error).length, 'válido', 'válidos')}
@@ -1267,6 +1317,7 @@ export function CrearMateriaScreen() {
                     agregarImportadas(bloquesDeFilas(filasParseadas));
                     setModoImport(null); setTextoTabla(''); setFilasParseadas([]); setMostrarAcordeonCSV(false);
                   }}
+                  disabled={filasParseadas.every(f => f.error)}
                   style={{ ...celdaFila, padding: 9, backgroundColor: filasParseadas.some(f => !f.error) ? (tema.acentoFondo ?? tema.acento) : tema.tarjeta, borderRadius: 6, alignItems: 'center' }}>
                   <Text style={{ color: tema.sobreAcento, fontWeight: '600' }}>
                     Agregar {contar(filasParseadas.filter(f => !f.error).length, 'válido', 'válidos')}
@@ -1616,7 +1667,7 @@ export function CrearMateriaScreen() {
                         {falta.justificada ? (
                           /* Punto 76: chip verde "Justificada" */
                           <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: '#4CAF5026', borderWidth: 1, borderColor: '#4CAF50' }}>
-                            <Text style={{ color: '#4CAF50', fontSize: 11, fontWeight: '700' }}>✓ Justificada</Text>
+                            <Text style={{ color: verdeBien(tema.tarjeta), fontSize: 11, fontWeight: '700' }}>✓ Justificada</Text>
                           </View>
                         ) : null}
                       </View>

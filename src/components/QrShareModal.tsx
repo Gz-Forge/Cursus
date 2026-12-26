@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Platform, PanResponder } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Platform, PanResponder, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { QrGrande } from './QrGrande';
@@ -95,7 +95,10 @@ export function QrShareModal({ visible, materias, tipos = [], onCerrar }: Props)
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onCerrar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 12 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 14, width: '100%', maxWidth: 420, alignItems: 'center' }}>
+        <ScrollView
+          style={{ backgroundColor: tema.superficie, borderRadius: 16, width: '100%', maxWidth: 420, flexGrow: 0 }}
+          contentContainerStyle={{ padding: 14, alignItems: 'center' }}
+        >
 
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700', marginBottom: 4 }}>
             Compartir carrera
@@ -194,7 +197,7 @@ export function QrShareModal({ visible, materias, tipos = [], onCerrar }: Props)
           <TouchableOpacity onPress={onCerrar} style={{ padding: 10 }}>
             <Text style={{ color: tema.textoSecundario }}>Cerrar</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );

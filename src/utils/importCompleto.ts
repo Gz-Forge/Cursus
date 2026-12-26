@@ -175,7 +175,8 @@ export function leerExportacionCompleta(datos: unknown, oportunidadesPorDefecto:
     resultado.push({
       nombre: typeof p.nombre === 'string' && p.nombre.trim() ? p.nombre.trim() : 'Perfil importado',
       materias,
-      ...(leida ? { config: leida.config } : {}),
+      // Una configuración vacía es como no traer ninguna.
+      ...(leida && (Object.keys(leida.config).length > 0 || leida.ignorados.length > 0) ? { config: leida.config } : {}),
       configIgnorados: leida?.ignorados ?? [],
       imagenesDescartadas: leida?.imagenesDescartadas ?? false,
     });

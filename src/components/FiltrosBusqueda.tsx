@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { altoBarraEstado } from '../utils/barraEstado';
 import { materiasTxt } from '../utils/cantidad';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
@@ -58,7 +59,7 @@ export function FiltrosBusqueda({
     const nodo = filaRef.current;
     if (nodo && typeof nodo.measureInWindow === 'function') {
       nodo.measureInWindow((x, y, w, h) => {
-        setAncla({ x, y: y + h, w });
+        setAncla({ x, y: y + altoBarraEstado() + h, w });
         setAbierto(cual);
       });
     } else {

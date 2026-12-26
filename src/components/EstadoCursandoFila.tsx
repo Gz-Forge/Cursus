@@ -23,7 +23,7 @@ export function EstadoCursandoFila({ estado, cursando, onToggleCursando }: Props
   return (
     <View style={{
       backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 16,
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Interruptor

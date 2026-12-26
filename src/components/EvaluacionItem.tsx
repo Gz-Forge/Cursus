@@ -10,7 +10,7 @@ import {
   convertirNotaDeTipo, calcularPorcentajeEvaluacion,
   contribucionParcialEvaluacion,
   contribucionSubEvaluacion,
-  pesoSubEvaluacion,
+  pesoSubEvaluacion, pesosIndividuales,
   asignadoGrupo,
   topeEnPorcentaje,
 } from '../utils/calculos';
@@ -341,7 +341,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
             </TouchableOpacity>
           )}
           <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>
-            {contribucion !== null ? `${formatearDecimal(contribucion, 2)} / ${evaluacion.pesoEnMateria}` : `${evaluacion.pesoEnMateria}%`}
+            {contribucion !== null ? `${formatearDecimal(contribucion, 2)} / ${fmtNum(evaluacion.pesoEnMateria)}` : `${fmtNum(evaluacion.pesoEnMateria)}%`}
           </Text>
           <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{colapsada ? '▼' : '▲'}</Text>
           <TouchableOpacity ref={senalarBorrar ? ancla('borrar-evaluacion') : undefined} onPress={onEliminar} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Borrar ${evaluacion.nombre || 'evaluación'}`}>
@@ -452,10 +452,7 @@ export function EvaluacionItem({ evaluacion, onChange, onEliminar, onEliminarPru
   const cambiarReparto = (reparto: 'equitativo' | 'individual') => {
     if ((grupo.reparto ?? 'equitativo') === reparto) return;
     if (reparto === 'individual') {
-      // Las pruebas sin peso heredan el reparto equitativo actual, así la nota no cambia de golpe
-      const subs = grupo.subEvaluaciones.map(s =>
-        s.peso === undefined ? { ...s, peso: Math.round(pesoSubEvaluacion(grupo, s) * 10000) / 10000 } : s);
-      onChange({ ...grupo, reparto, subEvaluaciones: subs });
+      onChange({ ...grupo, reparto, subEvaluaciones: pesosIndividuales(grupo) });
     } else {
       onChange({ ...grupo, reparto });
     }

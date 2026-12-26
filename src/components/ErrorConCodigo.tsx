@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { copiarTexto } from '../utils/copiar';
 import { useTema } from '../theme/ThemeContext';
 import { CodigoError, ERRORES, detalleError } from '../utils/errores';
 import { APP_VERSION } from '../utils/novedades';
@@ -18,11 +18,10 @@ export function ErrorConCodigo({ codigo, tecnico }: Props) {
   const [copiado, setCopiado] = useState(false);
   const info = ERRORES[codigo];
   const copiar = async () => {
-    try {
-      await Clipboard.setStringAsync(detalleError(codigo, { version: APP_VERSION, plataforma: nombrePlataforma() }, tecnico));
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch { /* el código sigue visible */ }
+    const detalle = detalleError(codigo, { version: APP_VERSION, plataforma: nombrePlataforma() }, tecnico);
+    if (!(await copiarTexto(detalle))) return; // el código sigue visible
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
   };
   return (
     <View style={{ alignItems: 'center' }}>

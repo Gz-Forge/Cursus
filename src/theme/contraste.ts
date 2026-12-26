@@ -34,8 +34,14 @@ export function legibleSobre(color: string, fondo: string, minimo = 3): string {
   return c;
 }
 
+/** true si sobre ese fondo se lee mejor el negro que el blanco. */
+export const esClaro = (fondo: string): boolean => contraste('#000000', fondo) > contraste('#FFFFFF', fondo);
+
 /** Riel de un interruptor apagado: el borde del tema, oscurecido si la bolita blanca se perdía encima. */
 export const rielApagado = (borde: string): string => legibleSobre(borde, '#FFFFFF', 1.8);
+
+/** Verde de "está bien" en texto, oscurecido lo justo sobre los fondos claros. */
+export const verdeBien = (fondo: string): string => legibleSobre('#4CAF50', fondo, 4.5);
 
 /** Naranja de los avisos en texto chico, oscurecido lo justo sobre los fondos claros. */
 export const naranjaAviso = (fondo: string): string => legibleSobre('#FF9800', fondo, 4.5);

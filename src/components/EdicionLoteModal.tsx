@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
+import { naranjaAviso } from '../theme/contraste';
 import { useTema } from '../theme/ThemeContext';
 import { TipoBloque } from '../types';
 import { CambiosLote } from '../utils/bloquesLote';
@@ -110,7 +111,7 @@ export function EdicionLoteModal({ visible, cantidad, tiposBloque, sugeridos, su
               />
             ))}
             {seSuperponen > 0 && (
-              <Text accessibilityRole="alert" style={{ color: '#F59E0B', fontSize: 12, marginBottom: 10 }}>
+              <Text accessibilityRole="alert" style={{ color: naranjaAviso(tema.superficie), fontSize: 12, marginBottom: 10 }}>
                 {seSuperponen === 1 ? '⚠ 1 se superpone' : `⚠ ${seSuperponen} se superponen`} con otra clase o evaluación de su día. Podés guardarlo igual.
               </Text>
             )}

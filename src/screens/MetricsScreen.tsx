@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { naranjaAviso } from '../theme/contraste';
+import { naranjaAviso, verdeBien } from '../theme/contraste';
 import {
   View, Text, ScrollView, TouchableOpacity, useWindowDimensions,
   Platform, Animated, Pressable,
@@ -23,7 +23,7 @@ import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
 import { promedioPonderado,
-  barrasNotasObtenidas, pasoDeNotas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
+  barrasNotasObtenidas, ejeDeNotas, moverEnOrden, pasoDeNotas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
 } from '../utils/metricas';
 import { fmtNum } from '../utils/ayudas';
 import { estadoA11y } from '../utils/estadoA11y';
@@ -70,24 +70,13 @@ function yAxis(maxVal: number): { maxValue: number; noOfSections: number } {
   return { maxValue: Math.ceil(n / sections) * sections, noOfSections: sections };
 }
 
-/** Eje Y para gráficas de notas: maxValue = notaMaxima exacto, secciones limpias */
-function yAxisNota(max: number): { maxValue: number; noOfSections: number } {
-  // Las secciones son enteras: con 1,5 quedaban una y media.
-  if (!Number.isInteger(max)) return { maxValue: max, noOfSections: 5 };
-  const divisores = [5, 4, 2, 10];
-  for (const d of divisores) {
-    if (max % d === 0) return { maxValue: max, noOfSections: d };
-  }
-  return { maxValue: max, noOfSections: Math.min(max, 5) };
-}
-
 export function MetricsScreen() {
   const { bottom: bottomInset } = useSafeAreaInsets();
   const { materias, config, actualizarConfig } = useStore();
   const tema = useTemaPantalla('metricas');
   const { getColor, getLabel, getIcono } = useEstadoEstilo();
   const { width, height } = useWindowDimensions();
-  const [semestreTorta, setSemestreTorta] = useState<number | null>(null);
+  const [semestreElegido, setSemestreTorta] = useState<number | null>(null);
   const [panelActivo, setPanelActivo] = useState<Panel>('general');
   const [modalPersonalizar, setModalPersonalizar] = useState(false);
   const [modalImagen, setModalImagen] = useState(false);
@@ -131,22 +120,9 @@ export function MetricsScreen() {
 
   // Mover una métrica arriba/abajo en el orden persistido
   const moverMetrica = (id: string, direccion: 'arriba' | 'abajo') => {
-    // Construir orden completo actual (general + graficos en orden)
-    const listaCompleta = [...metricasGeneralOrdenadas, ...metricasGraficosOrdenadas];
-    // Sin las que ya no existen (p. ej. el mapa de la carrera), para no intercambiar con una invisible
-    const ordenActual = metricasOrden && metricasOrden.length > 0
-      ? metricasOrden.filter(x => listaCompleta.some(m => m.id === x))
-      : listaCompleta.map(m => m.id);
-
-    const idx = ordenActual.indexOf(id);
-    if (idx === -1) return;
-
-    const nuevo = [...ordenActual];
-    if (direccion === 'arriba' && idx > 0) {
-      [nuevo[idx - 1], nuevo[idx]] = [nuevo[idx], nuevo[idx - 1]];
-    } else if (direccion === 'abajo' && idx < nuevo.length - 1) {
-      [nuevo[idx + 1], nuevo[idx]] = [nuevo[idx], nuevo[idx + 1]];
-    }
+    const listas = [metricasGeneralOrdenadas, metricasGraficosOrdenadas].map(l => l.map(m => m.id));
+    const nuevo = moverEnOrden(listas, id, direccion);
+    if (!nuevo) return;
     actualizarConfig({ metricasOrden: nuevo });
   };
 
@@ -240,7 +216,7 @@ export function MetricsScreen() {
     const avg = promedioPonderado(mats.map(m => ({ nota: obtenerNotaFinal(m, config)!, creditos: m.creditosQueDA })))!;
     return { value: redondear((avg / 100) * config.notaMaxima, 1), label: `${sem}°` };
   }).filter(Boolean) as { value: number; label: string }[];
-  const { maxValue: lineMax, noOfSections: lineSections } = yAxisNota(config.notaMaxima);
+  const { maxValue: lineMax, noOfSections: lineSections } = ejeDeNotas(config.notaMaxima);
 
   // ── Gráfico 2: Notas obtenidas (barras) ───────────────────────────────────
   // Punto 108: eje "con datos" (como antes) o "completo" (de 0 al máximo) y referencias
@@ -296,6 +272,8 @@ export function MetricsScreen() {
   })) : [];
 
   // ── Gráfico 4: Tipos de formación (torta) ────────────────────────────────
+  // El elegido puede no existir: otro perfil, o se borraron sus materias.
+  const semestreTorta = semestres.includes(semestreElegido ?? NaN) ? semestreElegido : null;
   const materiasTorta = semestreTorta === null ? materias : materias.filter(m => m.semestre === semestreTorta);
   const datosTorta = agruparPorTipo(materiasTorta).map(({ tipo: nombreTipo, materias: delTipo }, i) => ({
     value: delTipo.length,
@@ -895,7 +873,7 @@ export function MetricsScreen() {
                       <View key={año} style={{ marginBottom: 12 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                           <Text style={{ color: tema.texto, fontWeight: '600' }}>Año {año}</Text>
-                          <Text style={{ color: pct === 100 ? '#4CAF50' : (tema.acentoTexto ?? tema.acento), fontWeight: '700' }}>
+                          <Text style={{ color: pct === 100 ? verdeBien(tema.tarjeta) : (tema.acentoTexto ?? tema.acento), fontWeight: '700' }}>
                             {pct}%  <Text style={{ color: tema.textoSecundario, fontWeight: '400', fontSize: 12 }}>
                               ({detalle})
                             </Text>
@@ -1114,7 +1092,7 @@ export function MetricsScreen() {
                                 height={150}
                                 maxValue={lineMax}
                                 noOfSections={lineSections}
-                                formatYLabel={v => fmtNum(Number(v))}
+                                yAxisLabelTexts={Array.from({ length: lineSections + 1 }, (_, i) => fmtNum((lineMax * i) / lineSections))}
                                 color={tema.acentoGraficos ?? tema.acento}
                                 dataPointsColor={tema.acentoGraficos ?? tema.acento}
                                 dataPointsRadius={5}
@@ -1242,7 +1220,7 @@ export function MetricsScreen() {
                                 width={chartWidth}
                                 maxValue={notasMax}
                                 noOfSections={notasSections}
-                                formatYLabel={v => fmtNum(Number(v))}
+                                yAxisLabelTexts={Array.from({ length: lineSections + 1 }, (_, i) => fmtNum((lineMax * i) / lineSections))}
                                 yAxisTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisLabelTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisColor={tema.textoSecundario}

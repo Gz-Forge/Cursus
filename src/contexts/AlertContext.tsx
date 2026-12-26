@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Modal } from '../components/ModalApp';
-import * as Clipboard from 'expo-clipboard';
+import { copiarTexto } from '../utils/copiar';
 import { useTema } from '../theme/ThemeContext';
 import { CodigoError, ERRORES, detalleError, mensajeTecnico } from '../utils/errores';
 import { APP_VERSION } from '../utils/novedades';
@@ -44,24 +44,24 @@ function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => v
   const [copiado, setCopiado] = useState(false);
   const copiarDetalle = async () => {
     if (!config.detalle) return;
-    try {
-      await Clipboard.setStringAsync(config.detalle);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      // Si el portapapeles falla no hay mucho más que hacer; el código queda visible.
-    }
+    // Si el portapapeles falla no hay mucho más que hacer; el código queda visible.
+    if (!(await copiarTexto(config.detalle))) return;
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => { config.onCancelar?.(); onClose(); }}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }}>
+        <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 24, width: '100%', maxWidth: 400, maxHeight: '100%' }}>
           <Text style={{ color: tema.texto, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>
             {config.titulo}
           </Text>
-          <Text style={{ color: tema.textoSecundario, fontSize: 14, marginBottom: config.codigo ? 12 : 24 }}>
-            {config.mensaje}
-          </Text>
+          {/* Un mensaje largo se desplaza: los botones quedan siempre a la vista. */}
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1, marginBottom: config.codigo ? 12 : 24 }} persistentScrollbar>
+            <Text style={{ color: tema.textoSecundario, fontSize: 14 }}>
+              {config.mensaje}
+            </Text>
+          </ScrollView>
           {config.codigo && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 20 }}>
               <Text

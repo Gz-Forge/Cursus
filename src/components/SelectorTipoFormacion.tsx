@@ -6,6 +6,8 @@ import { estadoA11y } from '../utils/estadoA11y';
 
 interface Props {
   tipos: string[];
+  /** Tipos que tienen otras materias y no están en la lista: escribir uno de esos no lo repite. */
+  usados?: string[];
   valor: string | undefined;
   onCambiar: (tipo: string | undefined) => void;
   /** Se llama con un tipo nuevo escrito a mano, para sumarlo a la configuración. */
@@ -16,16 +18,16 @@ interface Props {
  * Punto 22: tipo de formación con chips. Tocar el chip activo lo deselecciona;
  * "＋ Nuevo" permite escribir un tipo y lo agrega a la configuración.
  */
-export function SelectorTipoFormacion({ tipos, valor, onCambiar, onAgregarTipo }: Props) {
+export function SelectorTipoFormacion({ tipos, usados = [], valor, onCambiar, onAgregarTipo }: Props) {
   const tema = useTema();
   const [escribiendo, setEscribiendo] = useState(false);
   const [texto, setTexto] = useState('');
   const acento = tema.acentoFondo ?? tema.acento;
 
   const confirmarNuevo = () => {
-    const r = resolverTipoNuevo(texto, tipos);
+    const r = resolverTipoNuevo(texto, [...tipos, ...usados]);
     if (r) {
-      if (r.esNuevo) onAgregarTipo(r.tipo);
+      if (!tipos.includes(r.tipo)) onAgregarTipo(r.tipo);
       onCambiar(r.tipo);
     }
     setTexto('');

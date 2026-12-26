@@ -9,6 +9,9 @@ import { fechaIsoLocal } from '../utils/plazoExamen';
 
 const APP_VERSION: string = appJson.expo.version;
 
+/** Letras del informe que van en el correo. */
+const MAX_CORREO = 1200;
+
 interface Props {
   children: React.ReactNode;
 }
@@ -38,7 +41,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
   private buildLog(): string {
     const { error, errorInfo } = this.state;
     return [
-      'Cursus — Error Report',
+      'Cursus — Informe de error',
       `Fecha: ${new Date().toISOString()}`,
       `Versión: ${APP_VERSION}`,
       `Plataforma: ${Platform.OS}`,
@@ -70,17 +73,25 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
   private handleShare = async () => {
     const log = this.buildLog();
     try {
-      await Share.share({ message: log, title: 'Cursus — Error Report' });
+      await Share.share({ message: log, title: 'Cursus — Informe de error' });
     } catch {
       // usuario canceló o plataforma no soporta
     }
   };
 
   private handleEmail = () => {
-    const subject = encodeURIComponent(`[Cursus] Error Report v${APP_VERSION}`);
-    const body = encodeURIComponent(this.buildLog());
+    const subject = encodeURIComponent(`[Cursus] Informe de error v${APP_VERSION}`);
+    // Un correo muy largo no se abre en muchos programas: el informe entero va con el otro botón.
+    const log = this.buildLog();
+    const corto = log.length > MAX_CORREO ? `${log.slice(0, MAX_CORREO).replace(/[\uD800-\uDBFF]$/, '')}\n(…)` : log;
+    const body = encodeURIComponent(corto);
     const url = `mailto:contacto@gz-forge.com?subject=${subject}&body=${body}`;
     abrirUrl(url).catch(() => {});
+  };
+
+  /** Vuelve a dibujar la app. Si el error sigue, se muestra otra vez esta pantalla. */
+  private handleReintentar = () => {
+    this.setState({ hasError: false, error: null, errorInfo: null, stackExpanded: false });
   };
 
   render() {
@@ -130,6 +141,17 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             )}
           </View>
 
+          <Text style={{ color: '#CCCCCC', fontSize: 14, textAlign: 'center', marginBottom: 12 }}>
+            Tus materias siguen guardadas en este dispositivo.
+          </Text>
+          <TouchableOpacity
+            onPress={this.handleReintentar}
+            accessibilityRole="button"
+            style={{ backgroundColor: '#BB86FC', padding: 14, borderRadius: 8, marginBottom: 10, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#121212', fontWeight: '700' }}>Volver a la app</Text>
+          </TouchableOpacity>
+
           {Platform.OS === 'web' && (
             <TouchableOpacity
               onPress={this.handleDownload}
@@ -138,7 +160,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
                 borderRadius: 8, marginBottom: 10, alignItems: 'center',
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>⬇  Descargar log</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>⬇  Descargar informe</Text>
             </TouchableOpacity>
           )}
 
@@ -150,7 +172,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
                 borderRadius: 8, marginBottom: 10, alignItems: 'center',
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>↑  Compartir log</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>↑  Compartir informe</Text>
             </TouchableOpacity>
           )}
 
@@ -165,7 +187,7 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
             <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>✉  Enviar a soporte</Text>
           </TouchableOpacity>
 
-          <Text style={{ color: '#444', fontSize: 11, textAlign: 'center' }}>
+          <Text style={{ color: '#999', fontSize: 11, textAlign: 'center' }}>
             v{APP_VERSION} · {Platform.OS} · {date}
           </Text>
         </ScrollView>

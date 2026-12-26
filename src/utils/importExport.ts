@@ -1,7 +1,8 @@
 import { MAX_SEMESTRE } from './decimal';
 import { aNumero, repararEvaluaciones } from './repararMaterias';
 import { Materia, BloqueHorario, Evaluacion, TipoBloque, EvaluacionSimple, GrupoEvaluacion, Config, MinimoTipo, TopeOpcional, UsoOportunidad } from '../types';
-import { generarPromptHorario } from './horarioImportExport';
+import { generarPromptHorario, sumarBloques } from './horarioImportExport';
+import { colorDeEvaluacion, colorDeMateria, textoDeEvaluacion } from './vistaMes';
 import { esALaVez, materiasInalcanzables, ordenarPrevias, sinPreviasInexistentes, todasLasPrevias, traducirPrevias } from './previas';
 import { avisoInalcanzables, claveNombre, emparejarPorNombre, lectorDePrevias, nombresRepetidos, numerarMaterias, plano, PreviasEnNumeros } from './previasJson';
 import { leerBloque } from './bloques';
@@ -665,7 +666,8 @@ function deriveRelaciones(materias: Materia[]): Materia[] {
  * Merges a parsed MateriaJson array into the existing Materia list.
  * - 'solo_nuevas':  only adds entries whose nombre doesn't already exist
  * - 'actualizar':   updates semestre/créditos/previas/tipoFormación for matches;
- *                   preserves evaluaciones, bloques, faltas, cursando, notas
+ *                   preserves evaluaciones, bloques, faltas, cursando, notas,
+ *                   and adds the bloques/evaluaciones the materia doesn't have yet
  * - 'reemplazar':   discards existing, returns fresh list from jsonData
  */
 /** El mismo largo que acepta el formulario. */
@@ -793,11 +795,16 @@ export function repartirEvaluaciones(
 }
 
 /** Texto para después de importar evaluaciones de varias materias. */
-export function resumenEvaluaciones(r: { procesadas: number; repetidas: number; ambiguas?: string[] }, total: number, recortadas: string[]): string {
+/** Evaluaciones del archivo que no se entendieron y no entran; '' si se leyeron todas. */
+export const textoIlegibles = (n: number): string =>
+  (n <= 0 ? '' : n === 1 ? '1 evaluación no se entendió y no entra.' : `${n} evaluaciones no se entendieron y no entran.`);
+
+export function resumenEvaluaciones(r: { procesadas: number; repetidas: number; ambiguas?: string[] }, total: number, recortadas: string[], ilegibles = 0): string {
   const partes = [`${r.procesadas} de ${total} materias procesadas.`];
   if (r.repetidas > 0) partes.push(r.repetidas === 1 ? '1 evaluación ya estaba y no se repitió.' : `${r.repetidas} evaluaciones ya estaban y no se repitieron.`);
   if (r.ambiguas?.length) partes.push(`Hay más de una materia llamada ${unirConY(r.ambiguas.map(a => `"${a}"`))}: en el archivo, poné el número en lugar del nombre.`);
   if (recortadas.length > 0) partes.push(`Entran hasta ${MAX_EVALS_IMPORT} por materia: faltaron de ${recortadas.join(', ')}.`);
+  if (ilegibles > 0) partes.push(textoIlegibles(ilegibles));
   return partes.join(' ');
 }
 
@@ -808,6 +815,16 @@ export function mergeImportar(
   oportunidades: number,
 ): Materia[] {
   return importarCarreraJson(existentes, jsonData, modo, oportunidades).materias;
+}
+
+/** Suma a una materia que ya está las clases y evaluaciones del archivo que le faltan. Lo que tiene no se toca. */
+function sumarLoQueFalta(m: Materia, d: MateriaJson, propio: ReturnType<typeof idsPropios>): Materia {
+  if (!d.bloques?.length && !d.evaluaciones?.length) return m;
+  const leida = crearMateria({ ...d, numero: m.numero }, 0, {}, m.oportunidadesExamen);
+  const nuevas = repartirEvaluaciones([m], [{ materia: m.numero, evaluaciones: leida.evaluaciones }]).porMateria.get(m.id) ?? [];
+  const conClases = sumarBloques(m, leida.bloques ?? []);
+  return nuevas.length === 0 ? conClases
+    : { ...conClases, evaluaciones: [...m.evaluaciones, ...nuevas.map(e => evaluacionPropia(e, propio))] };
 }
 
 /** Lo mismo que `mergeImportar`, con los avisos para mostrar antes de confirmar. */
@@ -827,7 +844,13 @@ export function importarCarreraJson(
   const maxNum = existentes.reduce((acc, m) => Math.max(acc, m.numero), 0);
   let agregadas = 0;
   const numeros = pares.map(m => m?.numero ?? maxNum + ++agregadas);
-  if (modo === 'solo_nuevas' && agregadas === 0) return { materias: existentes, avisos: [] };
+  const propio = idsPropios(existentes);
+  const sinSumar = modo !== 'solo_nuevas' ? []
+    : pares.flatMap((m, i) => (m && sumarLoQueFalta(m, jsonData[i], propio) !== m ? [m.nombre] : []));
+  const avisoSinSumar = sinSumar.length === 0 ? [] : [
+    `${unirConY([...sinSumar.slice(0, 3).map(n => `"${n}"`), ...(sinSumar.length > 3 ? [`${sinSumar.length - 3} más`] : [])])} ya ${sinSumar.length === 1 ? 'está' : 'están'} en tu carrera: las clases y evaluaciones que trae el archivo no se agregan. Para sumarlas, elegí "Actualizar" en Ajustes → Datos → Cargar datos.`,
+  ];
+  if (modo === 'solo_nuevas' && agregadas === 0) return { materias: existentes, avisos: avisoSinSumar };
 
   const lector = lectorDePrevias(jsonData, numeros, existentes);
   const creadas: Materia[] = [];
@@ -841,7 +864,7 @@ export function importarCarreraJson(
     if (modo === 'solo_nuevas') return;
     const { previas, unaDe, aLaVez } = lector.leer(i);
     actualizadas.set(existing.id, {
-      ...existing,
+      ...sumarLoQueFalta(existing, d, propio),
       semestre: d.semestre,
       creditosQueDA: d.creditos_da ?? existing.creditosQueDA,
       creditosNecesarios: d.creditos_necesarios ?? existing.creditosNecesarios,
@@ -861,7 +884,7 @@ export function importarCarreraJson(
     ...conIdsPropios(creadas, existentes),
   ];
   resultado.sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
-  return conAvisos(deriveRelaciones(resultado), [...lector.avisos(), ...gruposRecortados(jsonData.filter((_, i) => !pares[i]))]);
+  return conAvisos(deriveRelaciones(resultado), [...lector.avisos(), ...gruposRecortados(jsonData.filter((_, i) => !pares[i])), ...avisoSinSumar]);
 }
 
 export interface PreviaImportacion {
@@ -903,6 +926,8 @@ export function previsualizarImportacion(
     a.semestre !== r.semestre ||
     a.creditosQueDA !== r.creditosQueDA ||
     a.creditosNecesarios !== r.creditosNecesarios ||
+    a.bloques !== r.bloques ||
+    a.evaluaciones !== r.evaluaciones ||
     claveMinimos(a) !== claveMinimos(r) ||
     (a.tipoFormacion ?? '') !== (r.tipoFormacion ?? '') ||
     nombresPrevias(a, actuales) !== nombresPrevias(r, resultado);
@@ -981,6 +1006,11 @@ export interface ConfigJsonResult {
   ignorados: { campo: string; motivo: string }[];
 }
 
+/** Campos de un archivo de configuración que no lee `aplicarConfigJson`: la marca del formato y los colores. */
+const CAMPOS_APARTE = [
+  'cursus_config', 'coloresHorario', 'coloresEvaluacionesGrupales', 'coloresGruposEvaluacion', 'coloresEvaluacionesSimples',
+];
+
 export function aplicarConfigJson(
   datos: unknown,
   actualizarConfig: (partial: Partial<import('../types').Config>) => void,
@@ -997,7 +1027,10 @@ export function aplicarConfigJson(
     throw new Error('Formato no reconocido. El JSON debe tener "cursus_config": 1.');
   }
 
-  const d = datos as Record<string, unknown>;
+  const crudo = datos as Record<string, unknown>;
+  // Los campos que se leen acá abajo quedan anotados: los demás son los que la app no reconoce.
+  const conocidos = new Set<string>(CAMPOS_APARTE);
+  const d = new Proxy(crudo, { get: (o, k: string) => { conocidos.add(k); return o[k]; } });
   const update: Partial<import('../types').Config> = {};
 
   const num = (key: string, min: number, max: number) => {
@@ -1109,8 +1142,13 @@ export function aplicarConfigJson(
   entero('oportunidadesExamenDefault', 1, 99);
   tiposDeFormacion('tiposFormacion');
   oneOf('modoExamen', ['manual', 'automatico']);
-  fechasExamen('fechasLimiteExamen', d.examenRepetirCiclo === true);
-  periodosExamenJson(d.examenRepetirCiclo === true);
+  // Si el archivo no dice si se repiten, se deduce: las fechas sin año solo pueden repetirse.
+  const fechas = [d.fechasLimiteExamen, d.periodosExamen].flatMap(l => (Array.isArray(l) ? l : []))
+    .flatMap(x => (x && typeof x === 'object' ? [x.inicio, x.fin] : [x]));
+  const ciclo = d.examenRepetirCiclo === true
+    || (d.examenRepetirCiclo === undefined && fechas.length > 0 && fechas.every(f => fechaExamenValida(f, true)));
+  fechasExamen('fechasLimiteExamen', ciclo);
+  periodosExamenJson(ciclo);
   // Archivo de una versión anterior (solo fechas sueltas): cada fecha pasa a ser un período de un día.
   if (d.periodosExamen === undefined && Array.isArray(update.fechasLimiteExamen)) {
     update.periodosExamen = update.fechasLimiteExamen.map(f => ({ inicio: f, fin: f }));
@@ -1169,6 +1207,9 @@ export function aplicarConfigJson(
     (update as any)[key] = valor;
     aplicados.push(key);
   }
+
+  Object.keys(crudo).filter(k => !conocidos.has(k))
+    .forEach(campo => ignorados.push({ campo, motivo: 'no es un campo que se pueda importar' }));
 
   const { quitados, motivo } = quitarUmbralesInvalidos(update, actual);
   quitados.forEach(campo => {
@@ -1477,11 +1518,6 @@ FORMATO DEL JSON A GENERAR (incluí solo los campos confirmados):
 ⚠️ IMPORTANTE: Entregá el resultado como un archivo .json para descargar — NO pegues el contenido en el chat.`;
 }
 
-const COLORES_BLOQUES_DEFAULT_PROMPT = [
-  '#4CAF50', '#2196F3', '#9C27B0', '#FF9800', '#009688',
-  '#E91E63', '#00BCD4', '#8BC34A', '#FF5722', '#607D8B',
-];
-
 function buildSeccionColores(config: Config, materias: Materia[]): string {
   const materiasConHorario = materias.filter(m => {
     const bloques = m.bloques ?? [];
@@ -1508,11 +1544,15 @@ function buildSeccionColores(config: Config, materias: Materia[]): string {
       m.evaluaciones.some(ev => ev.tipo === 'simple' && !!(ev as EvaluacionSimple).fecha);
     if (tieneEvalsConFecha && !tiposBloque.includes('parcial')) tiposBloque.push('parcial');
 
-    const coloresPersonalizados = config.coloresHorario?.[m.id] ?? {};
-    const colorFondoDefault = COLORES_BLOQUES_DEFAULT_PROMPT[m.numero % COLORES_BLOQUES_DEFAULT_PROMPT.length];
+    // Los mismos que muestra Horarios. "parcial" sin clases de ese tipo es el color de las evaluaciones.
+    const colorEval = (ids: { evaluacionId: string; grupoId?: string }) => ({
+      fondo: colorDeEvaluacion({ materiaId: m.id, ...ids }, config),
+      texto: textoDeEvaluacion({ materiaId: m.id, ...ids }, config),
+    });
     const coloresActuales: Record<string, { fondo: string; texto: string }> = {};
     tiposBloque.forEach(t => {
-      coloresActuales[t] = coloresPersonalizados[t] ?? { fondo: colorFondoDefault, texto: '#ffffff' };
+      coloresActuales[t] = t === 'parcial' && !(m.bloques ?? []).some(b => b.tipo === t)
+        ? colorEval({ evaluacionId: '' }) : colorDeMateria(m, config, t);
     });
 
     const grupos = m.evaluaciones.filter(ev => ev.tipo === 'grupo') as GrupoEvaluacion[];
@@ -1520,7 +1560,7 @@ function buildSeccionColores(config: Config, materias: Materia[]): string {
       ? grupos.map(g => ({
           id: g.id,
           nombre: g.nombre,
-          colorActual: config.coloresGruposEvaluacion?.[g.id] ?? { fondo: colorFondoDefault, texto: '#ffffff' },
+          colorActual: colorEval({ evaluacionId: '', grupoId: g.id }),
         }))
       : undefined;
 
@@ -1531,7 +1571,7 @@ function buildSeccionColores(config: Config, materias: Materia[]): string {
       ? simplesConFecha.map(ev => ({
           id: ev.id,
           nombre: ev.nombre,
-          colorActual: config.coloresEvaluacionesSimples?.[ev.id] ?? { fondo: colorFondoDefault, texto: '#ffffff' },
+          colorActual: colorEval({ evaluacionId: ev.id }),
         }))
       : undefined;
 
@@ -1565,12 +1605,17 @@ Incluí los colores elegidos dentro de la sección "config" del JSON final con e
 }
 
 
+/** Vacío si lo único elegido son los colores y no hay nada en el horario para colorear. */
 export function generarPromptCombinado(
-  modulos: Set<ModuloIA>,
+  elegidos: Set<ModuloIA>,
   config: Config,
   materias: Materia[],
   modoCarrera: 'crear' | 'revisar' = 'crear',
 ): string {
+  const seccionColores = elegidos.has('colores') ? buildSeccionColores(config, materias) : '';
+  const modulos = new Set([...elegidos].filter(m => m !== 'colores' || seccionColores));
+  if (modulos.size === 0) return '';
+
   // Caso de módulo único: delegar al prompt individual sin cambios
   if (modulos.size === 1) {
     const [unico] = modulos;
@@ -1579,9 +1624,7 @@ export function generarPromptCombinado(
     if (unico === 'evaluaciones') return generarPromptEvaluaciones();
     if (unico === 'config')       return generarPromptConfig();
     if (unico === 'colores') {
-      const seccion = buildSeccionColores(config, materias);
-      if (!seccion) return 'No hay materias con horarios definidos para configurar colores.';
-      return `Sos un asistente de diseño de colores para una app académica de horarios.\n${seccion}\nCuando termines de preguntar, entregá el resultado como un archivo .json para descargar — NO pegues el contenido en el chat.`;
+      return `Sos un asistente de diseño de colores para una app académica de horarios.\n${seccionColores}\n\nEl JSON final tiene esta forma:\n{\n  "cursus_todo_en_uno": 1,\n  "config": { ...los colores elegidos... }\n}\n\nCuando termines de preguntar, entregá el resultado como un archivo .json para descargar — NO pegues el contenido en el chat.`;
     }
   }
 
@@ -1712,11 +1755,14 @@ Campos disponibles (los más comunes):
 - mostrarNovedadesAlActualizar (true/false): abrir las novedades al actualizar la app.`;
   }
 
-  const seccionColores = modulos.has('colores') ? buildSeccionColores(config, materias) : '';
+  const revisar = modulos.has('carrera') && modoCarrera === 'revisar'
+    ? `Ya tengo un JSON con mi plan de carrera. Antes de empezar, pedime que lo pegue y que te diga qué cambios necesito. Partí de ese JSON: conservá las materias y los campos que no te pida cambiar, buscá semestres, previas o créditos que no cierren, y mostrame la lista de cambios para que la confirme antes de generar el archivo.
+
+` : '';
 
   return `Sos un asistente de la app Cursus. Tu objetivo es generar UN SOLO archivo .json con ${descripcion}.
 
-Para lograrlo:
+${revisar}Para lograrlo:
 1. Analizá toda la información que te proporcione el usuario (documentos, programas, calendarios académicos, etc.).
 2. Por cada dato que no puedas determinar con certeza, preguntale al usuario de a uno por vez, explicándole brevemente para qué sirve.
 3. Solo incluí en el JSON los datos que puedas confirmar. Omití los que queden sin confirmar.

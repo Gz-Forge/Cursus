@@ -215,7 +215,8 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
       {expandida && (
         <TouchableOpacity activeOpacity={1} onPress={() => {}}>
         <View style={s.detalle}>
-          {(config.tarjetaAvisoCreditosExtendida ?? true) && mostrarAvisoCreditos && (
+          {/* Si el aviso ya está arriba, no se repite. */}
+          {(config.tarjetaAvisoCreditosExtendida ?? true) && !(config.tarjetaAvisoCreditos ?? true) && mostrarAvisoCreditos && (
             <Text style={[s.advertencia, { marginBottom: 6 }]}>⚠️ {fmtNum(creditosFaltantes) === '1' ? 'Falta' : 'Faltan'} {creditosTxt(creditosFaltantes)} para cursarla</Text>
           )}
 

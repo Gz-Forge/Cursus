@@ -50,6 +50,26 @@ export function cumpleALaVez(estado: EstadoMateria): boolean {
   return estado === 'cursando' || estado === 'aprobado' || estado === 'exonerado';
 }
 
+/**
+ * De las previas elegidas, las que a su vez necesitan esta materia (directo o por otras en el medio):
+ * así no se podría cursar ninguna. No cuentan las que se pueden cursar a la vez, ni las opciones de un grupo.
+ */
+export function previasCruzadas(
+  materias: Pick<Materia, 'numero' | 'previasNecesarias' | 'previasSimultaneas'>[],
+  numero: number,
+  previas: number[],
+  simultaneas: number[] = [],
+): number[] {
+  const porNumero = new Map(materias.map(m => [m.numero, m]));
+  const lleva = (desde: number, vistas: Set<number>): boolean => {
+    if (vistas.has(desde)) return false;
+    vistas.add(desde);
+    const m = porNumero.get(desde);
+    return (m?.previasNecesarias ?? []).some(p => !(m?.previasSimultaneas ?? []).includes(p) && (p === numero || lleva(p, vistas)));
+  };
+  return previas.filter(p => p !== numero && !simultaneas.includes(p) && lleva(p, new Set()));
+}
+
 type ConPrevias = Pick<Materia, 'previasNecesarias' | 'previasOpciones' | 'previasSimultaneas'>;
 
 /**
@@ -157,8 +177,18 @@ export function materiasInalcanzables<T extends ConPrevias & Pick<Materia, 'nume
   }
 }
 
+/** Una materia no puede ser previa de sí misma: nunca se podría cursar. Las que están bien conservan la referencia. */
+export function sinPreviaPropia(materias: Materia[]): Materia[] {
+  const sobra = (m: Materia) => todasLasPrevias(m).includes(m.numero);
+  if (!materias.some(sobra)) return materias;
+  return materias.map(m => (sobra(m) ? {
+    ...m, ...cambiarPrevias(m, n => (n === m.numero ? undefined : n)), esPreviaDe: m.esPreviaDe.filter(n => n !== m.numero),
+  } : m));
+}
+
 /** Quita las previas a números que no son de ninguna materia. Las que están bien conservan la referencia. */
-export function sinPreviasInexistentes(materias: Materia[]): Materia[] {
+export function sinPreviasInexistentes(lista: Materia[]): Materia[] {
+  const materias = sinPreviaPropia(lista);
   const existe = new Set(materias.map(m => m.numero));
   const sobra = (m: Materia) => [...todasLasPrevias(m), ...(m.previasSimultaneas ?? [])].some(n => !existe.has(n));
   if (!materias.some(sobra)) return materias;

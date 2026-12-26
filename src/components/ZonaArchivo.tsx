@@ -8,6 +8,8 @@ interface Props {
   onArchivo: (texto: string, nombreArchivo: string) => void;
   /** Abre el selector de archivos (el botón de siempre). */
   onElegir: () => void;
+  /** Se soltó un archivo, sirva o no. */
+  onIntento?: () => void;
   extensiones: string[];
   etiquetaBoton?: string;
   texto?: string;
@@ -24,7 +26,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * de elegir archivo. En celular se muestra solo el botón.
  */
 export function ZonaArchivo({
-  onArchivo, onElegir, extensiones,
+  onArchivo, onElegir, onIntento, extensiones,
   etiquetaBoton = '📂 Elegir archivo',
   texto = 'Arrastrá el archivo acá',
   cargando = false,
@@ -38,8 +40,8 @@ export function ZonaArchivo({
   const [encima, setEncima] = useState(false);
 
   // Los handlers del drop siempre ven la última versión de las props.
-  const propsRef = useRef({ onArchivo, extensiones, showAlert });
-  propsRef.current = { onArchivo, extensiones, showAlert };
+  const propsRef = useRef({ onArchivo, onIntento, extensiones, showAlert });
+  propsRef.current = { onArchivo, onIntento, extensiones, showAlert };
 
   useEffect(() => {
     if (!esWeb) return;
@@ -69,6 +71,7 @@ export function ZonaArchivo({
       setEncima(false);
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
+      propsRef.current.onIntento?.();
       const { onArchivo: cb, extensiones: exts, showAlert: alerta } = propsRef.current;
       if (e.dataTransfer!.files.length > 1) {
         alerta('Un archivo por vez', `Soltaste ${e.dataTransfer!.files.length}. Soltá uno solo.`);
