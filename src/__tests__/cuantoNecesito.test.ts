@@ -186,3 +186,18 @@ describe('cuantoNecesito: grupos, opcionales y escalas', () => {
     expect(analizarProxima(r.pendientes, r.obtenido, 60)!.proxima.nombre).toBe('Con fecha');
   });
 });
+
+describe('la tarjeta en Editar materia', () => {
+  const leer = (p: string): string => require('fs').readFileSync(p, 'utf8');
+  it('va debajo de los botones para agregar evaluaciones y antes de exportar', () => {
+    const f = leer('src/screens/FormularioMateria.tsx');
+    const orden = ['<BarraProgresoNotas', '+ Evaluación</Text>', '+ Grupo</Text>', '<CuantoNecesitas ', 'onPress={exportarEvaluaciones}'].map(x => f.indexOf(x));
+    expect(orden.every(i => i >= 0)).toBe(true);
+    expect([...orden].sort((a, b) => a - b)).toEqual(orden);
+  });
+  it('viene contraída y el tutorial la muestra desplegada', () => {
+    const { CONFIG_DEFAULT } = require('../utils/configInicial');
+    expect(CONFIG_DEFAULT.cuantoNecesitasAbierto).toBe(false);
+    expect(leer('src/components/CuantoNecesitas.tsx')).toContain('enTutorial ? abiertaTutorial : config.cuantoNecesitasAbierto === true');
+  });
+});

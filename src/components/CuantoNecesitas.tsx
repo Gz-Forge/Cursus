@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { legibleSobre, naranjaAviso } from '../theme/contraste';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { ancla } from '../tutorial/anclas';
+import { useTutorial } from '../tutorial/estadoTutorial';
 import { Evaluacion } from '../types';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
@@ -39,6 +40,11 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
   const [abierto, setAbierto] = useState<EstadoObjetivo | null | undefined>(undefined);
   const [objProxima, setObjProxima] = useState<EstadoObjetivo | null>(null);
   const [simulando, setSimulando] = useState(false);
+  // El tutorial señala lo de adentro: ahí empieza desplegada, sin cambiar lo que el usuario dejó elegido.
+  const enTutorial = useTutorial(s => s.lugar !== null);
+  const [abiertaTutorial, setAbiertaTutorial] = useState(true);
+  const desplegada = enTutorial ? abiertaTutorial : config.cuantoNecesitasAbierto === true;
+  const alternar = () => (enTutorial ? setAbiertaTutorial(!desplegada) : actualizarConfig({ cuantoNecesitasAbierto: !desplegada }));
 
   const umbrales: UmbralesNecesito = {
     umbralPorExamen: config.umbralPorExamen,
@@ -188,13 +194,19 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
   };
 
   return (
-    <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 12, borderLeftWidth: 4, borderLeftColor: colorAcento, marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <Text style={{ color: tema.texto, fontSize: 15, fontWeight: '700' }}>Cuánto necesitás</Text>
-        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{`Llevás ${enNota(obtenido)} / ${fmtNum(config.notaMaxima)}`}</Text>
-      </View>
+    <View style={{ backgroundColor: tema.tarjeta, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        {...estadoA11y({ expanded: desplegada })}
+        onPress={alternar}
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: -12, padding: 12 }}
+      >
+        <Text style={{ color: tema.texto, fontSize: 15, fontWeight: '700', flexShrink: 1 }}>Cuánto necesitás</Text>
+        <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>{`Llevás ${enNota(obtenido)} / ${fmtNum(config.notaMaxima)}`}  <Text style={{ color: acentoTexto, fontSize: 16 }}>{desplegada ? '▴' : '▾'}</Text></Text>
+      </TouchableOpacity>
 
-      <View style={{ flexDirection: 'row', backgroundColor: tema.superficie, borderRadius: 8, padding: 2, marginBottom: 10 }}>
+      {desplegada && (<>
+      <View style={{ flexDirection: 'row', backgroundColor: tema.superficie, borderRadius: 8, padding: 2, marginTop: 10, marginBottom: 10 }}>
         {([['escalera', 'Panorama'], ['proxima', 'Próxima prueba']] as const).map(([v, label]) => {
           const on = vista === v;
           return (
@@ -225,6 +237,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
       >
         <Text style={{ color: acentoTexto, fontSize: 13, fontWeight: '600' }}>Simular notas</Text>
       </TouchableOpacity>
+      </>)}
 
       <SimuladorNotas
         visible={simulando}

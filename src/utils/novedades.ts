@@ -65,6 +65,7 @@ export const NOVEDADES: NovedadesVersion[] = [
         'Al exportar horarios aparecen solo las materias que tienen horario, y podés incluir las evaluaciones con fecha también en el archivo de Cursus (.json), sin tus notas.',
         'Al bajar el máximo de una evaluación, la nota baja con él.',
         'En la barra de notas, lo que suman las evaluaciones opcionales se ve en un tono más claro, sin rayas, y debajo dice cuánto es.',
+        '"Cuánto necesitás" ahora está debajo de los botones para agregar evaluaciones y se puede desplegar o contraer.',
         'Carrera, Métricas y la lista de perfiles muestran los mismos créditos obtenidos. Para sumar también las aprobadas, tocá Créditos en Carrera y activá "Incluir Aprobadas".',
       ),
       ...seguridad(

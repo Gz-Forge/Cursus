@@ -1074,9 +1074,6 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
               oportunidadesExamen={form.oportunidadesExamen}
             />
             </View>
-            <View ref={anclaEditar('cuanto')} collapsable={false}>
-              <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
-            </View>
             {avisoPeso(form.evaluaciones) && (
               <Text style={{ color: naranjaAviso(tema.fondo), fontSize: 12, marginBottom: 8 }}>{avisoPeso(form.evaluaciones)}</Text>
             )}
@@ -1106,6 +1103,9 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                 style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
                 <Text style={{ color: tema.acento }}>+ Grupo</Text>
               </TouchableOpacity>
+            </View>
+            <View ref={anclaEditar('cuanto')} collapsable={false}>
+              <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
             </View>
             {form.evaluaciones.length > 0 && (
               <TouchableOpacity

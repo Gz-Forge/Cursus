@@ -46,6 +46,7 @@ export const CONFIG_DEFAULT: Config = {
   barraProgresoEvaluaciones: true,
   mostrarCuantoNecesitas: true,
   cuantoNecesitasVista: 'escalera',
+  cuantoNecesitasAbierto: false,
   encabezadoSemestreEstilo: 'materias',
   encabezadoSemestreCreditos: false,
   encabezadoSemestreCreditosCuenta: 'exonerados',
