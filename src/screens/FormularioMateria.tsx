@@ -34,7 +34,7 @@ import { fechaIsoLocal } from '../utils/plazoExamen';
 import { avisoFaltasAnteriores, empezarACursar, dejarDeCursar } from '../utils/cursando';
 import { ayudaNotaExamen, fmtNum } from '../utils/ayudas';
 import {
-  FilaParseada, parsearCSV, parsearJSONMateria, leerICS, expandirEventosICS,
+  FilaParseada, parsearCSV, parsearJSONMateria, leerICS, eventosDeCalendario, semanasDeTexto, expandirEventosICS,
   exportarJSONMateria, generarEjemploCSV, generarEjemploTexto, generarEjemploJSONMateria,
   leerArchivo, compartirArchivo, sumarBloques, avisoRepetidas, bloquesDeFilas,
 } from '../utils/horarioImportExport';
@@ -48,7 +48,7 @@ import { CampoNumerico } from '../components/CampoNumerico';
 import { ultimoMaximo } from '../utils/numerosNotas';
 import { SelectorFecha } from '../components/SelectorFecha';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaDeTexto, hoyIso, rangoDeTexto } from '../utils/calendario';
+import { diasSemana, escribirFechaFiltro, esIsoValida, fechaCompleta, fechaDeTexto, fechaLarga, hoyIso, rangoDeTexto } from '../utils/calendario';
 import { OportunidadesInfo, quitarUsoEn } from '../components/OportunidadesInfo';
 import { MAX_SEMESTRE, formatearDecimal, parsearDecimal, textoConTope, textoEditableDecimal } from '../utils/decimal';
 import { clasesDeCursada, faltasMaxEfectivas } from '../utils/asistencia';
@@ -76,6 +76,7 @@ import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
 import { revisarFalta } from '../utils/faltas';
 import { nombreTipo } from '../utils/tiposBloque';
+import { Pestanas, Pestana } from '../components/Pestanas';
 
 
 // En web, las filas Cancelar + zona de archivo van en columna: sin flex: 1 cada celda ocupa su alto natural.
@@ -83,18 +84,6 @@ const celdaFila = Platform.OS === 'web' ? {} : { flex: 1 };
 
 
 // ── Helpers de formato ──────────────────────────────────────────────
-
-function fmtFechaBloque(iso: string): string {
-  const [y, mo, d] = iso.split('-');
-  const dia = DIAS_CORTO[new Date(`${y}-${mo}-${d}T12:00:00`).getDay()];
-  return `${dia} ${d}/${mo}/${y}`;
-}
-
-/** Convierte "YYYY-MM-DD" a "DD/MM/AAAA" plano */
-function isoADDMMAAAA(iso: string): string {
-  const [y, mo, d] = iso.split('-');
-  return `${d}/${mo}/${y}`;
-}
 
 // ── Parser individual (formulario manual) ───────────────────────────
 function autoFormatFechaBloque(prev: string, next: string): string {
@@ -118,7 +107,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
         onPress={() => onToggleSel?.(bloque.id)}
         accessibilityRole="checkbox"
         {...estadoA11y({ checked: seleccion })}
-        accessibilityLabel={`${fmtFechaBloque(bloque.fecha)} ${fmtMin(bloque.horaInicio)}`}
+        accessibilityLabel={`${fechaLarga(bloque.fecha)} ${fmtMin(bloque.horaInicio)}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.tarjeta, borderRadius: 8, padding: 10, marginBottom: 4,
           borderWidth: 1, borderColor: seleccion ? (tema.acentoLineas ?? tema.acento) : 'transparent' }}
       >
@@ -128,7 +117,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: tema.texto, fontSize: 13 }}>
-            {fmtFechaBloque(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
+            {fechaLarga(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
           </Text>
           <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>
             {tipoLabel}{bloque.salon ? ` · ${bloque.salon}` : ''}
@@ -141,7 +130,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
     <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: tema.tarjeta, borderRadius: 8, padding: 10, marginBottom: 4 }}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: tema.texto, fontSize: 13 }}>
-          {fmtFechaBloque(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
+          {fechaLarga(bloque.fecha)}  {fmtMin(bloque.horaInicio)}–{fmtMin(bloque.horaFin)}
         </Text>
         <Text style={{ color: tema.textoSecundario, fontSize: 11 }}>
           {tipoLabel}{bloque.salon ? ` · ${bloque.salon}` : ''}
@@ -172,39 +161,11 @@ const OPCIONES_POR_PAGINA = [10, 20, 40, 60, 80, 100] as const;
 // ── Tab bar del formulario ────────────────────────────────────────
 type TabEdit = 'general' | 'horarios' | 'asistencia';
 
-function TabBarEdit({ activa, onCambiar, tema, crear }: { activa: TabEdit; onCambiar: (t: TabEdit) => void; tema: any; crear: boolean }) {
-  const tabs: { id: TabEdit; icon: string; label: string }[] = [
-    { id: 'general',    icon: '📋', label: 'General'    },
-    { id: 'horarios',   icon: '📅', label: 'Horarios'   },
-    { id: 'asistencia', icon: '🙋', label: 'Asistencia' },
-  ];
-  return (
-    <View style={{ flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
-      {tabs.map(t => (
-        <TouchableOpacity
-          key={t.id}
-          ref={crear ? undefined : ancla(`edit-${t.id}`)}
-          onPress={() => onCambiar(t.id)}
-          style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
-        >
-          <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{
-            color: activa === t.id ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario,
-            fontSize: 11,
-            fontWeight: activa === t.id ? '700' : '400',
-            marginTop: 2,
-          }}>{t.label}</Text>
-          {activa === t.id && (
-            <View style={{
-              position: 'absolute', bottom: 0, left: 8, right: 8,
-              height: 2, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 1,
-            }} />
-          )}
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
+const TABS_EDIT: Pestana<TabEdit>[] = [
+  { id: 'general',    icon: '📋', label: 'General'    },
+  { id: 'horarios',   icon: '📅', label: 'Horarios'   },
+  { id: 'asistencia', icon: '🙋', label: 'Asistencia' },
+];
 
 /** La nota manual como se escribe en el campo, según su tipo. */
 function notaManualEnTexto(m: Materia, notaMaxima: number): string {
@@ -747,12 +708,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
 
   const procesarICS = (texto: string) => {
     try {
-      const { eventos, avisos } = leerICS(texto);
-      if (eventos.length === 0) {
-        showAlert('Sin clases', avisos.join('\n\n') || 'No se encontraron eventos en el archivo ICS.');
-        return;
-      }
-      if (avisos.length > 0) showAlert('Revisá el calendario', avisos.join('\n\n'));
+      const eventos = eventosDeCalendario(texto, showAlert);
+      if (eventos.length === 0) return;
       setEventosICS(eventos);
       setModoImport('ics');
     } catch (e: any) {
@@ -761,13 +718,9 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   };
 
   const confirmarICS = () => {
-    const semanas = parseInt(semanasICS, 10);
-    if (isNaN(semanas) || semanas < 1) {
-      showAviso('Semanas inválidas', 'Ingresá un número mayor a 0.');
-      return;
-    }
-    if (semanas > 52) {
-      showAviso('Semanas inválidas', 'El máximo permitido es 52 semanas.');
+    const semanas = semanasDeTexto(semanasICS);
+    if (typeof semanas === 'string') {
+      showAviso('Semanas inválidas', semanas);
       return;
     }
     const bloques = expandirEventosICS(eventosICS, semanas, nombresTipoDe(config));
@@ -1011,7 +964,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
           onToggleCursando={handleToggleCursando}
         />
 
-        <TabBarEdit crear={crear} activa={tabActiva} onCambiar={setTabActiva} tema={tema} />
+        <Pestanas tabs={TABS_EDIT} activa={tabActiva} onCambiar={setTabActiva} refDe={t => (crear ? undefined : ancla(`edit-${t}`))} />
 
         {/* ── TAB: GENERAL ── */}
         {tabActiva === 'general' && (<>
@@ -1965,12 +1918,12 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                           <TouchableOpacity
                             key={fechaISO}
                             onPress={() => {
-                              setFaltaNueva(f => ({ ...f, fechaStr: isoADDMMAAAA(fechaISO) }));
+                              setFaltaNueva(f => ({ ...f, fechaStr: fechaCompleta(fechaISO) }));
                               setMostrarDropdownFechaFalta(false);
                             }}
                             style={{ padding: 8, borderBottomWidth: 1, borderBottomColor: tema.borde }}
                           >
-                            <Text style={{ color: tema.texto, textAlign: 'center' }}>{fmtFechaBloque(fechaISO)}</Text>
+                            <Text style={{ color: tema.texto, textAlign: 'center' }}>{fechaLarga(fechaISO)}</Text>
                           </TouchableOpacity>
                         ))}
                       </ScrollView>
@@ -2084,7 +2037,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                         <Text style={{ color: tema.texto, fontSize: 13 }}>
-                          {fmtFechaBloque(falta.fecha)}
+                          {fechaLarga(falta.fecha)}
                           <Text style={{ color: tema.acento }}> · {tipoLabel}</Text>
                         </Text>
                         {falta.justificada ? (
@@ -2104,7 +2057,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                       onPress={() => borrar(borradoFalta(form, falta.id), 'Falta borrada')}
                     
                       accessibilityRole="button"
-                      accessibilityLabel={`Borrar falta del ${fmtFechaBloque(falta.fecha)}`}
+                      accessibilityLabel={`Borrar falta del ${fechaLarga(falta.fecha)}`}
                     >
                       <Text style={{ color: '#F44336' }}>✕</Text>
                     </TouchableOpacity>
@@ -2229,7 +2182,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
       />
       <VistaPreviaImportModal
         bloques={vistaPreviaImport}
-        etiquetaTipo={t => tiposBloque.find(x => x.key === t)?.label ?? t}
+        etiquetaTipo={t => nombreTipo(config, t as BloqueHorario['tipo'])}
         primerDia={config.horarioPrimerDia ?? 'lunes'}
         onCancelar={() => setVistaPreviaImport(null)}
         onImportar={bloques => {

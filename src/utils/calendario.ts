@@ -153,17 +153,25 @@ export function tituloMes(iso: string): string {
   return `${MESES_LARGO[f.getMonth()]} ${f.getFullYear()}`;
 }
 
-/** "26/10 – 1/11" */
+/** "2026-03-07" → "07/03" */
+export function fechaCorta(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+/** "2026-03-07" → "07/03/2026". Lo que no es una fecha queda igual. */
+export function fechaCompleta(iso: string): string {
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(iso) ? `${fechaCorta(iso)}/${iso.slice(0, 4)}` : iso;
+}
+
+/** "26/10 – 01/11" */
 export function tituloSemana(iso: string, primerDia: PrimerDia = 'lunes'): string {
   const dias = diasSemana(iso, primerDia);
-  const corto = (d: string) => { const f = isoAFecha(d); return `${f.getDate()}/${f.getMonth() + 1}`; };
-  return `${corto(dias[0])} – ${corto(dias[6])}`;
+  return `${fechaCorta(dias[0])} – ${fechaCorta(dias[6])}`;
 }
 
 /** "Mié 28/10/2026" */
 export function fechaLarga(iso: string): string {
-  const f = isoAFecha(iso);
-  return `${DIAS_CORTO[f.getDay()]} ${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}/${f.getFullYear()}`;
+  return `${DIAS_CORTO[isoAFecha(iso).getDay()]} ${fechaCompleta(iso)}`;
 }
 
 export function mismoMes(a: string, b: string): boolean {
@@ -172,8 +180,7 @@ export function mismoMes(a: string, b: string): boolean {
 
 /** "Semana del 26/10" para el lunes (o domingo) de la semana. */
 export function tituloSemanaDel(inicio: string): string {
-  const f = isoAFecha(inicio);
-  return `Semana del ${f.getDate()}/${f.getMonth() + 1}`;
+  return `Semana del ${fechaCorta(inicio)}`;
 }
 
 /**

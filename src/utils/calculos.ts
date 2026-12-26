@@ -412,20 +412,9 @@ export function renumerarMaterias(materias: Materia[], guardada: Materia): Mater
     ...colorFijo(m, i + 1, m.id === materiaGuardada.id ? actual : m),
     // Un número que no es de nadie se quita: si no, la próxima materia que lo reciba pasaría a ser previa.
     ...cambiarPrevias(m, n => mapaNumeros.get(n)),
-    esPreviaDe: [] as number[],
   }));
 
-  // Recomputar esPreviaDe invirtiendo previasNecesarias para mantenerlo siempre sincronizado
-  remapped.forEach(m => {
-    m.previasNecesarias.forEach(numPrev => {
-      const prev = remapped.find(x => x.numero === numPrev);
-      if (prev && !prev.esPreviaDe.includes(m.numero)) {
-        prev.esPreviaDe.push(m.numero);
-      }
-    });
-  });
-
-  return remapped;
+  return conEsPreviaDe(remapped);
 }
 
 /**
@@ -616,4 +605,16 @@ export function materiasQueTraba(m: Materia, materias: Materia[], config?: Confi
   return materias
     .filter(x => nums.has(x.numero))
     .sort((a, b) => a.semestre - b.semestre || a.numero - b.numero);
+}
+
+/** Las mismas materias con `esPreviaDe` rehecho a partir de las previas que pide cada una. */
+export function conEsPreviaDe(materias: Materia[]): Materia[] {
+  const lista = materias.map(m => ({ ...m, esPreviaDe: [] as number[] }));
+  lista.forEach(m => {
+    m.previasNecesarias.forEach(numPrev => {
+      const prev = lista.find(x => x.numero === numPrev);
+      if (prev && !prev.esPreviaDe.includes(m.numero)) prev.esPreviaDe.push(m.numero);
+    });
+  });
+  return lista;
 }

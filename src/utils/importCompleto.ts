@@ -3,7 +3,7 @@ import { generarIdUnico, jsonAMaterias, normalizarTipo, normalizarEvaluacionesIm
 import type { MateriaJson } from './importExport';
 import { sinPreviasInexistentes } from './previas';
 import { limpiarMinimos } from './minimosTipo';
-import { aNumero, repararMaterias } from './repararMaterias';
+import { aNumero, listaDeNumeros, repararMaterias } from './repararMaterias';
 import { leerBloque } from './bloques';
 import { enUnRenglon } from './texto';
 import { MAX_SEMESTRE } from './decimal';
@@ -47,9 +47,6 @@ function limpiarBloques(bloques: unknown): Materia['bloques'] {
   if (!Array.isArray(bloques)) return [];
   return bloques.map(b => leerBloque(b, generarIdUnico())).filter((b): b is BloqueHorario => b !== null);
 }
-
-const listaDeNumeros = (v: unknown): number[] =>
-  (Array.isArray(v) ? [...new Set(v.map(aNumero))].filter((n): n is number => n !== null) : []);
 
 const entre = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 

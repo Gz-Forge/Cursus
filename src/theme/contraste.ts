@@ -15,9 +15,12 @@ export function contraste(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** Color del texto sobre un botón de color `fondo`: blanco, salvo que no se lea (amarillo, celeste…). */
-export function textoSobre(fondo: string): string {
-  return contraste('#FFFFFF', fondo) < 2.5 ? '#121212' : '#FFFFFF';
+/**
+ * Color del texto sobre un `fondo` de color: blanco, salvo que no se lea (amarillo, celeste…).
+ * Con letra chica conviene pedir más contraste: `minimo` 3.
+ */
+export function textoSobre(fondo: string, minimo = 2.5): string {
+  return contraste('#FFFFFF', fondo) < minimo ? '#121212' : '#FFFFFF';
 }
 
 /** El mismo color, aclarado u oscurecido lo justo para leerse sobre `fondo` (contraste `minimo` o más). */

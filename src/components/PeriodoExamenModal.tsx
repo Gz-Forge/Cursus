@@ -9,7 +9,7 @@ import { modificarPerfil, useStore } from '../store/useStore';
 import { PeriodoExamen } from '../types';
 import { periodoSinCiclo, ordenarPeriodos, inicioAIso, finAIso, finVigente, cruzaAnio, pasarAAutomatico, periodosTerminadosPendientes } from '../utils/periodosExamen';
 import {
-  grillaMes, encabezadoDias, sumarMeses, tituloMes, hoyIso, mismoMes, isoAFecha, fechaLarga,
+  grillaMes, encabezadoDias, sumarMeses, tituloMes, hoyIso, mismoMes, isoAFecha, fechaCompleta, fechaLarga,
 } from '../utils/calendario';
 import { estadoA11y } from '../utils/estadoA11y';
 import { contar } from '../utils/cantidad';
@@ -30,7 +30,7 @@ const isoADdmm = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}`;
 /** Texto de una fecha de período: 'DD/MM' (ciclo) o 'DD/MM/AAAA'. */
 function textoFecha(f: string): string {
   if (RE_DDMM.test(f)) return `${f.slice(0, 2)}/${f.slice(3, 5)}`;
-  return `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+  return fechaCompleta(f);
 }
 
 /** "01/07 – 20/07", o "15/07" si inicio = fin. */

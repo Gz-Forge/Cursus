@@ -1,5 +1,5 @@
 import { sanitizarConfigImportada } from '../utils/configImport';
-import { esClaro } from '../utils/colores';
+import { textoSobre } from '../theme/contraste';
 import { cadenaDe, caminoA, CUADRO, curva, dibujoColumnas, dibujoFilas } from '../utils/mapaPrevias';
 
 const m = (numero: number, previasNecesarias: number[] = [], semestre = 1) => ({ id: `m${numero}`, numero, previasNecesarias, semestre });
@@ -112,7 +112,9 @@ describe('configuración y colores', () => {
     expect(JSON.stringify(sanitizarConfigImportada({ vistaMapa: 'otra' }))).not.toContain('"vistaMapa":"otra"');
   });
   it('elige letra negra sobre colores claros', () => {
-    expect(esClaro('#FFD700')).toBe(true);
-    expect(esClaro('#1A237E')).toBe(false);
+    expect(textoSobre('#FFD700')).toBe('#121212');
+    expect(textoSobre('#1A237E')).toBe('#FFFFFF');
+    // Números chicos del mapa sobre el verde de aprobada y el gris de por cursar.
+    expect([textoSobre('#4CAF50', 3), textoSobre('#9E9E9E', 3)]).toEqual(['#121212', '#121212']);
   });
 });

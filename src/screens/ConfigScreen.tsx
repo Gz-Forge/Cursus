@@ -42,6 +42,9 @@ import { logrosOrdenados, textoLogro } from '../utils/logros';
 import { estadoA11y } from '../utils/estadoA11y';
 import { rielApagado, textoSobre } from '../theme/contraste';
 import { nombreTipo } from '../utils/tiposBloque';
+import { Pestanas, Pestana } from '../components/Pestanas';
+import { fechaCompleta } from '../utils/calendario';
+import { useClicDerecho } from '../utils/useClicDerecho';
 
 // ── Anclas: cada ajuste del buscador registra su posición para poder llevar el scroll hasta él ──
 interface AnclasCtxValor {
@@ -74,11 +77,6 @@ function Ancla({ id, children }: { id: string; children: React.ReactNode }) {
   );
 }
 
-function formatearFecha(iso: string): string {
-  const [a, m, d] = iso.split('-');
-  return a && m && d ? `${d}/${m}/${a}` : iso;
-}
-
 // ── Paleta completa para el color picker ────────────────────────────────────
 // ── Color: paleta, selector visual y código (punto 29) ─────────────────────
 function ColorInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
@@ -87,43 +85,12 @@ function ColorInput({ value, onChange, label }: { value: string; onChange: (v: s
 
 type Tab = 'notas' | 'horario' | 'app' | 'datos';
 
-function TabBar({ activa, onCambiar, tema }: { activa: Tab; onCambiar: (t: Tab) => void; tema: any }) {
-  const tabs: { id: Tab; icon: string; label: string }[] = [
-    { id: 'notas',   icon: '📊', label: 'Notas'   },
-    { id: 'horario', icon: '📅', label: 'Horario' },
-    { id: 'app',     icon: '🎨', label: 'App'     },
-    { id: 'datos',   icon: '📦', label: 'Datos'   },
-  ];
-  return (
-    <View style={{ flexDirection: 'row', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
-      {tabs.map(t => (
-        <TouchableOpacity
-          accessibilityRole="button" {...estadoA11y({ selected: activa === t.id })}
-          key={t.id}
-          ref={ancla(`panel-${t.id}`)}
-          onPress={() => onCambiar(t.id)}
-          style={{ flex: 1, alignItems: 'center', paddingVertical: 10 }}
-        >
-          <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{
-            color: activa === t.id ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario,
-            fontSize: 11,
-            fontWeight: activa === t.id ? '700' : '400',
-            marginTop: 2,
-          }}>
-            {t.label}
-          </Text>
-          {activa === t.id && (
-            <View style={{
-              position: 'absolute', bottom: 0, left: 8, right: 8,
-              height: 2, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 1,
-            }} />
-          )}
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
+const TABS: Pestana<Tab>[] = [
+  { id: 'notas',   icon: '📊', label: 'Notas'   },
+  { id: 'horario', icon: '📅', label: 'Horario' },
+  { id: 'app',     icon: '🎨', label: 'App'     },
+  { id: 'datos',   icon: '📦', label: 'Datos'   },
+];
 
 /** Cinco materias fijas para la vista previa del encabezado de semestre: 2 exoneradas, 1 aprobada, 1 cursando, 1 por cursar. */
 function materiasEjemplo(config: Config): Materia[] {
@@ -276,16 +243,7 @@ export function ConfigScreen() {
       { labelConfirmar: 'Agregar' },
     );
   };
-  const agregarTiposRef = useRef(agregarTiposDeMaterias);
-  agregarTiposRef.current = agregarTiposDeMaterias;
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const nodo = botonAgregarTipoRef.current as unknown as HTMLElement | null;
-    if (!nodo || typeof nodo.addEventListener !== 'function') return;
-    const alClicDerecho = (e: Event) => { e.preventDefault(); agregarTiposRef.current(); };
-    nodo.addEventListener('contextmenu', alClicDerecho);
-    return () => nodo.removeEventListener('contextmenu', alClicDerecho);
-  });
+  useClicDerecho(botonAgregarTipoRef, agregarTiposDeMaterias);
   const materiasConHorario = materias.filter(m => {
     if (calcularEstadoFinal(m, config) !== 'cursando') return false;
     const tieneBloques = (m.bloques ?? []).length > 0;
@@ -435,7 +393,7 @@ export function ConfigScreen() {
             </View>
           )}
 
-          <TabBar activa={tabActiva} onCambiar={setTabActiva} tema={tema} />
+          <Pestanas tabs={TABS} activa={tabActiva} onCambiar={setTabActiva} refDe={t => ancla(`panel-${t}`)} marginBottom={20} />
 
           {!buscando && tabActiva === 'app' && (
           <>
@@ -1529,7 +1487,7 @@ export function ConfigScreen() {
                 {logrosOrdenados(config.logros).map(l => (
                   <View key={`${l.tipo}-${l.numero}`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
                     <Text style={{ color: tema.texto, fontSize: 14, flex: 1, marginRight: 8 }}>{textoLogro(l)}</Text>
-                    <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{formatearFecha(l.fecha)}</Text>
+                    <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>{fechaCompleta(l.fecha)}</Text>
                   </View>
                 ))}
               </ScrollView>

@@ -27,7 +27,7 @@ describe('calendario del SelectorFecha (1)', () => {
     expect(sumarMeses('2026-12-15', 1)).toBe('2027-01-01');
     expect(sumarMeses('2027-01-31', -1)).toBe('2026-12-01');
     expect(sumarDias('2026-12-31', 1)).toBe('2027-01-01');
-    expect(tituloSemana('2026-12-30')).toBe('28/12 – 3/1');
+    expect(tituloSemana('2026-12-30')).toBe('28/12 – 03/01');
     expect(tituloMes('2027-01-04')).toBe('Enero 2027');
   });
 
@@ -95,7 +95,7 @@ describe('lista de horarios agrupada por semana (24)', () => {
   it('encabezado al empezar cada semana', () => {
     expect(encabezadoSemana('2026-10-28', undefined, true)).toBe('Semana del 26/10');
     expect(encabezadoSemana('2026-10-29', '2026-10-28', false)).toBeNull();
-    expect(encabezadoSemana('2026-11-02', '2026-10-29', false)).toBe('Semana del 2/11');
+    expect(encabezadoSemana('2026-11-02', '2026-10-29', false)).toBe('Semana del 02/11');
   });
 
   it('la semana que continúa en otra página lleva "(sigue)"', () => {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { legibleSobre, naranjaAviso, textoSobre } from '../theme/contraste';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { ancla } from '../tutorial/anclas';
@@ -15,6 +15,7 @@ import { notaEnTexto } from '../utils/numerosNotas';
 import { cumpleALaVez, esALaVez, grupoCumplido, leerGrupos, loQueFalta, previaCumplida, textoGrupo } from '../utils/previas';
 import { estadoA11y } from '../utils/estadoA11y';
 import { creditosTxt } from '../utils/cantidad';
+import { useClicDerecho } from '../utils/useClicDerecho';
 
 
 function badgeCreditos(materia: Materia, config: Config): string {
@@ -66,21 +67,7 @@ export function MateriaCard({ materia, todasLasMaterias, config, onEditar, onVer
   const envolturaRef = useRef<View>(null);
   // Lección "Crear una materia": la recién creada es la única que no es de la carrera de ejemplo.
   const enTutorial = useTutorial(s => s.lugar !== null) && !materia.id.startsWith('tut-');
-  const onMarcarRef = useRef(onMarcar);
-  onMarcarRef.current = onMarcar;
-  const marcable = !!onMarcar;
-  // Web/escritorio: clic derecho (contextmenu) sobre el nodo DOM, sin menú del navegador.
-  useEffect(() => {
-    if (!esWeb || !marcable) return;
-    const nodo = envolturaRef.current as unknown as HTMLElement | null;
-    if (!nodo || typeof nodo.addEventListener !== 'function') return;
-    const alClicDerecho = (e: Event) => {
-      e.preventDefault();
-      onMarcarRef.current?.();
-    };
-    nodo.addEventListener('contextmenu', alClicDerecho);
-    return () => nodo.removeEventListener('contextmenu', alClicDerecho);
-  }, [esWeb, marcable]);
+  useClicDerecho(envolturaRef, onMarcar);
   const tema = useTema();
   const { getColor, getIcono, getLabel, getLabelSingular } = useEstadoEstilo();
 

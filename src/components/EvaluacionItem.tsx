@@ -19,7 +19,7 @@ import { ultimoMaximo, ajustarNota, cambioDeMaximo } from '../utils/numerosNotas
 import { formatearDecimal, parsearDecimal, textoEditableDecimal } from '../utils/decimal';
 import { SelectorFecha } from './SelectorFecha';
 import { SelectorHorario } from './SelectorHorario';
-import { esIsoValida } from '../utils/calendario';
+import { esIsoValida, fechaCompleta } from '../utils/calendario';
 import { HorarioSugerido } from '../utils/horarioSelector';
 import { CampoSalon } from './CampoSalon';
 import { estadoA11y } from '../utils/estadoA11y';
@@ -30,11 +30,6 @@ import { idNuevo } from '../utils/ids';
 // ── Constantes ────────────────────────────────────────────────────────────────
 
 // ── Helpers de formato ────────────────────────────────────────────────────────
-
-function isoToDisplay(iso: string): string {
-  const [y, mo, d] = iso.split('-');
-  return `${d}/${mo}/${y}`;
-}
 
 function fmtNum(n: number): string {
   return formatearDecimal(n, 2);
@@ -106,7 +101,7 @@ function FechaHoraPicker({
   };
 
   const labelFecha = tieneFecha
-    ? `📅 ${isoToDisplay(fecha!)}${hora !== undefined ? `  ${fmtMin(hora)}` : ''}`
+    ? `📅 ${fechaCompleta(fecha!)}${hora !== undefined ? `  ${fmtMin(hora)}` : ''}`
     : null;
 
   return (

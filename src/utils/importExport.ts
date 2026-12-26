@@ -11,8 +11,9 @@ import { esIsoValida, hoyIso } from './calendario';
 import { CAMPOS_EXTRA_CONFIG, fechaExamenValida, periodoExamenValido, valorConfigValido } from './configImport';
 import { pasarAAutomatico } from './periodosExamen';
 import { ajustarNota, quitarUmbralesInvalidos } from './numerosNotas';
-import { limpiarMinimos, normalizarTipo } from './minimosTipo';
+import { limpiarMinimos, limpiarTipos, normalizarTipo } from './minimosTipo';
 import { nombreTipo } from './tiposBloque';
+import { conEsPreviaDe } from './calculos';
 
 export { normalizarTipo };
 
@@ -107,26 +108,10 @@ export interface MateriaJson {
 
 const MAX_TIPOS_FORMACION = 50;
 
-const MAX_LARGO_TIPO = 100;
 const MAX_LARGO_NOMBRE_TIPO = 60;
 
 /** Limpia una lista de tipos de formación: strings no vacíos, recortados, sin repetidos, con tope. */
-export function sanitizarTipos(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  const vistos = new Set<string>();
-  for (const t of raw) {
-    if (typeof t !== 'string') continue;
-    const limpio = t.trim().slice(0, MAX_LARGO_TIPO).trim();
-    if (!limpio) continue;
-    const norm = normalizarTipo(limpio);
-    if (vistos.has(norm)) continue;
-    vistos.add(norm);
-    out.push(limpio);
-    if (out.length >= MAX_TIPOS_FORMACION) break;
-  }
-  return out;
-}
+export const sanitizarTipos = (raw: unknown): string[] => limpiarTipos(raw, MAX_TIPOS_FORMACION);
 
 /**
  * Une los tipos existentes con los del archivo y con los usados por las materias importadas.
@@ -299,7 +284,7 @@ function conAvisos(materias: Materia[], avisos: string[]): Importacion {
 function armarCarrera(datos: MateriaJson[], oportunidadesDefault: number): Importacion {
   const { orden, numeros } = numerarMaterias(datos);
   const lector = lectorDePrevias(datos, numeros);
-  const materias = deriveRelaciones(conIdsPropios(orden.map((i, pos) =>
+  const materias = conEsPreviaDe(conIdsPropios(orden.map((i, pos) =>
     crearMateria({ ...datos[i], numero: numeros[i] }, pos, lector.leer(i), oportunidadesDefault)), []));
   return conAvisos(materias, [...lector.avisos(), ...gruposRecortados(datos)]);
 }
@@ -458,23 +443,6 @@ export function esFormatoMultiMateriaEval(parsed: unknown[]): boolean {
 }
 
 export type ModoImport = 'solo_nuevas' | 'actualizar' | 'reemplazar';
-
-/**
- * Given a list of Materias where esPreviaDe is populated,
- * recomputes previasNecesarias for the whole list by inverting esPreviaDe.
- */
-function deriveRelaciones(materias: Materia[]): Materia[] {
-  const result = materias.map(m => ({ ...m, esPreviaDe: [] as number[] }));
-  result.forEach(m => {
-    m.previasNecesarias.forEach(numPrev => {
-      const prev = result.find(x => x.numero === numPrev);
-      if (prev && !prev.esPreviaDe.includes(m.numero)) {
-        prev.esPreviaDe.push(m.numero);
-      }
-    });
-  });
-  return result;
-}
 
 /**
  * Merges a parsed MateriaJson array into the existing Materia list.
@@ -698,7 +666,7 @@ export function importarCarreraJson(
     ...conIdsPropios(creadas, existentes),
   ];
   resultado.sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
-  return conAvisos(deriveRelaciones(resultado), [...lector.avisos(), ...gruposRecortados(jsonData.filter((_, i) => !pares[i])), ...avisoSinSumar]);
+  return conAvisos(conEsPreviaDe(resultado), [...lector.avisos(), ...gruposRecortados(jsonData.filter((_, i) => !pares[i])), ...avisoSinSumar]);
 }
 
 export interface PreviaImportacion {

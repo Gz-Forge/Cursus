@@ -24,14 +24,14 @@ import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pes
 import {
   exportarJSONMultiMateria, compartirArchivo,
   parsearJSONMultiMateria, leerArchivo, repartirHorarios, sumarBloques, bloquesDeFilas,
-  parsearCSV, leerICS, expandirEventosICS,
+  parsearCSV, EventoICS, eventosDeCalendario, semanasDeTexto, expandirEventosICS,
   generarEjemploCSV, generarEjemploTexto,
   avisoSinCursar, filasDeVistaPrevia, textoImportados, type FilaParseada,
 } from '../utils/horarioImportExport';
 import { desplazamientoHoy } from '../utils/horarioHoy';
 import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
-import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, semanasEntre, sumarDias, sumarMeses, tituloMes } from '../utils/calendario';
+import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, fechaCorta, semanasEntre, sumarDias, sumarMeses, tituloMes } from '../utils/calendario';
 import { fmtNum } from '../utils/ayudas';
 import { focoEnBoton, hayVentanaAbierta } from '../utils/teclado';
 import { COLORES_MATERIA_DEFAULT } from '../utils/vistaMes';
@@ -57,6 +57,7 @@ import { contar, materiasTxt } from '../utils/cantidad';
 import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
 import { nombreTipo } from '../utils/tiposBloque';
+import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
 
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const HORA_DEF_INICIO = 7 * 60;
@@ -64,11 +65,6 @@ const HORA_DEF_FIN   = 22 * 60;
 const PX_POR_MIN     = 1.2;
 const HORA_PX        = 60 * PX_POR_MIN; // 72px por hora
 const TIME_COL_W     = 38;
-
-function fmtFechaCorta(iso: string): string {
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
-}
 
 /**
  * Punto 91: texto del bloque. Con dos líneas o más: la materia en negrita y
@@ -174,8 +170,10 @@ export function HorarioScreen() {
   const [importMateriaConfirmada, setImportMateriaConfirmada] = useState(false);
   const [importTexto, setImportTexto] = useState('');
   const [importFilas, setImportFilas] = useState<FilaParseada[]>([]);
-  const [importEventosICS, setImportEventosICS] = useState<ReturnType<typeof leerICS>['eventos']>([]);
+  const [importEventosICS, setImportEventosICS] = useState<EventoICS[]>([]);
   const [importSemanasICS, setImportSemanasICS] = useState('16');
+  /** Clases del calendario que esperan confirmación; null = cerrada. */
+  const [vistaPreviaICS, setVistaPreviaICS] = useState<BloqueHorario[] | null>(null);
   const [importAcordeon, setImportAcordeon] = useState(false);
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
@@ -730,6 +728,7 @@ export function HorarioScreen() {
     setImportTexto('');
     setImportFilas([]);
     setImportEventosICS([]);
+    setVistaPreviaICS(null);
     setImportSemanasICS('16');
     setImportAcordeon(false);
   };
@@ -1164,7 +1163,7 @@ export function HorarioScreen() {
   );
   const tituloCabecera = vista === 'mes'
     ? tituloMes(mesIso)
-    : `${fmtFechaCorta(fechasSemanaDisplay[0])} — ${fmtFechaCorta(fechasSemanaDisplay[6])}`;
+    : `${fechaCorta(fechasSemanaDisplay[0])} — ${fechaCorta(fechasSemanaDisplay[6])}`;
   const ayudaCabecera = vista === 'mes'
     ? { activo: mesEsActual, texto: mesEsActual ? 'Este mes' : 'Ir a hoy' }
     : { activo: weekOffset === 0, texto: weekOffset === 0 ? 'Esta semana' : 'Ir a hoy' };
@@ -1417,7 +1416,7 @@ export function HorarioScreen() {
                     backgroundColor: esHoy ? (tema.acentoFondo ?? tema.acento) : undefined,
                     borderRadius: 8, paddingHorizontal: 3,
                   }}>
-                    {fmtFechaCorta(fecha)}
+                    {fechaCorta(fecha)}
                   </Text>
                   {evaluacionesSinHora.filter(ev => ev.fecha === fecha).map(ev => {
                     const nombre = ev.nombre.trim() || ev.grupoNombre || 'Evaluación';
@@ -2611,7 +2610,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {filasDeVistaPrevia(importFilas).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > filasDeVistaPrevia(importFilas).length && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - filasDeVistaPrevia(importFilas).length} más</Text>}
@@ -2680,7 +2679,7 @@ export function HorarioScreen() {
                     <View style={{ marginBottom: 8 }}>
                       {filasDeVistaPrevia(importFilas).map((f, i) => (
                         <Text key={i} style={{ color: f.error ? '#F44336' : tema.textoSecundario, fontSize: 10 }}>
-                          {f.error ? `❌ ${f.error}` : `✅ ${fmtFechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
+                          {f.error ? `❌ ${f.error}` : `✅ ${fechaCorta(f.fecha!)} ${fmtMin(f.horaInicio!)}–${fmtMin(f.horaFin!)} · ${labelDeTipo(f.tipo!)}`}
                         </Text>
                       ))}
                       {importFilas.length > filasDeVistaPrevia(importFilas).length && <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>...y {importFilas.length - filasDeVistaPrevia(importFilas).length} más</Text>}
@@ -2746,9 +2745,8 @@ export function HorarioScreen() {
                             try {
                               const texto = await leerArchivo(['text/calendar', '*/*']);
                               if (!texto) return;
-                              const { eventos, avisos } = leerICS(texto);
-                              if (eventos.length === 0) { showAlert('Sin clases', avisos.join('\n\n') || 'No se encontraron eventos en el archivo ICS.'); return; }
-                              if (avisos.length > 0) showAlert('Revisá el calendario', avisos.join('\n\n'));
+                              const eventos = eventosDeCalendario(texto, showAlert);
+                              if (eventos.length === 0) return;
                               setImportEventosICS(eventos);
                             } catch (e: any) { showAlert('Error', e.message); }
                           }}
@@ -2778,13 +2776,9 @@ export function HorarioScreen() {
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => {
-                            const semanas = parseInt(importSemanasICS, 10);
-                            if (isNaN(semanas) || semanas < 1) { showAviso('Semanas inválidas', 'Ingresá un número mayor a 0.'); return; }
-                            if (semanas > 52) { showAviso('Máximo 52 semanas permitidas'); return; }
-                            const bloques = expandirEventosICS(importEventosICS, semanas, nombresTipoDe(config));
-                            const total = aplicarBloquesAMaterias(bloques, [...importMateriasSelec]);
-                            setModalImport(false); resetImport();
-                            avisarImportados(total, importFilas.filter(f => f.error).length, [...importMateriasSelec]);
+                            const semanas = semanasDeTexto(importSemanasICS);
+                            if (typeof semanas === 'string') { showAviso('Semanas inválidas', semanas); return; }
+                            setVistaPreviaICS(expandirEventosICS(importEventosICS, semanas, nombresTipoDe(config))); // se confirma en la vista previa
                           }}
                           style={{ flex: 2, padding: 12, backgroundColor: tema.acentoFondo ?? tema.acento, borderRadius: 8, alignItems: 'center' }}>
                           <Text style={{ color: tema.sobreAcento, fontWeight: '700' }}>Importar</Text>
@@ -2798,6 +2792,19 @@ export function HorarioScreen() {
             </TouchableOpacity>
           </ScrollView>
         </TouchableOpacity>
+        <VistaPreviaImportModal
+          bloques={vistaPreviaICS}
+          etiquetaTipo={t => labelDeTipo(t as TipoBloque)}
+          primerDia={primerDia}
+          nota={importMateriasSelec.size > 1 ? `En cada una de las ${importMateriasSelec.size} materias elegidas.` : undefined}
+          onCancelar={() => setVistaPreviaICS(null)}
+          onImportar={bloques => {
+            const ids = [...importMateriasSelec];
+            const total = aplicarBloquesAMaterias(bloques, ids);
+            setModalImport(false); resetImport();
+            avisarImportados(total, 0, ids);
+          }}
+        />
       </Modal>
 
       {/* Modal Filtro de bloques */}
@@ -3298,7 +3305,7 @@ export function HorarioScreen() {
                     {cmbPaso === 2 && cmbMateriaId
                       ? `${materiasEnCurso.find(m => m.id === cmbMateriaId)?.nombre ?? ''} · `
                       : ''}
-                    {(() => { const [, mo, d] = modalCrearBloque.fecha.split('-'); return `${d}/${mo}`; })()} · {fmtMin(modalCrearBloque.horaInicio)}{modalCrearBloque.horaFin !== null ? `–${fmtMin(modalCrearBloque.horaFin)}` : ''}
+                    {fechaCorta(modalCrearBloque.fecha)} · {fmtMin(modalCrearBloque.horaInicio)}{modalCrearBloque.horaFin !== null ? `–${fmtMin(modalCrearBloque.horaFin)}` : ''}
                   </Text>
                 )}
               </View>

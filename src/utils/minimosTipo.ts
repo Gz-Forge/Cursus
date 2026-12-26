@@ -13,8 +13,9 @@ export function normalizarTipo(t: string): string {
 
 const MAX_LARGO_TIPO = 100;
 
-/** Tipos recortados, sin vacíos ni repetidos. */
-function limpiarTipos(tipos: unknown[]): string[] {
+/** Tipos recortados, sin vacíos ni repetidos, y como mucho `tope`. */
+export function limpiarTipos(tipos: unknown, tope = Infinity): string[] {
+  if (!Array.isArray(tipos)) return [];
   const vistos = new Set<string>();
   const out: string[] = [];
   for (const t of tipos) {
@@ -24,6 +25,7 @@ function limpiarTipos(tipos: unknown[]): string[] {
     if (!norm || vistos.has(norm)) continue;
     vistos.add(norm);
     out.push(limpio);
+    if (out.length >= tope) break;
   }
   return out;
 }

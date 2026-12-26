@@ -4,7 +4,7 @@ import { useTema } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import { useAlert } from '../contexts/AlertContext';
 import { Materia } from '../types';
-import { hoyIso, esIsoValida } from '../utils/calendario';
+import { hoyIso, esIsoValida, fechaCompleta } from '../utils/calendario';
 import { proximoPeriodo } from '../utils/periodosExamen';
 import { textoOportunidades, textoUso, totalOportunidades } from '../utils/oportunidades';
 import { estadoSinPlazo } from '../utils/calculos';
@@ -36,11 +36,6 @@ export function quitarUsoEn<T extends Pick<Materia, 'oportunidadesExamen' | 'his
   };
 }
 
-const isoADisplay = (iso: string) => {
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
-};
-
 /**
  * Debajo del campo "Oportunidades restantes": ● por cada restante y ○ por cada usada,
  * texto "2 de 3 · próximo período: julio", plazo para dar examen e historial plegable.
@@ -67,11 +62,11 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
   if (venc && dias !== null) {
     if (dias < 0) {
       vencido = true;
-      textoPlazo = `Venció el ${isoADisplay(venc)}: tenés que recursar`;
+      textoPlazo = `Venció el ${fechaCompleta(venc)}: tenés que recursar`;
     } else if (dias === 0) {
-      textoPlazo = `Plazo para dar examen: vence hoy (${isoADisplay(venc)})`;
+      textoPlazo = `Plazo para dar examen: vence hoy (${fechaCompleta(venc)})`;
     } else {
-      textoPlazo = `Plazo para dar examen: vence el ${isoADisplay(venc)} (faltan ${dias} ${dias === 1 ? 'día' : 'días'})`;
+      textoPlazo = `Plazo para dar examen: vence el ${fechaCompleta(venc)} (faltan ${dias} ${dias === 1 ? 'día' : 'días'})`;
     }
   }
 
@@ -105,7 +100,7 @@ export function OportunidadesInfo({ materia, onQuitarUso, onCambiarFechaInicioPl
             style={{ paddingVertical: 4 }}
           >
             <Text style={{ color: acento, fontSize: 12, fontWeight: '600' }}>
-              {`Desde: ${tieneInicio ? isoADisplay(materia.fechaInicioPlazo!) : 'hoy'} ${editandoFecha ? '▴' : '▾'}`}
+              {`Desde: ${tieneInicio ? fechaCompleta(materia.fechaInicioPlazo!) : 'hoy'} ${editandoFecha ? '▴' : '▾'}`}
             </Text>
           </TouchableOpacity>
           {editandoFecha && onCambiarFechaInicioPlazo && (

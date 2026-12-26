@@ -1,5 +1,5 @@
 import { Config, ColorBloque, Materia, TipoBloque } from '../types';
-import { sumarDias } from './calendario';
+import { fechaCorta, sumarDias } from './calendario';
 import { claveFecha, finAIso, inicioAIso } from './periodosExamen';
 
 /**
@@ -128,13 +128,9 @@ export function periodoQueContiene(config: ConfigPeriodos, iso: string): { inici
   return null;
 }
 
-function ddmm(iso: string): string {
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-}
-
 /** Texto "01/07 – 20/07" (o "15/07" si es de un día). */
 export function textoPeriodo(p: { inicio: string; fin: string }): string {
-  return p.inicio === p.fin ? ddmm(p.inicio) : `${ddmm(p.inicio)} – ${ddmm(p.fin)}`;
+  return p.inicio === p.fin ? fechaCorta(p.inicio) : `${fechaCorta(p.inicio)} – ${fechaCorta(p.fin)}`;
 }
 
 // ── Color de la materia ───────────────────────────────────────────────

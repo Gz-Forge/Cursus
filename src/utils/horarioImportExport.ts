@@ -690,6 +690,21 @@ function comienzosDeEvento(ev: EventoICS, semanas: number): Date[] {
   return out;
 }
 
+/** Eventos de un calendario, con sus avisos ya mostrados. Vacío si no hay nada para importar. */
+export function eventosDeCalendario(texto: string, avisar: (titulo: string, detalle: string) => void): EventoICS[] {
+  const { eventos, avisos } = leerICS(texto);
+  if (eventos.length === 0) avisar('Sin clases', avisos.join('\n\n') || 'No se encontraron eventos en el archivo ICS.');
+  else if (avisos.length > 0) avisar('Revisá el calendario', avisos.join('\n\n'));
+  return eventos;
+}
+
+/** Cuántas semanas repetir los eventos recurrentes (1 a 52), o el texto de qué está mal. */
+export function semanasDeTexto(texto: string): number | string {
+  const n = parseInt(texto, 10);
+  if (isNaN(n) || n < 1) return 'Ingresá un número mayor a 0.';
+  return n > 52 ? 'El máximo permitido es 52 semanas.' : n;
+}
+
 export function expandirEventosICS(eventos: EventoICS[], semanas: number, nombres: NombresTipo = {}): BloqueHorario[] {
   const bloques: BloqueHorario[] = [];
   for (const ev of eventos) {

@@ -13,6 +13,7 @@ import { contar } from '../utils/cantidad';
 import { rielApagado, textoSobre } from '../theme/contraste';
 import { fmtMin } from '../utils/horarioSelector';
 import { nombreTipo } from '../utils/tiposBloque';
+import { fechaCompleta } from '../utils/calendario';
 
 const DIAM_PUNTO = 8;
 const DIAM_TORTA = 14;
@@ -132,7 +133,6 @@ export function VistaMesHorario({
   };
 
   const agenda = agendaDelDia(porDia.get(diaSel) ?? [], clasesDia.get(diaSel) ?? []);
-  const [yy, mm, dd] = diaSel.split('-');
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
@@ -221,7 +221,7 @@ export function VistaMesHorario({
         {/* Lista del día */}
         <View style={{ marginTop: 14, paddingHorizontal: 4 }}>
           <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14, marginBottom: 6 }}>
-            {`${dd}/${mm}/${yy}`}
+            {fechaCompleta(diaSel)}
           </Text>
           {agenda.length === 0 ? (
             <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>

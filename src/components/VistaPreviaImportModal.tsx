@@ -4,7 +4,7 @@ import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
 import { BloqueHorario } from '../types';
 import { resumenImportacion } from '../utils/bloquesLote';
-import { inicioSemana, encabezadoSemana, fechaLarga, PrimerDia } from '../utils/calendario';
+import { inicioSemana, encabezadoSemana, fechaCorta, fechaLarga, PrimerDia } from '../utils/calendario';
 import { fmtMin } from '../utils/horarioSelector';
 import { estadoA11y } from '../utils/estadoA11y';
 
@@ -13,16 +13,16 @@ interface Props {
   bloques: BloqueHorario[] | null;
   etiquetaTipo: (t: string) => string;
   primerDia?: PrimerDia;
+  /** Aclaración debajo de las fechas. */
+  nota?: string;
   onImportar: (bloques: BloqueHorario[]) => void;
   onCancelar: () => void;
 }
 
-const fechaCorta = (iso: string) => { const [, m, d] = iso.split('-'); return `${Number(d)}/${Number(m)}`; };
-
 /**
  * Punto 75: antes de importar bloques (JSON o calendario) se muestra cuántos se crean y cuáles.
  */
-export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lunes', onImportar, onCancelar }: Props) {
+export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lunes', nota, onImportar, onCancelar }: Props) {
   const tema = useTema();
   const r = useMemo(() => resumenImportacion(bloques ?? [], i => inicioSemana(i, primerDia)), [bloques, primerDia]);
 
@@ -38,6 +38,7 @@ export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lun
               Del {fechaCorta(r.desde)} al {fechaCorta(r.hasta)} · {r.semanas} {r.semanas === 1 ? 'semana' : 'semanas'}
             </Text>
           )}
+          {nota && r.cantidad > 0 && <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 2 }}>{nota}</Text>}
           <ScrollView style={{ flexGrow: 0, marginTop: 12 }}>
             {r.ordenados.map((b, i) => {
               const titulo = encabezadoSemana(b.fecha, r.ordenados[i - 1]?.fecha, i === 0, primerDia);

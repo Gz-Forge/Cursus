@@ -13,8 +13,13 @@ import { CONFIG_DEFAULT } from '../utils/configInicial';
 import { CONFIG_DEFAULT as DEL_STORE } from '../store/useStore';
 import { nombreTipo } from '../utils/tiposBloque';
 import { elegirFrase, elegirFraseAnio } from '../utils/frases';
-import { creditosAcumulados, creditosDeAvance } from '../utils/calculos';
+import { conEsPreviaDe, creditosAcumulados, creditosDeAvance } from '../utils/calculos';
 import { creditosPerfil } from '../utils/resumenPerfil';
+import { fechaCompleta, fechaCorta, fechaLarga } from '../utils/calendario';
+import { eventosDeCalendario, semanasDeTexto } from '../utils/horarioImportExport';
+import { limpiarTipos } from '../utils/minimosTipo';
+import { sanitizarTipos } from '../utils/importExport';
+import { listaDeNumeros } from '../utils/repararMaterias';
 
 const RAIZ = path.join(__dirname, '..');
 const archivos = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -132,5 +137,56 @@ describe('créditos obtenidos: el mismo número en Carrera, Métricas y perfiles
   it('Carrera y Métricas usan la misma regla', () => {
     for (const f of ['screens/CarreraScreen.tsx', 'screens/MetricsScreen.tsx']) expect(fs.readFileSync(path.join(RAIZ, f), 'utf8')).toContain('cuentaComoObtenida(calcularEstadoFinal(m, config), config)');
     expect(fs.readFileSync(path.join(RAIZ, 'screens/MetricsScreen.tsx'), 'utf8')).not.toContain('creditosAcumulados');
+  });
+});
+
+describe('tercera revisión de código repetido', () => {
+  const leer = (f: string) => fs.readFileSync(path.join(RAIZ, f), 'utf8');
+
+  it('fechas: siempre con dos cifras', () => {
+    expect([fechaCorta('2026-03-07'), fechaCompleta('2026-03-07'), fechaLarga('2026-03-07')]).toEqual(['07/03', '07/03/2026', 'Sáb 07/03/2026']);
+    expect(fechaCompleta('sin fecha')).toBe('sin fecha');
+  });
+
+  it('semanas de un calendario: de 1 a 52', () => {
+    expect([semanasDeTexto('1'), semanasDeTexto('52')]).toEqual([1, 52]);
+    for (const mal of ['', '0', '-3', 'abc', '53']) expect(typeof semanasDeTexto(mal)).toBe('string');
+  });
+
+  it('un calendario sin clases avisa y no devuelve nada; uno bueno no avisa', () => {
+    const avisar = jest.fn();
+    expect(eventosDeCalendario('BEGIN:VCALENDAR\r\nEND:VCALENDAR', avisar)).toEqual([]);
+    expect(avisar).toHaveBeenCalledWith('Sin clases', expect.any(String));
+    avisar.mockClear();
+    const bueno = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20270308T080000', 'DTEND:20270308T100000', 'SUMMARY:Cálculo', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    expect(eventosDeCalendario(bueno, avisar)).toHaveLength(1);
+    expect(avisar).not.toHaveBeenCalled();
+  });
+
+  it('Horarios y la materia confirman el calendario en la misma vista previa', () => {
+    for (const f of ['screens/HorarioScreen.tsx', 'screens/FormularioMateria.tsx']) {
+      expect(leer(f)).toContain('<VistaPreviaImportModal');
+      expect(leer(f)).toContain('eventosDeCalendario(texto, showAlert)');
+    }
+  });
+
+  it('las pestañas dicen cuál está elegida', () => {
+    expect(leer('components/Pestanas.tsx')).toContain('estadoA11y({ selected: activa === t.id })');
+    for (const f of ['screens/ConfigScreen.tsx', 'screens/FormularioMateria.tsx']) expect(leer(f)).toContain('<Pestanas ');
+  });
+
+  it('esPreviaDe se rehace desde las previas, sin repetidos ni números de nadie', () => {
+    const m = (numero: number, previasNecesarias: number[], esPreviaDe: number[]) => ({ id: `m${numero}`, numero, previasNecesarias, esPreviaDe }) as unknown as Materia;
+    const antes = [m(1, [], [9]), m(2, [1, 1, 7], []), m(3, [1, 2], [])];
+    expect(conEsPreviaDe(antes).map(x => x.esPreviaDe)).toEqual([[2, 3], [3], []]);
+    expect(antes[0].esPreviaDe).toEqual([9]);
+  });
+
+  it('tipos y listas de números importados', () => {
+    expect(limpiarTipos([' Básica ', 'basica', '', 3, 'Física'])).toEqual(['Básica', 'Física']);
+    expect(limpiarTipos(['a', 'b', 'c'], 2)).toEqual(['a', 'b']);
+    expect(limpiarTipos('a')).toEqual([]);
+    expect(sanitizarTipos(Array.from({ length: 60 }, (_, i) => `t${i}`))).toHaveLength(50);
+    expect(listaDeNumeros([1, '2', 'x', 1, null])).toEqual([1, 2]);
   });
 });

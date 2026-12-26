@@ -6,7 +6,7 @@ import { useTema } from '../../theme/ThemeContext';
 import { useEstadoEstilo } from '../../hooks/useEstadoEstilo';
 import { calcularEstadoFinal } from '../../utils/calculos';
 import { cadenaDe, curva, dibujoColumnas, dibujoFilas } from '../../utils/mapaPrevias';
-import { esClaro } from '../../utils/colores';
+import { textoSobre } from '../../theme/contraste';
 import { estadoA11y } from '../../utils/estadoA11y';
 
 const ANTES = '#A35CF5';
@@ -124,7 +124,7 @@ export function MapaCompleto({ materias, config, elegidaId, onElegir, onPosicion
                   </Text>
                 </View>
               ) : (
-                <Text allowFontScaling={false} style={{ color: esClaro(color) ? '#111111' : '#FFFFFF', fontSize: m.numero > 99 ? 12 : 13, fontWeight: '700' }}>
+                <Text allowFontScaling={false} style={{ color: textoSobre(color, 3), fontSize: m.numero > 99 ? 12 : 13, fontWeight: '700' }}>
                   {m.numero}
                 </Text>
               )}

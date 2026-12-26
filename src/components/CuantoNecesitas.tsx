@@ -15,6 +15,7 @@ import {
 } from '../utils/cuantoNecesito';
 import { SimuladorNotas } from './SimuladorNotas';
 import { estadoA11y } from '../utils/estadoA11y';
+import { esIsoValida, fechaCorta } from '../utils/calendario';
 
 const VERDE = '#4CAF50';
 const ROJO = '#F44336';
@@ -23,12 +24,6 @@ interface Props {
   evaluaciones: Evaluacion[];
   esNotaExamen?: boolean;
 }
-
-/** 'YYYY-MM-DD' -> 'DD/MM' */
-const fechaCorta = (iso?: string) => {
-  const m = iso?.match(/^\d{4}-(\d{2})-(\d{2})$/);
-  return m ? `${m[2]}/${m[1]}` : '';
-};
 
 
 export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
@@ -135,7 +130,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
     const base = analizarUmbral(obtenido, pesoPendiente, U);
     const p = analizarProxima(pendientes, obtenido, U);
     if (!p) return null;
-    const fecha = fechaCorta(p.proxima.fecha);
+    const fecha = esIsoValida(p.proxima.fecha) ? fechaCorta(p.proxima.fecha) : '';
     return (
       <View>
         <Text style={{ color: tema.textoSecundario, fontSize: 12 }}>

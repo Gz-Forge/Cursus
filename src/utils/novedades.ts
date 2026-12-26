@@ -61,6 +61,7 @@ export const NOVEDADES: NovedadesVersion[] = [
       ...mejora(
         'Al importar una carrera, la app avisa antes de confirmar qué previas no encontró y qué materias se piden entre sí.',
         'Los calendarios .ics respetan los días de clase, la fecha de fin y las clases cada dos semanas.',
+        'Al importar un calendario .ics desde Horarios, ves las clases antes de confirmar.',
         'Al bajar el máximo de una evaluación, la nota baja con él.',
         'Carrera, Métricas y la lista de perfiles muestran los mismos créditos obtenidos. Para sumar también las aprobadas, tocá Créditos en Carrera y activá "Incluir Aprobadas".',
       ),

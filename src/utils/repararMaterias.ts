@@ -57,17 +57,18 @@ function repararBloque(b: unknown, id: string): any {
 }
 
 const esLista = (v: unknown): v is number[] => Array.isArray(v) && v.every(esNumero);
-const numeros = (v: unknown): number[] =>
+/** Lista de números importada: sin repetidos ni lo que no es un número. */
+export const listaDeNumeros = (v: unknown): number[] =>
   (Array.isArray(v) ? [...new Set(v.map(aNumero))].filter((n): n is number => n !== null) : []);
 
 /** Previas, mínimos e historial. Con otra forma la app no abría. */
 function repararRequisitos(m: Record<string, any>): Record<string, any> {
   const cambios: Record<string, any> = {};
-  for (const k of ['previasNecesarias', 'esPreviaDe']) if (!esLista(m[k])) cambios[k] = numeros(m[k]);
-  if (m.previasSimultaneas !== undefined && !esLista(m.previasSimultaneas)) cambios.previasSimultaneas = Array.isArray(m.previasSimultaneas) ? numeros(m.previasSimultaneas) : undefined;
+  for (const k of ['previasNecesarias', 'esPreviaDe']) if (!esLista(m[k])) cambios[k] = listaDeNumeros(m[k]);
+  if (m.previasSimultaneas !== undefined && !esLista(m.previasSimultaneas)) cambios.previasSimultaneas = Array.isArray(m.previasSimultaneas) ? listaDeNumeros(m.previasSimultaneas) : undefined;
   const opciones = m.previasOpciones;
   if (opciones !== undefined && !(Array.isArray(opciones) && opciones.every(g => esLista(g) && g.length > 1))) {
-    const grupos = (Array.isArray(opciones) ? opciones.map(numeros) : []).filter(g => g.length > 0);
+    const grupos = (Array.isArray(opciones) ? opciones.map(listaDeNumeros) : []).filter(g => g.length > 0);
     // Un grupo con una sola materia es una previa común.
     const solas = grupos.filter(g => g.length === 1).flat();
     if (solas.length > 0) cambios.previasNecesarias = [...new Set([...(cambios.previasNecesarias ?? m.previasNecesarias), ...solas])];
