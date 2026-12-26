@@ -64,6 +64,7 @@ import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
 import { nombreTipo } from '../utils/tiposBloque';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
+import { HOJA } from '../utils/anchoPantalla';
 
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const HORA_DEF_INICIO = 7 * 60;
@@ -151,6 +152,7 @@ export function HorarioScreen() {
   const { getLabel } = useEstadoEstilo();
   const tema = useTemaPantalla('horario');
   const { width, height } = useWindowDimensions();
+  const anchoTablet = width >= 600;
   const isFocused = useIsFocused();
   const navigation = useNavigation<any>();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -1382,11 +1384,12 @@ export function HorarioScreen() {
           </>
         ) : (
           <>
-            {/* Móvil: layout original */}
+            {/* Móvil. En tablet los costados pesan lo mismo, así la fecha y las flechas quedan al centro. */}
+            {anchoTablet && <View style={{ flex: 1 }} />}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={vista === 'mes' ? 'Mes anterior' : 'Semana anterior'} onPress={navAnterior} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 22 }}>◀</Text>
             </TouchableOpacity>
-            <View style={{ alignItems: 'center' }}>
+            <View style={{ alignItems: 'center', ...(anchoTablet ? { width: 260 } : {}) }}>
               <View>
                 <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 14 }}>
                   {tituloCabecera}
@@ -1402,7 +1405,7 @@ export function HorarioScreen() {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={vista === 'mes' ? 'Mes siguiente' : 'Semana siguiente'} onPress={navSiguiente} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 22 }}>▶</Text>
             </TouchableOpacity>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 6, ...(anchoTablet ? { flex: 1, justifyContent: 'flex-end' } : {}) }}>
               <TouchableOpacity
                 ref={ancla('datos-horario')}
                 onPress={() => setModalDatos(true)}
@@ -2278,7 +2281,7 @@ export function HorarioScreen() {
 
       <Modal visible={modalExport} transparent animationType="fade" onRequestClose={() => cerrarModal()}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end', alignItems: Platform.OS === 'web' ? 'center' : 'stretch', padding: Platform.OS === 'web' ? 24 : 0 }} activeOpacity={1} onPress={() => cerrarModal()}>
-          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: Platform.OS !== 'web' ? 16 + safeBottomModal : 16, maxHeight: '80%', width: Platform.OS === 'web' ? '100%' : undefined, maxWidth: Platform.OS === 'web' ? 520 : undefined }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: Platform.OS !== 'web' ? 16 + safeBottomModal : 16, maxHeight: '80%', ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 520 } : HOJA) }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
               Exportar horarios
             </Text>
@@ -2419,7 +2422,7 @@ export function HorarioScreen() {
       {/* Modal Datos — punto de entrada unificado para Importar/Exportar */}
       <Modal visible={modalDatos} transparent animationType="fade" onRequestClose={() => setModalDatos(false)}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end', alignItems: Platform.OS === 'web' ? 'center' : 'stretch', padding: Platform.OS === 'web' ? 24 : 0 }} activeOpacity={1} onPress={() => setModalDatos(false)}>
-          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20, width: Platform.OS === 'web' ? '100%' : undefined, maxWidth: Platform.OS === 'web' ? 400 : undefined }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20, ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 400 } : HOJA) }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 16 }}>
               Datos de horario
             </Text>
@@ -2488,8 +2491,7 @@ export function HorarioScreen() {
             <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0,
               borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20,
               paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20,
-              width: Platform.OS === 'web' ? '100%' : undefined,
-              maxWidth: Platform.OS === 'web' ? 540 : undefined }}>
+              ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 540 } : HOJA) }}>
 
               {/* ── Menú principal: pegar o elegir archivo ── */}
               {modoImportHorario === 'menu' && (
@@ -2701,7 +2703,7 @@ export function HorarioScreen() {
       {/* Modal Filtro de bloques */}
       <Modal visible={modalFiltro} transparent animationType="fade" onRequestClose={() => setModalFiltro(false)}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end', alignItems: Platform.OS === 'web' ? 'center' : 'stretch', padding: Platform.OS === 'web' ? 24 : 0 }} activeOpacity={1} onPress={() => setModalFiltro(false)}>
-          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20, width: Platform.OS === 'web' ? '100%' : undefined, maxWidth: Platform.OS === 'web' ? 400 : undefined }}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20, ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 400 } : HOJA) }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>
               Mostrar en horario
             </Text>
@@ -3163,7 +3165,7 @@ export function HorarioScreen() {
             style={{
               backgroundColor: tema.tarjeta,
               borderTopLeftRadius: 16, borderTopRightRadius: 16,
-              ...(Platform.OS === 'web' ? { borderRadius: 16, width: Math.min(420, width - 32) } : {}),
+              ...(Platform.OS === 'web' ? { borderRadius: 16, width: Math.min(420, width - 32) } : HOJA),
               overflow: 'hidden',
             }}
           >

@@ -54,6 +54,7 @@ import { fmtNum } from '../utils/ayudas';
 import { estadoA11y } from '../utils/estadoA11y';
 import { creditosTxt } from '../utils/cantidad';
 import { Interruptor } from '../components/Interruptor';
+import { COLUMNA_LISTA, HOJA, useAltoTeclado } from '../utils/anchoPantalla';
 
 type Vista = 'carrera' | 'mapa' | 'busqueda';
 const VISTA_LABELS: Record<Vista, string> = {
@@ -133,6 +134,9 @@ export function CarreraScreen() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const isWeb = Platform.OS === 'web';
+  const altoTeclado = useAltoTeclado();
+  // Tablet acostada con el teclado abierto: la cabecera se esconde o los resultados quedan tapados.
+  const cabeceraOculta = altoTeclado > 0 && screenWidth > screenHeight && vista !== 'carrera';
   // En una ventana angosta el nombre se partía en tres renglones.
   const dosColumnas = isWeb && screenWidth >= 480;
   const fondoPantalla = useFondoPantalla('carrera');
@@ -544,7 +548,7 @@ export function CarreraScreen() {
   const contenido = (
     <View style={{ flex: 1, backgroundColor: fondoPantalla ? 'transparent' : tema.fondo }}>
       {/* Selector de perfil */}
-      {isWeb ? (
+      {cabeceraOculta ? null : isWeb ? (
         <View style={{ backgroundColor: surfaceBg, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: tema.borde, flexDirection: 'row', alignItems: 'center' }}>
           <TouchableOpacity
             ref={ancla('perfil')}
@@ -599,7 +603,7 @@ export function CarreraScreen() {
       )}
 
       {/* Resumen */}
-      {(() => {
+      {!cabeceraOculta && (() => {
         const metaCreditos = sinRuido(materias.reduce((acc, m) => acc + m.creditosQueDA, 0));
         return (
           <CifrasCarrera
@@ -615,7 +619,7 @@ export function CarreraScreen() {
       })()}
 
       {/* Pestañas */}
-      <View style={{ flexDirection: 'row', backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
+      {!cabeceraOculta && <View style={{ flexDirection: 'row', backgroundColor: surfaceBg, borderBottomWidth: 1, borderBottomColor: tema.borde }}>
         {(Object.keys(VISTA_LABELS) as Vista[]).map(v => (
           <TouchableOpacity
             accessibilityRole="button" {...estadoA11y({ selected: vista === v })}
@@ -627,7 +631,7 @@ export function CarreraScreen() {
             <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: vista === v ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600' }}>{VISTA_LABELS[v]}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </View>}
 
       {/* Mapa: selector de vista y, en Completo, la materia elegida siempre a la vista */}
       {vista === 'mapa' && (
@@ -721,7 +725,7 @@ export function CarreraScreen() {
       <Animated.ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 12, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: 12, paddingBottom: 100 + altoTeclado, ...COLUMNA_LISTA }}
         // Con el teclado abierto, tocar un resultado lo elige de una; sin esto el primer toque solo cierra el teclado.
         keyboardShouldPersistTaps="handled"
         onScroll={Animated.event(
@@ -1416,7 +1420,7 @@ export function CarreraScreen() {
             backgroundColor: tema.superficie, borderRadius: isWeb ? 16 : 0,
             borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20,
             paddingBottom: isWeb ? 20 : 20 + safeBottomModal,
-            width: isWeb ? '100%' : undefined, maxWidth: isWeb ? 400 : undefined, maxHeight: '100%',
+            ...(isWeb ? { width: '100%', maxWidth: 400 } : HOJA), maxHeight: '100%',
           }}>
             <ScrollView style={{ flexGrow: 0 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 16, marginBottom: 4 }}>

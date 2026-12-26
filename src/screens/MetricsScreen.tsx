@@ -22,13 +22,14 @@ import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
 import { promedioPonderado,
-  barrasNotasObtenidas, ejeDeNotas, moverEnOrden, pasoDeNotas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
+  barrasNotasObtenidas, ejeDeNotas, etiquetasEje, moverEnOrden, pasoDeNotas, zonaBarra, fraccionNota, cadaCuantasEtiquetas, textoPromedio,
 } from '../utils/metricas';
 import { fmtNum } from '../utils/ayudas';
 import { estadoA11y } from '../utils/estadoA11y';
 import { redondear } from '../utils/decimal';
 import { Interruptor } from '../components/Interruptor';
 import { legibleSobre } from '../theme/contraste';
+import { ANCHO_LISTA, COLUMNA_LISTA, HOJA } from '../utils/anchoPantalla';
 
 const PALETA_TIPOS = ['#7C4DFF','#00BCD4','#4CAF50','#FF9800','#F44336','#FFD700','#2196F3','#E91E63','#009688','#FF5722'];
 
@@ -188,7 +189,7 @@ export function MetricsScreen() {
   // ── Ancho de gráficos ─────────────────────────────────────────────────────
   // En una ventana angosta no entran dos columnas: los números quedaban pegados y las palabras partidas.
   const dosColumnas = isWeb && width >= 700;
-  const chartWidth = dosColumnas ? Math.max(200, (width - 200) / 2 - 60) : width - (isWeb ? 140 : 80);
+  const chartWidth = dosColumnas ? Math.max(200, (width - 200) / 2 - 60) : isWeb ? width - 140 : Math.min(width, ANCHO_LISTA) - 80;
 
   // ── Gráfico 1: Promedio por semestre (línea) ─────────────────────────────
   const datosLinea = semestres.map(sem => {
@@ -383,7 +384,7 @@ export function MetricsScreen() {
               padding: 20, paddingBottom: isWeb ? 36 : 36 + bottomInset, maxHeight: '85%',
               ...(isWeb
                 ? { maxWidth: 480, alignSelf: 'center' as const, width: '100%', borderRadius: 16, marginBottom: 'auto', marginTop: 'auto' }
-                : {}),
+                : HOJA),
             }}
           >
             {/* Header */}
@@ -740,7 +741,7 @@ export function MetricsScreen() {
 
       <Animated.ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ padding: 16, ...COLUMNA_LISTA }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollAnim } } }],
           {
@@ -1074,7 +1075,7 @@ export function MetricsScreen() {
                                 height={150}
                                 maxValue={lineMax}
                                 noOfSections={lineSections}
-                                yAxisLabelTexts={Array.from({ length: lineSections + 1 }, (_, i) => fmtNum((lineMax * i) / lineSections))}
+                                yAxisLabelTexts={etiquetasEje(lineMax, lineSections)}
                                 color={tema.acentoGraficos ?? tema.acento}
                                 dataPointsColor={tema.acentoGraficos ?? tema.acento}
                                 dataPointsRadius={5}
@@ -1202,7 +1203,7 @@ export function MetricsScreen() {
                                 width={chartWidth}
                                 maxValue={notasMax}
                                 noOfSections={notasSections}
-                                yAxisLabelTexts={Array.from({ length: lineSections + 1 }, (_, i) => fmtNum((lineMax * i) / lineSections))}
+                                yAxisLabelTexts={etiquetasEje(notasMax, notasSections)}
                                 yAxisTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisLabelTextStyle={{ color: tema.textoSecundario, fontSize: 11 }}
                                 xAxisColor={tema.textoSecundario}

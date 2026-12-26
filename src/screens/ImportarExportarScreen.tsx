@@ -38,6 +38,7 @@ import type { MateriaJson, ModoImport } from '../utils/importExport';
 import LZString from 'lz-string';
 import { QrGrande } from '../components/QrGrande';
 import { estadoA11y } from '../utils/estadoA11y';
+import { COLUMNA } from '../utils/anchoPantalla';
 
 type Tab = 'importar' | 'exportar';
 
@@ -80,7 +81,7 @@ export function ImportarExportarScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+        <View style={COLUMNA}>
           {tab === 'importar' ? <PanelImportar /> : <PanelExportar />}
         </View>
       </ScrollView>

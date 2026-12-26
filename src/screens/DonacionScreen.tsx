@@ -121,7 +121,7 @@ export function DonacionScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       <ScrollView contentContainerStyle={{ padding: 28, alignItems: 'center' }}>
-        <View style={isWeb ? { maxWidth: 480, width: '100%', alignItems: 'center' } : { width: '100%', alignItems: 'center' }}>
+        <View style={{ maxWidth: 480, width: '100%', alignItems: 'center' }}>
 
           {/* ── Encabezado (punto 136: primero lo gratis, después donar) ── */}
           <Text style={{ fontSize: 48, marginBottom: 12 }}>❤️</Text>

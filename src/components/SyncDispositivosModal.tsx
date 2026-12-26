@@ -28,6 +28,7 @@ import { ProgresoPasos } from './ProgresoPasos';
 import { pasoFlujo } from '../utils/sincronizar';
 import { ErrorConCodigo } from './ErrorConCodigo';
 import { CajaVentana } from './CajaVentana';
+import { HOJA } from '../utils/anchoPantalla';
 
 type Estado =
   | 'idle'
@@ -676,7 +677,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               maxHeight: '100%', flexShrink: 1,
               ...(Platform.OS === 'web'
                 ? { maxWidth: 480, alignSelf: 'center', width: '100%', marginBottom: 'auto', marginTop: 'auto' }
-                : {}),
+                : HOJA),
             }}
           >
           <CajaVentana

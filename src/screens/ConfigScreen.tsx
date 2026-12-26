@@ -45,6 +45,7 @@ import { nombreTipo } from '../utils/tiposBloque';
 import { Pestanas, Pestana } from '../components/Pestanas';
 import { fechaCompleta } from '../utils/calendario';
 import { useClicDerecho } from '../utils/useClicDerecho';
+import { COLUMNA } from '../utils/anchoPantalla';
 
 // ── Anclas: cada ajuste del buscador registra su posición para poder llevar el scroll hasta él ──
 interface AnclasCtxValor {
@@ -349,7 +350,7 @@ export function ConfigScreen() {
         <AnclasCtx.Provider value={anclasCtx}>
         <View
           onLayout={e => { contenedorY.current = e.nativeEvent.layout.y; }}
-          style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}
+          style={COLUMNA}
         >
 
           {/* Buscador de ajustes: arriba de las pestañas, así se ve desde cualquier panel */}

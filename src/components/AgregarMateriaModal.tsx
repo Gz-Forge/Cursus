@@ -6,6 +6,7 @@ import { Modal } from './ModalApp';
 import { CajaVentana } from './CajaVentana';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
+import { HOJA } from '../utils/anchoPantalla';
 
 interface Props {
   visible: boolean;
@@ -91,13 +92,15 @@ export function AgregarMateriaModal({ visible, onCerrar, onManual, onImportar, o
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onCerrar} />
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onCerrar} />
       <CajaVentana
-        estilo={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        estilo={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20, ...HOJA }}
         contenido={{ padding: 24, paddingBottom: 32 + safeBottomModal }}
       >
         {contenido}
       </CajaVentana>
+      </View>
     </Modal>
   );
 }

@@ -80,6 +80,7 @@ import { idNuevo } from '../utils/ids';
 import { revisarFalta } from '../utils/faltas';
 import { nombreTipo } from '../utils/tiposBloque';
 import { Pestanas, Pestana } from '../components/Pestanas';
+import { COLUMNA, esTablet } from '../utils/anchoPantalla';
 
 
 
@@ -182,7 +183,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const navigation = useNavigation();
   const { materias, config, guardarMateria, eliminarMateria, actualizarConfig } = useStore();
   const tema = useTema();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: ancho, height: alto } = useWindowDimensions();
   const { showAlert, showConfirm } = useAlert();
   const { getLabel, getLabelSingular } = useEstadoEstilo();
 
@@ -910,7 +911,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
     <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       <ConTeclado>
       <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+        <View style={COLUMNA}>
 
         {/* ── Estado actual + Cursando (punto 61) ── */}
         <EstadoCursandoFila
@@ -1292,7 +1293,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         <ScrollView
           nestedScrollEnabled
           persistentScrollbar
-          style={{ maxHeight: 260 * Math.max(1, fontScale) }}
+          style={{ maxHeight: Math.max(260 * Math.max(1, fontScale), esTablet(ancho, alto) ? alto * 0.6 : 0) }}
           contentContainerStyle={{ paddingBottom: 2 }}
         >
           {bloquesPagina.length === 0 && (

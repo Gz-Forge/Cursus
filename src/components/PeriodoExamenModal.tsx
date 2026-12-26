@@ -15,6 +15,7 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { contar } from '../utils/cantidad';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
 import { Interruptor } from './Interruptor';
+import { HOJA } from '../utils/anchoPantalla';
 
 interface Props {
   visible: boolean;
@@ -389,12 +390,14 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
-      <TouchableOpacity style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCerrar} />
-      <View style={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 + safeBottomModal }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <TouchableOpacity style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCerrar} />
+      <View style={{ backgroundColor: tema.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 + safeBottomModal, ...HOJA }}>
         <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 16 }}>
           Períodos de examen
         </Text>
         {contenido}
+      </View>
       </View>
     </Modal>
   );

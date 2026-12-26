@@ -1,6 +1,7 @@
 /**
  * Cálculos puros de Métricas (versión 1.6.5), separados de la pantalla para poder testearlos.
  */
+import { fmtNum } from './ayudas';
 import { formatearDecimal } from './decimal';
 
 export interface BarraNota<T> {
@@ -113,6 +114,10 @@ export function ejeDeNotas(max: number): { maxValue: number; noOfSections: numbe
   const exacto = [5, 4, 3, 2, 10].find(d => max % d === 0);
   return { maxValue: max, noOfSections: exacto ?? (max <= 11 ? max : 5) };
 }
+
+/** Números del costado de un gráfico, de 0 al máximo: siempre con el máximo y las marcas de ese mismo gráfico. */
+export const etiquetasEje = (max: number, secciones: number): string[] =>
+  Array.from({ length: secciones + 1 }, (_, i) => fmtNum((max * i) / secciones));
 
 /**
  * Orden completo después de subir o bajar `id` dentro de su lista. `listas` es lo que se ve en pantalla:

@@ -19,6 +19,7 @@ import { MAX_NOMBRE, cargarPerfilEstado, hayLugarParaPerfil, nombreRepetido, per
 import { showAviso } from '../utils/avisos';
 import { textoResumenPerfil } from '../utils/resumenPerfil';
 import { estadoA11y } from '../utils/estadoA11y';
+import { HOJA } from '../utils/anchoPantalla';
 
 interface Props {
   visible: boolean;
@@ -292,9 +293,9 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
         </KeyboardAvoidingView>
       ) : (
         /* ── Móvil: bottom sheet ── */
-        <>
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <TouchableOpacity
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }}
             activeOpacity={1}
             onPress={onCerrar}
           />
@@ -309,12 +310,13 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
                 paddingHorizontal: 20,
                 paddingTop: 20,
                 paddingBottom: 32 + safeBottomModal,
+                ...HOJA,
               }}
             >
               {contenido}
             </View>
           </KeyboardAvoidingView>
-        </>
+        </View>
       )}
     </Modal>
   );

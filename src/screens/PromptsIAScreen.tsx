@@ -6,6 +6,7 @@ import { useTema } from '../theme/ThemeContext';
 import { generarPromptCombinado, ModuloIA } from '../utils/importExport';
 import { estadoA11y } from '../utils/estadoA11y';
 import { copiarConAviso } from '../utils/copiar';
+import { COLUMNA } from '../utils/anchoPantalla';
 
 const TODOS_MODULOS: ModuloIA[] = ['carrera', 'horarios', 'evaluaciones', 'config', 'colores'];
 
@@ -19,7 +20,7 @@ export function PromptsIAScreen() {
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: tema.fondo }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+        <View style={COLUMNA}>
         <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 14 }}>
           Seleccioná qué querés generar. La IA preguntará solo lo necesario y generará un único JSON para importar.
         </Text>

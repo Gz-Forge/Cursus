@@ -10,6 +10,7 @@ import { MateriaCard } from '../components/MateriaCard';
 import { Materia } from '../types';
 import { estadoA11y } from '../utils/estadoA11y';
 import { rielApagado, textoSobre } from '../theme/contraste';
+import { COLUMNA } from '../utils/anchoPantalla';
 
 type SegOpt<T extends string> = { valor: T; label: string };
 
@@ -113,7 +114,7 @@ export function TarjetaConfigScreen() {
       {/* ── Vista previa fija ── */}
       <View style={{ backgroundColor: tema.fondo, borderBottomWidth: 1, borderBottomColor: tema.borde, maxHeight: Math.round(height * 0.45) }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
-          <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+          <View style={COLUMNA}>
             <Text style={{ color: tema.textoSecundario, fontSize: 11, fontWeight: '600', marginBottom: 2 }}>Vista previa</Text>
             {MATERIAS_EJEMPLO.map(m => (
               <MateriaCard
@@ -132,7 +133,7 @@ export function TarjetaConfigScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+        <View style={COLUMNA}>
 
           {panel === 'colapsada' && (
             <>

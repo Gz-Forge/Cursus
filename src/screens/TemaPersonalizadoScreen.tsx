@@ -31,6 +31,7 @@ import { materiasTxt } from '../utils/cantidad';
 import { ConTeclado } from '../components/ConTeclado';
 import { coloresInvalidos, colorSemestre } from '../theme/sanitizarTema';
 import { DIAS_CORTO } from '../utils/calendario';
+import { COLUMNA } from '../utils/anchoPantalla';
 
 // ── Color: paleta, selector visual y código (punto 29) ──────────────────────
 function ColorInput({
@@ -1390,7 +1391,7 @@ export function TemaPersonalizadoScreen() {
       {panel === 'personalizar' && (
         <ConTeclado>
         <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16 }}>
-          <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+          <View style={COLUMNA}>
 
             {/* Tus temas: 4 por página */}
             <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700', marginBottom: 10 }}>Temas</Text>
@@ -1737,7 +1738,7 @@ export function TemaPersonalizadoScreen() {
           )}
 
           <ScrollView contentContainerStyle={{ padding: 16 }} style={{ flex: 1 }}>
-            <View style={Platform.OS === 'web' ? { maxWidth: 620, alignSelf: 'center', width: '100%' } : {}}>
+            <View style={COLUMNA}>
               {paginaPreview === 'componentes' && <ComponentesPreview draft={mergeScreenColors(draft, 'carrera')} fondo={draft.fondoCarrera} />}
               {paginaPreview === 'carrera'  && <CarreraPreview  draft={mergeScreenColors(draft, 'carrera')}  fondo={fondoDePreview()} />}
               {paginaPreview === 'horario'  && <HorarioPreview  draft={mergeScreenColors(draft, 'horario')}  fondo={fondoDePreview()} />}
