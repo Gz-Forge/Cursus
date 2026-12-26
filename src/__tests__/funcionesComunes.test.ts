@@ -7,12 +7,14 @@ import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
 import { nombreRepetido as temaRepetido } from '../theme/temasGuardados';
 import { sinTildes } from '../utils/texto';
-import type { RegistroFalta, TemaGuardado } from '../types';
+import type { Config, Materia, RegistroFalta, TemaGuardado } from '../types';
 import { expandirEventosICS, leerICS } from '../utils/horarioImportExport';
 import { CONFIG_DEFAULT } from '../utils/configInicial';
 import { CONFIG_DEFAULT as DEL_STORE } from '../store/useStore';
 import { nombreTipo } from '../utils/tiposBloque';
 import { elegirFrase, elegirFraseAnio } from '../utils/frases';
+import { creditosAcumulados, creditosDeAvance } from '../utils/calculos';
+import { creditosPerfil } from '../utils/resumenPerfil';
 
 const RAIZ = path.join(__dirname, '..');
 const archivos = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -103,5 +105,32 @@ describe('valores iniciales y nombres de tipo', () => {
     for (let i = 0; i < 10; i++) { const r = elegirFrase(usadas); vistas.add(r.idx); usadas = r.nuevasUsadas; }
     expect(vistas.size).toBe(10);
     expect(elegirFraseAnio([]).nuevasUsadas).toHaveLength(1);
+  });
+});
+
+describe('créditos obtenidos: el mismo número en Carrera, Métricas y perfiles', () => {
+  const materia = (n: number, creditos: number, notaManual: number | null) => ({
+    id: `m${n}`, numero: n, nombre: `M${n}`, semestre: 1, creditosQueDA: creditos, creditosNecesarios: 0, previasNecesarias: [], esPreviaDe: [],
+    cursando: false, usarNotaManual: true, notaManual, tipoNotaManual: 'numero', evaluaciones: [], oportunidadesExamen: 3,
+  }) as Materia;
+  const materias = [materia(1, 6, 90), materia(2, 5, 70), materia(3, 6, null)]; // exonerada, aprobada y por cursar
+  const con = (extra: Partial<Config>): Config => ({ ...CONFIG_DEFAULT, ...extra });
+
+  it.each([
+    [{}, 6],
+    [{ creditosModalIncluirAprobado: true }, 11],
+    [{ creditosModalIncluirAprobado: true, usarEstadoAprobado: false }, 6],
+  ] as [Partial<Config>, number][])('%j cuenta %d', (extra, esperado) => {
+    expect(creditosDeAvance(materias, con(extra))).toBe(esperado);
+    expect(creditosPerfil({ materias, config: con(extra) })).toEqual({ obtenidos: esperado, total: 17 });
+  });
+
+  it('para habilitar materias las aprobadas cuentan siempre', () => {
+    expect(creditosAcumulados(materias, con({}))).toBe(11);
+  });
+
+  it('Carrera y Métricas usan la misma regla', () => {
+    for (const f of ['screens/CarreraScreen.tsx', 'screens/MetricsScreen.tsx']) expect(fs.readFileSync(path.join(RAIZ, f), 'utf8')).toContain('cuentaComoObtenida(calcularEstadoFinal(m, config), config)');
+    expect(fs.readFileSync(path.join(RAIZ, 'screens/MetricsScreen.tsx'), 'utf8')).not.toContain('creditosAcumulados');
   });
 });

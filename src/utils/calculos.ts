@@ -315,6 +315,20 @@ export function ajustarFechasPlazo(materias: Materia[], config: Config, hoy: Dat
   return cambio ? nuevas : materias;
 }
 
+/**
+ * Si una materia cuenta en "Créditos obtenidos": las exoneradas y, si se activó en Carrera > Créditos, las aprobadas.
+ * Es la única regla para mostrar el avance: Carrera, Métricas y la lista de perfiles dan el mismo número.
+ */
+export function cuentaComoObtenida(estado: EstadoMateria, config: Config): boolean {
+  return estado === 'exonerado' || (estado === 'aprobado' && !!config.usarEstadoAprobado && !!config.creditosModalIncluirAprobado);
+}
+
+/** Créditos obtenidos de esas materias, para mostrar. */
+export function creditosDeAvance(materias: Materia[], config: Config): number {
+  return sinRuido(materias.reduce((acc, m) => (cuentaComoObtenida(calcularEstadoFinal(m, config), config) ? acc + m.creditosQueDA : acc), 0));
+}
+
+/** Créditos que sirven para cumplir requisitos: exoneradas y aprobadas, sin importar qué se eligió mostrar. */
 export function creditosAcumulados(materias: Materia[], config: Config): number {
   return materias.reduce((acc, m) => {
     const estado = calcularEstadoFinal(m, config);

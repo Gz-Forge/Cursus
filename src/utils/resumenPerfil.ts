@@ -5,7 +5,8 @@
 import { materiasTxt } from './cantidad';
 import { AppState } from '../types';
 import { fmtNum } from './ayudas';
-import { calcularEstadoFinal } from './calculos';
+import { calcularEstadoFinal, creditosDeAvance } from './calculos';
+import { sinRuido } from './decimal';
 import { inicioDelDia } from './calendario';
 
 const MS_DIA = 24 * 60 * 60 * 1000;
@@ -22,17 +23,10 @@ export function textoModificado(modificadoEn: number, ahora: number = Date.now()
   return `modificado el ${dd}/${mm}/${d.getFullYear()}`;
 }
 
-/** Créditos de exoneradas sobre el total de créditos de la carrera. */
+/** Créditos obtenidos (los mismos que muestra Carrera) sobre el total de créditos de la carrera. */
 export function creditosPerfil(estado: Pick<AppState, 'materias' | 'config'>): { obtenidos: number; total: number } {
-  let obtenidos = 0;
-  let total = 0;
-  for (const m of estado.materias ?? []) {
-    const cr = m.creditosQueDA ?? 0;
-    total += cr;
-    if (calcularEstadoFinal(m, estado.config) === 'exonerado') obtenidos += cr;
-  }
-  const redondear = (n: number) => Math.round(n * 100) / 100;
-  return { obtenidos: redondear(obtenidos), total: redondear(total) };
+  const materias = estado.materias ?? [];
+  return { obtenidos: creditosDeAvance(materias, estado.config), total: sinRuido(materias.reduce((a, m) => a + (m.creditosQueDA ?? 0), 0)) };
 }
 
 /** Línea completa: "52/120 cr · modificado hoy", o solo los créditos si no hay fecha. */

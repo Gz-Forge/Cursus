@@ -20,7 +20,7 @@ import TiledBackground from '../components/TiledBackground';
 import { useFondoPantalla, useTemaPantalla, hexOpacity, useColoresSemestres } from '../utils/useFondoPantalla';
 import { creditosPorTipo, minimosCumplidos } from '../utils/minimosTipo';
 import { sinRuido } from '../utils/decimal';
-import { creditosAcumulados, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo, renumerarMaterias } from '../utils/calculos';
+import { creditosAcumulados, cuentaComoObtenida, materiasDisponibles, numerosCumplidos, numerosCursados, calcularEstadoFinal, agruparPorTipo, renumerarMaterias } from '../utils/calculos';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
 import { showAviso } from '../utils/avisos';
 import { CifrasCarrera } from '../components/CifrasCarrera';
@@ -150,12 +150,7 @@ export function CarreraScreen() {
 
   // Lista + total de "Créditos obtenidos"
   const listaCreditosMostrados = materias
-    .filter(m => {
-      const e = calcularEstadoFinal(m, config);
-      if (e === 'exonerado') return true;
-      if (creditosIncluirAprobado && config.usarEstadoAprobado && e === 'aprobado') return true;
-      return false;
-    })
+    .filter(m => cuentaComoObtenida(calcularEstadoFinal(m, config), config))
     .sort((a, b) => a.semestre !== b.semestre ? a.semestre - b.semestre : a.numero - b.numero);
   const creditos = sinRuido(listaCreditosMostrados.reduce((acc, m) => acc + m.creditosQueDA, 0));
 

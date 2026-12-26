@@ -17,7 +17,7 @@ import { useFondoPantalla, useTemaPantalla, hexOpacity } from '../utils/useFondo
 import { BarChart, PieChart, LineChart } from 'react-native-gifted-charts';
 import { useStore } from '../store/useStore';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
-import { obtenerNotaFinal, semestresAMirar, creditosAcumulados, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
+import { obtenerNotaFinal, semestresAMirar, creditosDeAvance, cuentaComoObtenida, calcularEstadoFinal, creditosObtenidos, porcentajeAvance, dependientes, agruparPorTipo, cuellosDeBotella, semestresPorDelante, materiasQueTraba } from '../utils/calculos';
 import { ejemploRedondeo } from '../utils/ayudas';
 import { EstadoMateria, Materia } from '../types';
 import { ListaMateriasModal } from '../components/ListaMateriasModal';
@@ -134,7 +134,7 @@ export function MetricsScreen() {
   const conteo: Record<EstadoMateria, number> = { aprobado: 0, exonerado: 0, cursando: 0, por_cursar: 0, reprobado: 0, recursar: 0 };
   materias.forEach(m => conteo[calcularEstadoFinal(m, config)]++);
   const total = materias.length || 1;
-  const creditos = creditosAcumulados(materias, config);
+  const creditos = creditosDeAvance(materias, config);
   const creditosTotal = sinRuido(materias.reduce((a, m) => a + m.creditosQueDA, 0));
 
   // ── Promedio ponderado por créditos ───────────────────────────────────────
@@ -154,14 +154,11 @@ export function MetricsScreen() {
   const avancesPorAño = años.map(año => {
     const mats = materias.filter(m => Math.ceil(m.semestre / 2) === año);
     const crTotal = sinRuido(mats.reduce((a, m) => a + m.creditosQueDA, 0));
-    const crObt = sinRuido(mats.reduce((a, m) => {
-      const e = calcularEstadoFinal(m, config);
-      return (e === 'aprobado' || e === 'exonerado') ? a + m.creditosQueDA : a;
-    }, 0));
+    const crObt = creditosDeAvance(mats, config);
     const conteoMats: Record<EstadoMateria, number> = { aprobado: 0, exonerado: 0, cursando: 0, por_cursar: 0, reprobado: 0, recursar: 0 };
     mats.forEach(m => conteoMats[calcularEstadoFinal(m, config)]++);
     // Sin créditos cargados se cuentan materias: si no, el avance quedaba siempre en 0%.
-    const hechas = conteoMats.aprobado + conteoMats.exonerado;
+    const hechas = mats.filter(m => cuentaComoObtenida(calcularEstadoFinal(m, config), config)).length;
     const pct = crTotal > 0 ? porcentajeAvance(crObt, crTotal) : porcentajeAvance(hechas, mats.length);
     const detalle = crTotal > 0 ? `${fmtNum(crObt)}/${fmtNum(crTotal)} cr` : materiasTxt(mats.length, `${hechas}/${mats.length}`);
     return { año, detalle, pct, conteo: conteoMats };

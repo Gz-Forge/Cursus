@@ -300,7 +300,7 @@ export interface Config {
   vistaMapa?: VistaMapa;               // 2.1.8: última vista usada en la pestaña Mapa de Carrera
   carreraFiltroEstadosOcultos?: EstadoMateria[]; // estados desmarcados en el filtro de Carrera (ausente/[] = se muestran todos)
   evaluacionesColapsadas?: Record<string, boolean>; // key = id de Evaluacion/SubEvaluacion; true = colapsada
-  creditosModalIncluirAprobado?: boolean;      // toggle "Incluir Aprobado" en el modal de Créditos obtenidos
+  creditosModalIncluirAprobado?: boolean;      // "Incluir Aprobado" en Carrera > Créditos; vale también para Métricas y la lista de perfiles
   disponiblesModalIncluirAprobado?: boolean;   // toggle "Incluir Aprobado" en el modal de Materias disponibles
   disponiblesModalIncluirRecursar?: boolean;   // toggle "Incluir Recursar" en el modal de Materias disponibles
   disponiblesModalIncluirPorCursar?: boolean;  // 2.0.1: toggle "Por cursar" en el modal de Materias disponibles (default true)
