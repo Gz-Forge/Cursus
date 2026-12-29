@@ -63,7 +63,7 @@ export const NOVEDADES: NovedadesVersion[] = [
       ),
       ...seguridad(
         'Al importar un archivo cuyo tema usa imágenes de internet, la app explica qué pasa si las usás y te deja descartarlas sin perder lo demás.',
-        'La política de privacidad aclara qué puede guardar la copia de seguridad de Android.',
+        'La política de privacidad es más clara y completa, y Cursus ahora tiene términos de uso. Los dos se abren al final de Ajustes.',
       ),
       ...arreglo(
         'Tocar dos veces una clase o una prueba en Horarios, o tocar su borde, ya no le cambia la hora.',

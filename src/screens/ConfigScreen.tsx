@@ -35,6 +35,8 @@ import { useEstadoEstilo, ICONOS_DEFAULT, ESTADO_NOMBRES } from '../hooks/useEst
 import { estadoColores } from '../theme/colors';
 import { ejemploAprobadoHabilita } from '../utils/ayudas';
 import { APP_VERSION } from '../utils/novedades';
+import { LINKS_LEGALES } from '../utils/linksLegales';
+import { abrirUrl } from '../utils/abrirUrl';
 import { abrirNovedadesActuales } from '../components/NovedadesModal';
 import { SelectorDesplegable } from '../components/SelectorDesplegable';
 import { buscarAjustes, NOMBRE_PANEL } from '../utils/buscadorAjustes';
@@ -1474,6 +1476,21 @@ export function ConfigScreen() {
               <TouchableOpacity onPress={abrirNovedadesActuales} accessibilityRole="link" accessibilityLabel="Ver qué hay de nuevo en esta versión">
                 <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12, fontWeight: '600' }}>Qué hay de nuevo</Text>
               </TouchableOpacity>
+            </View>
+          </Ancla>
+
+          <Ancla id="privacidad-y-terminos">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, marginBottom: 8 }}>
+              {LINKS_LEGALES.map(l => (
+                <TouchableOpacity
+                  key={l.url}
+                  accessibilityRole="link"
+                  onPress={() => abrirUrl(l.url).catch(() => showAlert('Error', 'No se pudo abrir el enlace. Verificá tu conexión.'))}
+                  style={{ paddingVertical: 8 }}
+                >
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12, fontWeight: '600' }}>{l.texto}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </Ancla>
 

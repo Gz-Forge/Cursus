@@ -63,6 +63,7 @@ export const INDICE_AJUSTES: AjusteIndexado[] = [
 
   // ── Datos ────────────────────────────────────────────────────────────────
   { id: 'copia-de-seguridad', texto: 'Copias de seguridad', panel: 'datos', claves: ['exportar', 'backup', 'guardar', 'archivo', 'restaurar', 'automatica', 'drive', 'recuperar'] },
+  { id: 'privacidad-y-terminos', texto: 'Privacidad y términos de uso', panel: 'datos', claves: ['politica', 'legal', 'condiciones', 'terminos'] },
   { id: 'cargar-datos', texto: 'Cargar datos', panel: 'datos', claves: ['importar', 'archivo', 'qr', 'ia', 'restaurar'] },
   { id: 'pasar-otro-dispositivo', texto: 'Pasar a otro dispositivo', panel: 'datos', claves: ['sincronizar', 'codigo', 'transferir', 'celular'] },
   { id: 'armar-carrera-ia', texto: 'Armar mi carrera con IA', panel: 'datos', claves: ['chatgpt', 'claude', 'prompt', 'inteligencia artificial'] },
