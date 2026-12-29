@@ -44,7 +44,7 @@ function limpiarBloques(bloques: BloqueHorario[] | undefined): BloqueHorario[] {
 }
 
 /** Conserva la estructura de las evaluaciones (nombres, pesos, fechas) pero sin ninguna nota. */
-function evaluacionesSinNotas(evaluaciones: Evaluacion[]): Evaluacion[] {
+export function evaluacionesSinNotas(evaluaciones: Evaluacion[]): Evaluacion[] {
   return (evaluaciones ?? []).map(ev =>
     ev.tipo === 'grupo'
       ? { ...ev, subEvaluaciones: ev.subEvaluaciones.map(s => ({ ...s, nota: null })) }
@@ -153,6 +153,11 @@ export async function construirPayload(opts: OpcionesExport): Promise<ExportPayl
 
     if (opts.inclConfig && estado.config) {
       entry.config = configParaExportar(estado.config);
+      // Los logros dicen qué semestres exoneró y cuándo: también cuentan cómo le fue.
+      if (!opts.inclNotas && entry.config.logros) {
+        const { logros: _logros, ...sinLogros } = entry.config;
+        entry.config = sinLogros;
+      }
     }
 
     perfiles.push(entry);

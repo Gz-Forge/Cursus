@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useRef, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Modal } from '../components/ModalApp';
 import { copiarTexto } from '../utils/copiar';
@@ -42,6 +42,19 @@ export function nombrePlataforma(): string {
 function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => void }) {
   const tema = useTema();
   const [copiado, setCopiado] = useState(false);
+  // Un segundo toque mientras se hace la acción no la repite. Es por aviso: el que venga después sí se puede confirmar.
+  const confirmado = useRef<AlertConfig | null>(null);
+  const confirmar = async () => {
+    if (confirmado.current === config) return;
+    confirmado.current = config;
+    try {
+      await config.onConfirmar();
+    } catch (e) {
+      confirmado.current = null; // falló: tiene que poder probar de nuevo
+      throw e;
+    }
+    onClose();
+  };
   const copiarDetalle = async () => {
     if (!config.detalle) return;
     // Si el portapapeles falla no hay mucho más que hacer; el código queda visible.
@@ -91,7 +104,7 @@ function AlertModal({ config, onClose }: { config: AlertConfig; onClose: () => v
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              onPress={async () => { await config.onConfirmar(); onClose(); }}
+              onPress={confirmar}
               style={{
                 flex: 1, padding: 12, borderRadius: 8, alignItems: 'center',
                 backgroundColor: config.destructivo ? '#F44336' : (tema.acentoFondo ?? tema.acento),

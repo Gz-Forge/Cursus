@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
+import { useUnaVez } from '../hooks/useUnaVez';
 import { useStore } from '../store/useStore';
 import { borrarSesionSync, crearSesionSync, leerSesionSync } from '../utils/syncServidor';
 import { claveValida, generarClave, requisitosClave } from '../utils/claveSync';
@@ -22,12 +23,13 @@ import {
 import { hayLugarParaPerfil, MAX_PERFILES, perfilesPropios } from '../utils/perfiles';
 import { QrScannerModal } from './QrScannerModal';
 import { encryptPayload, decryptPayload } from '../utils/crypto';
-import { CodigoError, mensajeTecnico } from '../utils/errores';
+import { CodigoError, codigoAlSubir, mensajeTecnico } from '../utils/errores';
 import { formatearCuentaRegresiva } from '../utils/fecha';
 import { ProgresoPasos } from './ProgresoPasos';
 import { pasoFlujo } from '../utils/sincronizar';
 import { ErrorConCodigo } from './ErrorConCodigo';
 import { CajaVentana } from './CajaVentana';
+import { FondoVentana } from './FondoVentana';
 import { HOJA } from '../utils/anchoPantalla';
 
 type Estado =
@@ -55,6 +57,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
   const safeBottomModal = Math.max(bottomInset, Platform.OS === 'android' ? 24 : 0);
   const tema = useTema();
   const hacerCopiaPrevia = useCopiaPrevia();
+  const unaVez = useUnaVez();
   const { perfiles, perfilActivoId } = useStore();
   const [estado, setEstado] = useState<Estado>('idle');
   const [code, setCode] = useState('');
@@ -104,7 +107,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
 
   /** Vuelve al paso que falló, con lo que ya se había escrito. */
   const reintentar = () => {
-    if (errorCodigo === 'SYNC-01') setEstado('emisor_ingresando_clave');
+    if (errorCodigo === 'SYNC-01' || errorCodigo === 'SYNC-06' || errorCodigo === 'SYNC-07') setEstado('emisor_ingresando_clave');
     else if (errorCodigo === 'SYNC-05' && pendingPayload) setEstado('receptor_confirmando');
     else if (errorCodigo === 'SYNC-02' || errorCodigo === 'SYNC-04') setEstado('receptor_escaneando');
     else resetear();
@@ -179,7 +182,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       setCode(codigo);
       setEstado('emisor_listo');
     } catch (e: any) {
-      if (!cancelado()) fallar('SYNC-01', e);
+      if (!cancelado()) fallar(codigoAlSubir(e), e);
     }
   };
 
@@ -322,6 +325,10 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 value={passphrase}
                 onChangeText={setPassphrase}
                 secureTextEntry={!showPass}
+                // A la vista es un texto común: sin esto el teclado le pone mayúscula y lo sugiere después.
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
                 placeholder="Escribí una contraseña"
                 placeholderTextColor={tema.textoSecundario}
                 autoFocus
@@ -349,7 +356,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
               </TouchableOpacity>
             </View>
             <TouchableOpacity
-              onPress={() => iniciarEmisor(passphrase)}
+              onPress={() => unaVez(() => iniciarEmisor(passphrase))}
               disabled={!claveValida(passphrase)}
               style={claveValida(passphrase) ? btnStyle() : btnDeshabilitado}
             >
@@ -524,6 +531,10 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
                 value={passphrase}
                 onChangeText={v => { setPassphrase(v); setErrorClave(''); }}
                 secureTextEntry={!showPass}
+                // A la vista es un texto común: sin esto el teclado le pone mayúscula y lo sugiere después.
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
                 placeholder="Contraseña del otro dispositivo"
                 placeholderTextColor={tema.textoSecundario}
                 autoFocus
@@ -575,7 +586,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             {perfilesPropios(perfiles).map(p => (
               <TouchableOpacity
                 key={p.id}
-                onPress={() => aplicarPendingSync(p.id)}
+                onPress={() => unaVez(() => aplicarPendingSync(p.id))}
                 style={{
                   backgroundColor: p.id === perfilActivoId
                     ? (tema.acentoFondo ?? tema.acento) + '22'
@@ -601,7 +612,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
 
             {puedeCrearNuevo && (
               <TouchableOpacity
-                onPress={() => aplicarPendingSync('nuevo')}
+                onPress={() => unaVez(() => aplicarPendingSync('nuevo'))}
                 style={{
                   backgroundColor: tema.tarjeta,
                   padding: 14, borderRadius: 10, marginBottom: 8,
@@ -663,13 +674,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
         {/* Sin esto el teclado tapa la contraseña, sus requisitos y "Generar". */}
         <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== 'web'} style={{ flex: 1 }}>
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
-          activeOpacity={1}
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          onPress={onCerrar}
-        >
+        <FondoVentana estilo={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onCerrar={onCerrar}>
           <TouchableOpacity
             activeOpacity={1}
             onPress={() => {}}
@@ -716,7 +721,7 @@ export function SyncDispositivosModal({ visible, onCerrar }: Props) {
             )}
           </CajaVentana>
           </TouchableOpacity>
-        </TouchableOpacity>
+        </FondoVentana>
         </KeyboardAvoidingView>
       </Modal>
 

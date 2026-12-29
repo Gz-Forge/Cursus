@@ -326,10 +326,16 @@ export function MetricsScreen() {
     }, 0);
   }, [panelActivo]);
 
+  const todasOcultas = (
+    <Text style={{ color: tema.textoSecundario, fontSize: 13, textAlign: 'center', marginTop: 24, width: '100%' }}>
+      Ocultaste todo lo de este panel. Podés volver a mostrarlo desde Personalizar.
+    </Text>
+  );
+
   // ── Modal Personalizar ────────────────────────────────────────────────────
   // Botones ↑↓ reutilizables para reordenar métricas
-  const botonOrden = (id: string, dir: 'arriba' | 'abajo', disabled: boolean) => (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={dir === 'arriba' ? 'Subir métrica' : 'Bajar métrica'}
+  const botonOrden = (id: string, nombre: string, dir: 'arriba' | 'abajo', disabled: boolean) => (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${dir === 'arriba' ? 'Subir' : 'Bajar'} ${nombre}`}
       onPress={() => !disabled && moverMetrica(id, dir)}
       disabled={disabled}
       style={{
@@ -409,8 +415,8 @@ export function MetricsScreen() {
                   }}>
                     {/* Botones ↑↓ */}
                     <View style={{ flexDirection: 'row', marginRight: 4 }}>
-                      {botonOrden(m.id, 'arriba', idx === 0)}
-                      {botonOrden(m.id, 'abajo', idx === idxGen.length - 1)}
+                      {botonOrden(m.id, m.label, 'arriba', idx === 0)}
+                      {botonOrden(m.id, m.label, 'abajo', idx === idxGen.length - 1)}
                     </View>
                     <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{m.label}</Text>
                     <Interruptor
@@ -556,8 +562,8 @@ export function MetricsScreen() {
                   }}>
                     {/* Botones ↑↓ */}
                     <View style={{ flexDirection: 'row', marginRight: 4 }}>
-                      {botonOrden(m.id, 'arriba', idx === 0)}
-                      {botonOrden(m.id, 'abajo', idx === idxGraf.length - 1)}
+                      {botonOrden(m.id, m.label, 'arriba', idx === 0)}
+                      {botonOrden(m.id, m.label, 'abajo', idx === idxGraf.length - 1)}
                     </View>
                     <Text style={{ color: tema.texto, fontSize: 14, flex: 1 }}>{m.label}</Text>
                     <Interruptor
@@ -759,6 +765,7 @@ export function MetricsScreen() {
         {panelActivo === 'general' && (
           <View style={isWeb ? { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 } : {}}>
 
+            {!metricasGeneralOrdenadas.some(m => esVisible(m.id)) && todasOcultas}
             {metricasGeneralOrdenadas.map(m => {
               if (!esVisible(m.id)) return null;
 
@@ -981,6 +988,8 @@ export function MetricsScreen() {
                           <TouchableOpacity
                             key={mat.id}
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            {...estadoA11y({ expanded: abierta })}
                             onPress={() => setCuelloAbierto(abierta ? null : mat.id)}
                             style={{
                               marginBottom: 10, paddingBottom: 10,
@@ -1305,6 +1314,7 @@ export function MetricsScreen() {
             {/* Punto 112: aviso de los gráficos que se ocultan por falta de datos */}
             {(() => {
               const visibles = metricasGraficosOrdenadas.filter(m => esVisible(m.id));
+              if (visibles.length === 0) return todasOcultas;
               const ocultos = visibles.filter(m => !graficoTieneDatos(m.id)).length;
               if (ocultos === 0) return null;
               return (

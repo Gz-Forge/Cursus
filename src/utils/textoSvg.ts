@@ -1,3 +1,5 @@
+import { sinInvisibles } from './texto';
+
 /** El texto de un SVG no se corta solo: se estima el ancho de cada letra para partirlo en renglones. */
 function anchoLetra(c: string): number {
   if (/[ilj.,:;'|!¡íì ()]/.test(c)) return 0.32;
@@ -18,7 +20,8 @@ export function recortarLineas(texto: string, ancho: number, letra: number, maxL
     while (letras.length > 1 && !entra(`${letras.join('').trimEnd()}…`)) letras = letras.slice(0, -1);
     return `${letras.join('').trimEnd()}…`;
   };
-  const palabras = texto.trim().split(/\s+/).filter(Boolean);
+  // Con un carácter de control la imagen no se puede crear.
+  const palabras = sinInvisibles(texto).trim().split(/\s+/).filter(Boolean);
   const lineas: string[] = [];
   while (palabras.length > 0) {
     if (lineas.length === maxLineas - 1) {

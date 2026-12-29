@@ -18,7 +18,7 @@ interface Props {
 
 type EstadoTope = 'reprobado' | 'aprobado' | 'exonerado';
 
-const fmtPct = (n: number) => `${formatearDecimal(n, 1)}%`;
+const fmtPct = (n: number) => `${formatearDecimal(n, 2)}%`;
 
 /**
  * Evaluación opcional (2.0.0): interruptor y tope hasta donde puede subir la nota.
@@ -53,8 +53,9 @@ export function OpcionalEditor({ opcional, topeOpcional, onCambiar }: Props) {
     onCambiar({ opcional: true, topeOpcional: { tipo: 'estado', estado } });
   };
   const elegirPorcentaje = () => {
-    const valor = Math.round(topeEnPorcentaje(topeOpcional ?? { tipo: 'estado', estado: estadoDefault }, config) * 10) / 10;
-    setTextoPct(formatearDecimal(valor, 1));
+    if (esPorcentaje) return;
+    const valor = Math.round(topeEnPorcentaje(topeOpcional ?? { tipo: 'estado', estado: estadoDefault }, config) * 100) / 100;
+    setTextoPct(formatearDecimal(valor, 2));
     onCambiar({ opcional: true, topeOpcional: { tipo: 'porcentaje', valor } });
   };
   const cambiarPorcentaje = (texto: string) => {

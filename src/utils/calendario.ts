@@ -2,6 +2,7 @@
  * Fechas del SelectorFecha (punto 1). Todo en hora local y con fechas ISO 'YYYY-MM-DD'
  * (sin zonas horarias: se arma la fecha a las 12:00 para que el horario de verano no la corra de día).
  */
+import { fechaLocal } from './zonaHoraria';
 
 export const MESES_LARGO = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -27,7 +28,7 @@ export function inicioDelDia(t: number): number {
   return d.getTime();
 }
 
-export function hoyIso(ahora: Date = new Date()): string {
+export function hoyIso(ahora: Date = fechaLocal()): string {
   return fechaAIso(ahora);
 }
 
@@ -71,14 +72,16 @@ export function escribirFechaFiltro(texto: string): string {
 }
 
 /**
- * Límites de un filtro escrito como "DD/MM", con el año de `hoy`, o "DD/MM/AAAA". Si el final cae antes que el inicio,
+ * Límites de un filtro escrito como "DD/MM", con el año de `hoy`, "DD/MM/AAAA" o "DD/MM/AA". Si el final cae antes que el inicio,
  * el rango cruza fin de año: el que está en curso o el próximo. null = sin límite de ese lado.
  */
 export function rangoDeTexto(desde: string, hasta: string, hoy: string): { desde: string | null; hasta: string | null } {
   const leer = (s: string) => {
     const m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{0,4}))?$/);
     if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null;
-    return { dia: `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, anio: m[3]?.length === 4 ? +m[3] : null };
+    // "27" es 2027. "20" es un año a medio escribir.
+    const anio = m[3]?.length === 2 && m[3] !== '20' ? `20${m[3]}` : m[3];
+    return { dia: `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, anio: anio?.length === 4 ? +anio : null };
   };
   const conAnio = [leer(desde), leer(hasta)];
   const [d, h] = conAnio.map(x => x && x.dia);

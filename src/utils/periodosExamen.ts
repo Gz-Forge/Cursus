@@ -122,8 +122,9 @@ export function textoDescuento(antes: Materia[], ahora: Materia[]): string {
   if (usadas.length === 0) return '';
   const max = Math.max(...usadas.map(u => u.n));
   const cuantas = usadas.every(u => u.n === max) ? (max === 1 ? '1 oportunidad' : `${max} oportunidades`) : `hasta ${max} oportunidades`;
-  if (usadas.length > 3) return `Se descontó ${cuantas} de examen a ${usadas.length} materias.`;
-  return `Se descontó ${cuantas} de examen a: ${usadas.map(u => u.nombre).join(', ')}.`;
+  const verbo = cuantas.startsWith('1') || cuantas.startsWith('h') ? 'Se descontó' : 'Se descontaron';
+  if (usadas.length > 3) return `${verbo} ${cuantas} de examen a ${usadas.length} materias.`;
+  return `${verbo} ${cuantas} de examen a: ${usadas.map(u => u.nombre).join(', ')}.`;
 }
 
 /**

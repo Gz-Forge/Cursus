@@ -76,6 +76,7 @@ export function VistaMesHorario({
   const materiaPorId = useMemo(() => new Map(materias.map(m => [m.id, m])), [materias]);
   const tiposOcultos = (config.horarioFiltroOcultos ?? []) as TipoBloque[];
   const clavesOcultos = tiposOcultos.join(',');
+  const hayFiltro = tiposOcultos.length > 0 || !!config.horarioFiltroOcultarEvaluaciones;
   const clasesBase = materiasClases ?? materias;
   const clasesDia = useMemo(
     () => clasesPorDia(clasesBase, tiposOcultos),
@@ -225,7 +226,8 @@ export function VistaMesHorario({
           </Text>
           {agenda.length === 0 ? (
             <Text style={{ color: tema.textoSecundario, fontSize: 13 }}>
-              {ocultarEvaluaciones ? 'No hay clases este día.' : 'No hay clases ni evaluaciones este día.'}
+              {hayFiltro ? 'Con el filtro puesto no hay nada para mostrar este día.'
+                : ocultarEvaluaciones ? 'No hay clases este día.' : 'No hay clases ni evaluaciones este día.'}
             </Text>
           ) : agenda.map(it => {
             const esEval = it.kind === 'evaluacion';

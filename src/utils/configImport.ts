@@ -406,7 +406,7 @@ export interface ConfigImportada {
   imagenesDescartadas: boolean;
 }
 
-const FONDOS = ['fondoCarrera', 'fondoHorario', 'fondoMetricas', 'fondoConfig'] as const;
+export const FONDOS = ['fondoCarrera', 'fondoHorario', 'fondoMetricas', 'fondoConfig'] as const;
 
 /** Valida una configuración exportada. Nunca lanza: lo inválido se informa en `ignorados`. */
 export function sanitizarConfigImportada(raw: unknown): ConfigImportada {

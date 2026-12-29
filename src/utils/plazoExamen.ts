@@ -5,6 +5,7 @@
  */
 import { Config, EstadoMateria, Materia, PlazoExamenAplica } from '../types';
 import { fechaAIso } from './calendario';
+import { fechaLocal } from './zonaHoraria';
 
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -30,10 +31,11 @@ export function aniosDePlazo(config: Pick<Config, 'plazoExamenAnios'>): number {
 /** true si el plazo está activo y alcanza al estado derivado dado (solo 'aprobado' / 'reprobado'). */
 export function plazoAplica(
   estado: EstadoMateria,
-  config: Pick<Config, 'plazoExamenAnios' | 'plazoExamenAplica'>,
+  config: Pick<Config, 'plazoExamenAnios' | 'plazoExamenAplica'> & Partial<Pick<Config, 'usarEstadoAprobado'>>,
 ): boolean {
   if (aniosDePlazo(config) === 0) return false;
-  const aplica: PlazoExamenAplica = config.plazoExamenAplica ?? 'ambas';
+  // Con ese estado apagado solo quedan las reprobadas: no hay nada para elegir.
+  const aplica: PlazoExamenAplica = config.usarEstadoAprobado === false ? 'ambas' : config.plazoExamenAplica ?? 'ambas';
   if (estado === 'reprobado') return aplica === 'reprobadas' || aplica === 'ambas';
   if (estado === 'aprobado') return aplica === 'aprobadas' || aplica === 'ambas';
   return false;
@@ -58,18 +60,29 @@ export function fechaVencimientoPlazo(
 export function plazoVencido(
   materia: Pick<Materia, 'fechaInicioPlazo'>,
   config: Pick<Config, 'plazoExamenAnios'>,
-  hoy: Date = new Date(),
+  hoy: Date = fechaLocal(),
 ): boolean {
   const v = fechaVencimientoPlazo(materia, config);
   if (!v) return false;
   return fechaIsoLocal(hoy) > v;
 }
 
+/** true si con ese estado ya no puede dar examen (sin oportunidades, o con el plazo vencido): queda en 'recursar'. */
+export function sinExamen(
+  estado: EstadoMateria,
+  materia: Pick<Materia, 'oportunidadesExamen' | 'fechaInicioPlazo'>,
+  config: Config,
+  hoy?: Date,
+): boolean {
+  if (estado !== 'aprobado' && estado !== 'reprobado') return false;
+  return materia.oportunidadesExamen === 0 || (plazoAplica(estado, config) && plazoVencido(materia, config, hoy));
+}
+
 /** Días que faltan para el vencimiento (0 = vence hoy, negativo = ya venció). null sin plazo o sin fecha. */
 export function diasRestantesPlazo(
   materia: Pick<Materia, 'fechaInicioPlazo'>,
   config: Pick<Config, 'plazoExamenAnios'>,
-  hoy: Date = new Date(),
+  hoy: Date = fechaLocal(),
 ): number | null {
   const v = parsearIso(fechaVencimientoPlazo(materia, config) ?? undefined);
   if (!v) return null;

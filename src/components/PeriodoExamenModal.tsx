@@ -344,11 +344,9 @@ export function PeriodoExamenModal({ visible, onCerrar }: Props) {
                 <Text style={{ flex: 1, color: yaEjecutado ? tema.textoSecundario : tema.texto, fontSize: 15 }}>
                   {texto}{yaEjecutado ? '  ✓' : ''}
                 </Text>
-                {!yaEjecutado && (
-                  <TouchableOpacity onPress={() => eliminarPeriodo(p)} accessibilityRole="button" accessibilityLabel={`Borrar período ${texto}`} style={{ padding: 4 }}>
-                    <Text style={{ color: '#F44336', fontSize: 16 }}>✕</Text>
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity onPress={() => eliminarPeriodo(p)} accessibilityRole="button" accessibilityLabel={`Borrar período ${texto}`} style={{ padding: 4 }}>
+                  <Text style={{ color: '#F44336', fontSize: 16 }}>✕</Text>
+                </TouchableOpacity>
               </View>
             );
           })}

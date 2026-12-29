@@ -1,5 +1,6 @@
 import LZString from 'lz-string';
 import { MateriaJson, normalizarEvaluacionesImportadas, sanitizarTipos } from './importExport';
+import { evaluacionesSinNotas } from './exportPayload';
 import type { Evaluacion } from '../types';
 
 /** Caracteres por QR. Menos por QR = cuadros más grandes y más fáciles de leer, aunque sean más QR. */
@@ -114,11 +115,11 @@ export function esChunkQR(raw: string): boolean {
   }
 }
 
-/** Contenido del QR de evaluaciones (tipo `cursus-evaluaciones`). Incluye los campos de 2.0.0. */
+/** Contenido del QR de evaluaciones (tipo `cursus-evaluaciones`). Incluye los campos de 2.0.0. Es para dárselo a otra persona: va sin notas. */
 export function codificarEvaluacionesQr(evaluaciones: Evaluacion[]): string {
   return JSON.stringify({
     type: 'cursus-evaluaciones',
-    data: LZString.compressToBase64(JSON.stringify(evaluaciones)),
+    data: LZString.compressToBase64(JSON.stringify(evaluacionesSinNotas(evaluaciones))),
   });
 }
 

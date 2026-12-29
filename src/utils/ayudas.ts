@@ -2,6 +2,7 @@ import { Config, Materia } from '../types';
 import { obtenerNotaFinal } from './calculos';
 import { formatearDecimal, sinRuido } from './decimal';
 import { pasoDeNotas } from './metricas';
+import { sinExamen } from './plazoExamen';
 
 /** Número con coma decimal y como mucho `dec` decimales: 6.6 → "6,6", 12 → "12". */
 export function fmtNum(n: number, dec = 2): string {
@@ -16,9 +17,21 @@ function umbral(pct: number, notaMaxima: number): string {
 }
 
 /** Punto 63: explica en palabras qué significa "Esta nota es de examen", con los valores de la config. */
-export function ayudaNotaExamen(esExamen: boolean, config: Config): string {
+export function ayudaNotaExamen(
+  esExamen: boolean, config: Config, materia?: Pick<Materia, 'oportunidadesExamen' | 'fechaInicioPlazo'>,
+): string {
+  const reprobadaRecursa = !!materia && sinExamen('reprobado', materia, config);
+  const motivo = materia?.oportunidadesExamen === 0 ? 'no te quedan oportunidades de examen' : 'venció el plazo para dar examen';
   if (esExamen) {
-    return `Con nota de examen, aprobás desde ${umbral(config.umbralExamenExoneracion, config.notaMaxima)}. Por debajo, repetís el examen o recursás.`;
+    return `Con nota de examen, aprobás desde ${umbral(config.umbralExamenExoneracion, config.notaMaxima)}. Por debajo, ${reprobadaRecursa ? `recursás: ${motivo}` : 'repetís el examen o recursás'}.`;
+  }
+  if (reprobadaRecursa) {
+    const exonera = `Con nota de cursada, exonerás desde ${umbral(config.umbralExoneracion, config.notaMaxima)}`;
+    // El plazo puede valer solo para las reprobadas.
+    if (config.usarEstadoAprobado && !sinExamen('aprobado', materia!, config)) {
+      return `${exonera} y das examen desde ${umbral(config.umbralAprobacion, config.notaMaxima)}. Por debajo, recursás: ${motivo}.`;
+    }
+    return `${exonera}. Por debajo, recursás: ${motivo}.`;
   }
   return `Con nota de cursada, exonerás desde ${umbral(config.umbralExoneracion, config.notaMaxima)} y das examen desde ${umbral(config.umbralPorExamen, config.notaMaxima)}.`;
 }

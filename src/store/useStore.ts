@@ -23,6 +23,7 @@ import { crearGuardador } from '../utils/guardador';
 import { restaurarMateria } from '../utils/deshacer';
 import { showAviso } from '../utils/avisos';
 import { CONFIG_DEFAULT } from '../utils/configInicial';
+import { fechaLocal } from '../utils/zonaHoraria';
 
 export { CONFIG_DEFAULT };
 
@@ -89,7 +90,7 @@ function enFila<A extends unknown[]>(accion: (...a: A) => Promise<void>): (...a:
 
 /** Fecha de hoy 'YYYY-MM-DD' en hora local. */
 function hoyLocalIso(): string {
-  const d = new Date();
+  const d = fechaLocal();
   const dos = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 }

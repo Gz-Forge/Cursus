@@ -3,7 +3,7 @@ import { sinPreviaPropia } from './previas';
 import { repararMaterias } from './repararMaterias';
 import { storage } from './storage';
 import { AppState, PerfilesMeta } from '../types';
-import { sinTildes } from './texto';
+import { enUnRenglon, sinTildes } from './texto';
 import { CONFIG_DEFAULT } from './configInicial';
 
 export const MAX_PERFILES = 3;
@@ -11,7 +11,7 @@ export const MAX_NOMBRE = 20;
 /** Recorta sin partir un emoji por la mitad. */
 export function recortarNombre(nombre: string): string {
   let out = '';
-  for (const letra of nombre.trim()) {
+  for (const letra of enUnRenglon(nombre)) {
     if (out.length + letra.length > MAX_NOMBRE) break;
     out += letra;
   }
@@ -31,7 +31,7 @@ export function nombreRepetido(nombre: string, ps: (ConMarca & { id: string; nom
 
 /** El nombre, o "Nombre 2", "Nombre 3"… si ya hay un perfil que se llama así. */
 export function nombreLibre(nombre: string, ps: (ConMarca & { id: string; nombre: string })[], salvo?: string): string {
-  const base = recortarNombre(nombre);
+  const base = recortarNombre(nombre) || 'Perfil';
   let libre = base;
   for (let n = 2; nombreRepetido(libre, ps, salvo); n++) {
     const fin = ` ${n}`;

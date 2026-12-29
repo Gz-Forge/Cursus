@@ -100,10 +100,10 @@ export function TarjetaConfigScreen() {
             style={{
               flex: 1, paddingVertical: 10, alignItems: 'center',
               borderBottomWidth: 2,
-              borderBottomColor: panel === p ? tema.acento : 'transparent',
+              borderBottomColor: panel === p ? (tema.acentoLineas ?? tema.acento) : 'transparent',
             }}
           >
-            <Text style={{ color: panel === p ? tema.acento : tema.textoSecundario, fontWeight: '600', fontSize: 14 }}>
+            <Text style={{ color: panel === p ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontWeight: '600', fontSize: 14 }}>
               {p === 'colapsada' ? 'Tarjeta normal' : 'Tarjeta expandida'}
             </Text>
           </TouchableOpacity>
@@ -141,7 +141,7 @@ export function TarjetaConfigScreen() {
                 Configuración de la tarjeta cuando está cerrada.
               </Text>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>DISEÑO</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>DISEÑO</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 8 }}>Diseño de la tarjeta</Text>
                 <Segmentado
@@ -154,7 +154,7 @@ export function TarjetaConfigScreen() {
                 />
               </View>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>BADGE DE CRÉDITOS</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>BADGE DE CRÉDITOS</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 8 }}>¿Qué créditos mostrar?</Text>
                 <Segmentado
@@ -181,7 +181,7 @@ export function TarjetaConfigScreen() {
                 )}
               </View>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>AVISOS</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>AVISOS</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <ToggleFila
                   label='Mostrar aviso "⚠️ Faltan previas"'
@@ -204,7 +204,7 @@ export function TarjetaConfigScreen() {
                 Configuración de la tarjeta cuando está abierta.
               </Text>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>NOTA</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>NOTA</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <ToggleFila
                   label='Mostrar nota'
@@ -226,7 +226,7 @@ export function TarjetaConfigScreen() {
                 )}
               </View>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>PREVIAS</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>PREVIAS</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 8 }}>¿Cuáles mostrar?</Text>
                 <Segmentado
@@ -253,7 +253,7 @@ export function TarjetaConfigScreen() {
                 )}
               </View>
 
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>AVISOS</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>AVISOS</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <ToggleFila
                   label='Mostrar aviso "⚠️ Faltan N créditos"'
@@ -262,7 +262,7 @@ export function TarjetaConfigScreen() {
                   descripcion="Aparece al inicio de la tarjeta expandida cuando faltan créditos"
                 />
               </View>
-              <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>OTROS CAMPOS</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '600', marginBottom: 8 }}>OTROS CAMPOS</Text>
               <View style={{ backgroundColor: tema.superficie, borderRadius: 10, padding: 14, marginBottom: 16 }}>
                 <ToggleFila
                   label='Mostrar tipo de formación'

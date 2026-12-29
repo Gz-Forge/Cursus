@@ -75,6 +75,8 @@ export interface FilaParseada {
   horaFin?: number;
   tipo?: TipoBloque;
   salon?: string;
+  /** Si la tabla tiene una columna con la materia. */
+  materia?: string;
   error?: string;
 }
 
@@ -146,7 +148,7 @@ function esFilaDeClase(linea: string): boolean {
 }
 
 /** Posición de cada columna según su nombre, o null si el encabezado no dice dónde están la fecha y las horas. */
-function columnasDe(encabezado: string): { fecha: number; horas: number[]; tipo: number; salon: number; diaAparte: boolean } | null {
+function columnasDe(encabezado: string): { fecha: number; horas: number[]; tipo: number; salon: number; materia: number; diaAparte: boolean } | null {
   const sep = separadorDe(encabezado);
   if (sep === ' ') return null;
   const nombres = celdasDe(encabezado, sep).map(c => normTxt(c).replace(/[^a-z]/g, ''));
@@ -161,6 +163,7 @@ function columnasDe(encabezado: string): { fecha: number; horas: number[]; tipo:
   return {
     fecha: fecha >= 0 ? fecha : dia, diaAparte: fecha >= 0 && dia >= 0, horas,
     tipo: buscar(/^(tipo|type|clase|modalidad)/), salon: buscar(/^(salon|aula|lugar|ubicacion|room|location)/),
+    materia: buscar(/^(nombre(dela)?)?(materia|asignatura|unidadcurricular|curso|subject|course)/),
   };
 }
 
@@ -185,6 +188,7 @@ export function parsearCSV(texto: string): FilaParseada[] {
     // "Lunes 10/03/2026": el día de la semana sobra y corría las columnas, salvo que tenga una propia.
     const linea = columnas?.diaAparte ? original : original.replace(DIA_DELANTE, '');
     let celdas = celdasDe(linea, sep).map(c => c.trim());
+    const materia = columnas ? celdas[columnas.materia] ?? '' : '';
     if (columnas) {
       const en = (i: number) => celdas[i] ?? '';
       const horas = columnas.horas.map(en);
@@ -202,6 +206,7 @@ export function parsearCSV(texto: string): FilaParseada[] {
     if (cols.length < 2) return { raw: linea, error: 'Pocas columnas' };
 
     const fecha = parsearFechaFlex(cols[0]);
+    if (!fecha && esHora(cols[0])) return { raw: linea, error: 'Falta la fecha de la clase, como 15/03/2026' };
     if (!fecha) return { raw: linea, error: `Fecha inválida: "${cols[0]}"` };
 
     let horaInicio: number | null = null;
@@ -227,7 +232,7 @@ export function parsearCSV(texto: string): FilaParseada[] {
 
     // Después del tipo va el salón. Separado por espacios, puede ocupar varias columnas: "Aula 3".
     const salon = (sep === ' ' ? resto.slice(1).join(' ') : resto[1] ?? '').slice(0, 100);
-    return { raw: linea, fecha, horaInicio, horaFin, tipo: parsearTipoTabla(resto[0] || 'otro'), ...(salon ? { salon } : {}) };
+    return { raw: linea, fecha, horaInicio, horaFin, tipo: parsearTipoTabla(resto[0] || 'otro'), ...(salon ? { salon } : {}), ...(materia ? { materia } : {}) };
   });
 }
 
@@ -351,6 +356,10 @@ function materiaDelArchivo(materias: Materia[], imp: MateriaConBloques): Materia
   return imp.id && !imp.id.startsWith('importada_') ? materias.find(m => m.id === imp.id) : undefined;
 }
 
+/** El nombre para elegirla de una lista: con el número si hay otra que se llama igual. */
+export const nombreEntreMaterias = (m: Materia, materias: Materia[]): string =>
+  (materias.some(x => x.id !== m.id && normTxt(x.nombre) === normTxt(m.nombre)) ? `${m.nombre} (N° ${m.numero})` : m.nombre);
+
 /**
  * A qué materia va el horario de un QR. Entre nombres iguales decide el número y, si no viene (QR de versiones
  * viejas), la única en curso. `repetida`: hay varias con ese nombre y no se sabe cuál.
@@ -363,26 +372,46 @@ export function materiaDelQr(materias: Materia[], qr: { nombre?: unknown; numero
   return { materia, repetida: true };
 }
 
-/** Reparte los horarios de un archivo entre las materias. `cambiadas` trae solo las que hay que guardar. */
+/**
+ * Junta en una sola las entradas de la misma materia. Una evaluación que está en dos entradas es la misma; dos
+ * iguales dentro de una entrada son dos.
+ */
+export function juntarEntradas(entradas: MateriaConBloques[]): MateriaConBloques {
+  if (entradas.length === 1) return entradas[0];
+  const clave = (e: Evaluacion) => [e.tipo, normTxt(e.nombre), e.pesoEnMateria, e.tipo === 'simple' ? e.fecha : ''].join('|');
+  const evaluaciones: Evaluacion[] = [];
+  for (const x of entradas) {
+    const quedan = evaluaciones.map(clave);
+    for (const e of x.evaluaciones ?? []) {
+      const i = quedan.indexOf(clave(e));
+      if (i >= 0) quedan.splice(i, 1); else evaluaciones.push(e);
+    }
+  }
+  return { ...entradas[0], bloques: entradas.flatMap(x => x.bloques), evaluaciones };
+}
+
+/**
+ * Reparte los horarios de un archivo entre las materias. `cambiadas` trae solo las que hay que guardar, y
+ * `repetidas`, los nombres que tienen varias materias sin que se sepa cuál es.
+ */
 export function repartirHorarios(
   materias: Materia[], importadas: MateriaConBloques[],
   sumar: (m: Materia, imp: MateriaConBloques) => Materia = (m, imp) => sumarBloques(m, imp.bloques),
 ): {
-  cambiadas: Materia[]; encontradas: number; sinMateria: string[];
+  cambiadas: Materia[]; encontradas: number; sinMateria: string[]; repetidas: string[];
 } {
-  const actuales = new Map<string, Materia>();
-  const encontradas = new Set<string>();
-  const sinMateria: string[] = [];
+  const deCada = new Map<Materia, MateriaConBloques[]>();
+  const sinMateria = new Set<string>();
+  const repetidas = new Set<string>();
   for (const imp of importadas) {
     const m = materiaDelArchivo(materias, imp);
-    if (!m) { if (!sinMateria.includes(imp.nombre)) sinMateria.push(imp.nombre); continue; }
-    encontradas.add(m.id);
-    // Sobre lo ya sumado: el archivo puede traer la misma materia más de una vez.
-    const antes = actuales.get(m.id) ?? m;
-    const despues = sumar(antes, imp);
-    if (despues !== antes) actuales.set(m.id, despues);
+    if (m) deCada.set(m, [...(deCada.get(m) ?? []), imp]);
+    else (materias.some(x => normTxt(x.nombre) === normTxt(imp.nombre)) ? repetidas : sinMateria).add(imp.nombre);
   }
-  return { cambiadas: [...actuales.values()], encontradas: encontradas.size, sinMateria };
+  // El archivo puede traer la misma materia más de una vez.
+  const cambiadas = [...deCada].map(([m, entradas]) => ({ m, despues: sumar(m, juntarEntradas(entradas)) }))
+    .filter(x => x.despues !== x.m).map(x => x.despues);
+  return { cambiadas, encontradas: deCada.size, sinMateria: [...sinMateria], repetidas: [...repetidas] };
 }
 
 // ── Parser ICS ────────────────────────────────────────────────────────
@@ -481,13 +510,14 @@ function tipoDeEvento(ev: EventoICS, nombres: NombresTipo): TipoBloque {
  */
 const esPrueba = (summary: string): boolean => /(^|[-–—:|·(])\s*(prueba|final)\b/.test(normTxt(summary));
 
-/** Lo que dice la descripción que escribe la app ("Materia: …", "Tipo: …"); undefined si es de otro calendario. */
-function tipoEscrito(descripcion: string | null): string | undefined {
-  if (!descripcion) return undefined;
-  if (descripcion.startsWith('Evaluación de ')) return 'Parcial';
-  if (!descripcion.startsWith('Materia: ')) return undefined;
-  const linea = descripcion.split(/\\n/i).find(l => l.startsWith('Tipo: '));
-  return linea?.slice(6).replace(/\\(.)/g, '$1');
+/** Lo que dice la descripción que escribe la app: "Materia: …", "Tipo: …" y la nota de la clase. Vacío si es de otro calendario. */
+function datosEscritos(texto: string | null): Pick<EventoICS, 'materia' | 'tipo' | 'descripcion'> {
+  const [primera, ...resto] = (texto ?? '').replace(/\\(.)/g, (_, c) => (/n/i.test(c) ? '\n' : c)).split('\n');
+  if (primera.startsWith('Evaluación de ')) return { materia: primera.slice(14).trim(), tipo: 'Parcial' };
+  if (!primera.startsWith('Materia: ')) return {};
+  const i = resto.findIndex(l => l.startsWith('Tipo: '));
+  const descripcion = resto.slice(i + 1).join('\n').trim().slice(0, 150);
+  return { materia: primera.slice(9).trim(), ...(i >= 0 ? { tipo: resto[i].slice(6) } : {}), ...(descripcion ? { descripcion } : {}) };
 }
 
 /** Regla de repetición de un calendario (RRULE): diaria, semanal o mensual. */
@@ -519,6 +549,9 @@ export interface EventoICS {
   esRecurrente: boolean;
   /** Tipo de clase, si el calendario lo exportó la app. */
   tipo?: string;
+  /** Materia y nota de la clase, si el calendario lo exportó la app. */
+  materia?: string;
+  descripcion?: string;
   salon?: string;
   regla?: ReglaICS;
   /** Días (desde 1970) en los que la clase no se da o se movió. */
@@ -606,13 +639,13 @@ export function leerICS(texto: string): { eventos: EventoICS[]; avisos: string[]
 
     const regla = leerRegla(getVal('RRULE'), inicio.corrimiento);
     if (!regla && getVal('RRULE')) sinRepetir++;
-    const tipo = tipoEscrito(getVal('DESCRIPTION'));
+    const escrito = datosEscritos(getVal('DESCRIPTION'));
     const salon = salonDeICS(getVal('LOCATION'));
     const excluidos = valores('EXDATE').flatMap(v => v.split(','))
       .map(v => parsearFechaICS(v, zonaDe('EXDATE'))).filter(f => f !== null).map(f => diaDe(f.fecha));
     eventos.push({
       uid, dtstart, dtend, summary: getVal('SUMMARY') ?? '', esRecurrente: regla !== undefined,
-      ...(tipo !== undefined ? { tipo } : {}), ...(salon ? { salon } : {}),
+      ...escrito, ...(salon ? { salon } : {}),
       ...(regla ? { regla } : {}),
       ...(excluidos.length > 0 ? { excluidos } : {}),
       ...(inicio.origen ? { origen: inicio.origen } : {}),
@@ -625,7 +658,7 @@ export function leerICS(texto: string): { eventos: EventoICS[]; avisos: string[]
       if (desde === dtstart.getTime() || excluidos.includes(diaDe(new Date(desde)))) continue;
       sueltas.push({
         uid, dtstart: new Date(desde), dtend: new Date(desde + dtend.getTime() - dtstart.getTime()), summary: getVal('SUMMARY') ?? '',
-        esRecurrente: false, ...(tipo !== undefined ? { tipo } : {}), ...(salon ? { salon } : {}),
+        esRecurrente: false, ...escrito, ...(salon ? { salon } : {}),
       });
     }
   }
@@ -723,6 +756,7 @@ export function expandirEventosICS(eventos: EventoICS[], semanas: number, nombre
       horaFin: hasta,
       tipo,
       ...(ev.salon ? { salon: ev.salon } : {}),
+      ...(ev.descripcion ? { descripcion: ev.descripcion } : {}),
     });
     for (const inicio of comienzosDeEvento(ev, semanas)) {
       const dia = diaDe(inicio);

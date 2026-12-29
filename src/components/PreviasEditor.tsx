@@ -265,7 +265,7 @@ export function PreviasEditor({ previas, opciones = [], simultaneas = [], onCamb
 
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>
+      <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>
         PREVIAS NECESARIAS{requisitos > 0 ? ` · ${cumplidas} de ${requisitos} cumplida${requisitos === 1 ? '' : 's'}` : ''}
       </Text>
 

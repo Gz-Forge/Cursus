@@ -73,7 +73,9 @@ export function CarreraScreen() {
   const isFocused = useIsFocused();
   const [vista, setVista] = useState<Vista>('carrera');
   const [semestreElegido, setSemestreActual] = useState(1);
-  const [filtroEstados, setFiltroEstados] = useState<EstadoMateria[]>([]);
+  const [estadosElegidos, setFiltroEstados] = useState<EstadoMateria[]>([]);
+  // Con el estado apagado no hay casilla para destildarlo: deja de filtrar.
+  const filtroEstados = estadosElegidos.filter(e => e !== 'aprobado' || config.usarEstadoAprobado);
   const [tiposElegidos, setFiltroTipos] = useState<string[]>([]);
   // Un tipo que se renombró o se borró ya no se puede destildar: deja de filtrar.
   const filtroTipos = tiposElegidos.filter(t => materias.some(m => normalizarTipo(m.tipoFormacion ?? '') === normalizarTipo(t)));
@@ -1441,6 +1443,9 @@ export function CarreraScreen() {
               return (
                 <TouchableOpacity
                   key={e}
+                  accessibilityRole="checkbox"
+                  {...estadoA11y({ checked: !oculto })}
+                  accessibilityLabel={getLabel(e)}
                   onPress={() => toggleEstadoFiltro(e)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', paddingVertical: 12,

@@ -40,7 +40,7 @@ describe('cuantoNecesito: ejemplo del diseño', () => {
   });
 
   it('próxima y mínimo', () => {
-    const p = analizarProxima(r.pendientes, r.obtenido, 75)!;
+    const p = analizarProxima(r.pendientes, r.obtenido, 75, '2026-01-01')!;
     expect(p.proxima.nombre).toBe('Parcial 2');
     expect(p.resto.map(x => x.nombre)).toEqual(['Examen final']);
     expect(p.minimo).toBeCloseTo(0.4667, 4);
@@ -50,7 +50,7 @@ describe('cuantoNecesito: ejemplo del diseño', () => {
 
   it('con Parcial 2 = 40/50 la próxima es el Examen final', () => {
     const r2 = analizar(ejemplo(40));
-    const p = analizarProxima(r2.pendientes, r2.obtenido, 75)!;
+    const p = analizarProxima(r2.pendientes, r2.obtenido, 75, '2026-01-01')!;
     expect(p.proxima.nombre).toBe('Examen final');
     expect(p.necesario).toBeCloseTo(0.6667, 4);
     expect(enEscala(p.necesario, p.proxima)).toBe('8 / 12');
@@ -183,7 +183,7 @@ describe('cuantoNecesito: grupos, opcionales y escalas', () => {
       { id: 'b', tipo: 'simple', nombre: 'Con fecha', pesoEnMateria: 50, tipoNota: 'porcentaje', nota: null, notaMaxima: 100, fecha: '2026-05-01' },
     ];
     const r = analizar(evs);
-    expect(analizarProxima(r.pendientes, r.obtenido, 60)!.proxima.nombre).toBe('Con fecha');
+    expect(analizarProxima(r.pendientes, r.obtenido, 60, '2026-01-01')!.proxima.nombre).toBe('Con fecha');
   });
 });
 

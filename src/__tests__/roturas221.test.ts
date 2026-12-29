@@ -88,7 +88,7 @@ describe('4, 5 y 22: importar horarios', () => {
   });
   it('un número de otra carrera no alcanza', () => {
     const r = repartirHorarios(mats('Alfa'), [imp('', 1, 'Química', '2027-03-01')]);
-    expect(r).toEqual({ cambiadas: [], encontradas: 0, sinMateria: ['Química'] });
+    expect(r).toEqual({ cambiadas: [], encontradas: 0, sinMateria: ['Química'], repetidas: [] });
   });
   it('la misma materia repetida en el archivo suma todo', () => {
     const r = repartirHorarios(mats('Alfa'), [imp('', 1, 'Alfa', '2027-03-01'), imp('', 1, 'Alfa', '2027-03-02')]);

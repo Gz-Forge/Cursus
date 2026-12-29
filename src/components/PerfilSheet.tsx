@@ -15,6 +15,7 @@ import { useStore, CONFIG_DEFAULT } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
+import { useUnaVez } from '../hooks/useUnaVez';
 import { MAX_NOMBRE, cargarPerfilEstado, hayLugarParaPerfil, nombreRepetido, perfilesALaVista, perfilesPropios } from '../utils/perfiles';
 import { showAviso } from '../utils/avisos';
 import { textoResumenPerfil } from '../utils/resumenPerfil';
@@ -36,6 +37,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
   const tema = useTema();
   const { showConfirm, showAlert } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
+  const unaVez = useUnaVez();
   const avisarSinGuardar = () =>
     showAlert('Hay cambios sin guardar', 'No pudimos guardar los últimos cambios, así que no cambiamos de perfil. Probá de nuevo.');
 
@@ -105,7 +107,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     );
   };
 
-  const handleCrear = async () => {
+  const handleCrear = () => unaVez(async () => {
     if (!nombreValido(nombreNuevo)) return;
     try {
       await crearPerfil(nombreNuevo);
@@ -116,7 +118,7 @@ export function PerfilSheet({ visible, onCerrar }: Props) {
     setCreando(false);
     setNombreNuevo('');
     onCerrar();
-  };
+  });
 
   const cancelarCrear = () => {
     setCreando(false);

@@ -11,6 +11,7 @@ import { useRoute } from '@react-navigation/native';
 import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
+import { useUnaVez } from '../hooks/useUnaVez';
 import { copiarConAviso } from '../utils/copiar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTema } from '../theme/ThemeContext';
@@ -22,6 +23,8 @@ import { construirPayload, resumenExportacion, bytesUtf8 } from '../utils/export
 import { ProgresoPasos } from '../components/ProgresoPasos';
 import { cargarPerfilEstado, perfilesPropios } from '../utils/perfiles';
 import { aplicarEnPerfil } from '../utils/aplicarEnPerfil';
+import { imagenesWebDe, sinImagenesWeb } from '../utils/imagenesWeb';
+import { ImagenesWebModal } from '../components/ImagenesWebModal';
 import { ElegirPerfilModal } from '../components/ElegirPerfilModal';
 import { encodeCarrera, splitEnChunks } from '../utils/qrPayload';
 import { QrShareModal } from '../components/QrShareModal';
@@ -95,6 +98,7 @@ function PanelImportar() {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
+  const unaVez = useUnaVez();
   /** Si salió todo bien alcanza un aviso breve; si algo se ignoró, conviene leerlo con calma. */
   const avisarFin = (titulo: string, texto: string, hayIgnorados: boolean) =>
     (hayIgnorados ? showAlert : showAviso)(titulo, texto);
@@ -112,6 +116,10 @@ function PanelImportar() {
   // Archivo con varios perfiles: primero se elige cuál importar.
   const [perfilesArchivo, setPerfilesArchivo] = useState<PerfilImportable[] | null>(null);
   const [pendingPerfilImport, setPendingPerfilImport] = useState<PerfilImportable | null>(null);
+  // R26-8: si el tema carga imágenes de internet, se pregunta antes de seguir.
+  const [perfilConImagenes, setPerfilConImagenes] = useState<PerfilImportable | null>(null);
+  const elegirPerfil = (p: PerfilImportable) =>
+    (imagenesWebDe(p.config).cantidad > 0 ? setPerfilConImagenes : setPendingPerfilImport)(p);
   const [bufferImport, setBufferImport] = useState<Materia[]>([]);
   const [mostrarDuplicadosImport, setMostrarDuplicadosImport] = useState(false);
   // 'merge' = came from doImport path; otherwise = perfilId (string) from ejecutarImportPerfil
@@ -252,7 +260,7 @@ function PanelImportar() {
         showError('IMP-03');
         return;
       }
-      if (encontrados.length === 1) setPendingPerfilImport(encontrados[0]);
+      if (encontrados.length === 1) elegirPerfil(encontrados[0]);
       else setPerfilesArchivo(encontrados);
       return;
     }
@@ -321,7 +329,7 @@ function PanelImportar() {
     );
   };
 
-  const ejecutarImportPerfil = async (targetPerfilId: string | 'nuevo') => {
+  const ejecutarImportPerfil = (targetPerfilId: string | 'nuevo') => unaVez(async () => {
     if (!pendingPerfilImport) return;
     const perfil = pendingPerfilImport;
     const dups = detectarDuplicados(perfil.materias);
@@ -341,7 +349,7 @@ function PanelImportar() {
     } finally {
       setCargando(false);
     }
-  };
+  });
 
   /** Aplica la configuración que traía el archivo (formato todo-en-uno) y suma los tipos de formación nuevos. */
   const aplicarConfigPendiente = (p: NonNullable<typeof pendingImport>) => {
@@ -619,7 +627,7 @@ function PanelImportar() {
             {(perfilesArchivo ?? []).map((p, i) => (
               <TouchableOpacity
                 key={i}
-                onPress={() => { setPerfilesArchivo(null); setPendingPerfilImport(p); }}
+                onPress={() => { setPerfilesArchivo(null); elegirPerfil(p); }}
                 style={{
                   backgroundColor: tema.fondo, padding: 14, borderRadius: 10, marginBottom: 8,
                   borderWidth: 1, borderColor: tema.borde,
@@ -637,6 +645,18 @@ function PanelImportar() {
           </View>
         </View>
       </Modal>
+
+      <ImagenesWebModal
+        imagenes={perfilConImagenes && imagenesWebDe(perfilConImagenes.config)}
+        onUsar={() => { setPendingPerfilImport(perfilConImagenes); setPerfilConImagenes(null); }}
+        onDescartar={() => {
+          if (perfilConImagenes?.config) {
+            setPendingPerfilImport({ ...perfilConImagenes, config: sinImagenesWeb(perfilConImagenes.config), imagenesWebDescartadas: true });
+          }
+          setPerfilConImagenes(null);
+        }}
+        onCancelar={() => setPerfilConImagenes(null)}
+      />
 
       <DuplicadosModal
         visible={mostrarDuplicadosImport}

@@ -102,7 +102,7 @@ describe('valores iniciales y nombres de tipo', () => {
   it('el nombre del tipo es el de Ajustes o el de siempre', () => {
     expect(nombreTipo({ ...CONFIG_DEFAULT, labelTeorica: 'Clase magistral', labelOtro: '' }, 'teorica')).toBe('Clase magistral');
     expect(nombreTipo({ ...CONFIG_DEFAULT, labelOtro: '' }, 'otro')).toBe('Otro');
-    expect(conTexto(/config\.labelTeorica\s*\|\|/)).toEqual(['utils/tiposBloque.ts']);
+    expect(conTexto(/config\.labelTeorica(\?\.trim\(\))?\s*\|\|/)).toEqual(['utils/tiposBloque.ts']);
   });
   it('las frases no se repiten hasta usarlas todas', () => {
     let usadas: number[] = [];

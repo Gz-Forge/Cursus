@@ -56,6 +56,25 @@ export function videoNovedades(lista: NovedadesVersion[]): { version: string; ur
  */
 export const NOVEDADES: NovedadesVersion[] = [
   {
+    version: '2.2.2',
+    items: [
+      ...mejora(
+        'Los filtros de Carrera y Horarios, y la lista de materias al importar, le dicen al lector de pantalla qué está marcado.',
+      ),
+      ...seguridad(
+        'Al importar un archivo cuyo tema usa imágenes de internet, la app explica qué pasa si las usás y te deja descartarlas sin perder lo demás.',
+        'La política de privacidad aclara qué puede guardar la copia de seguridad de Android.',
+      ),
+      ...arreglo(
+        'Tocar dos veces una clase o una prueba en Horarios, o tocar su borde, ya no le cambia la hora.',
+        'Pasar una clase o una prueba a otro día conserva su hora exacta.',
+        'Si cambiás de zona horaria con la app abierta, "hoy" y la hora actual se actualizan.',
+        'La barra de notas ya no muestra que podés dar examen con el plazo vencido.',
+        'En los filtros por fecha, "01/01/27" se toma como 2027.',
+      ),
+    ],
+  },
+  {
     version: '2.2.1',
     items: [
       ...mejora(

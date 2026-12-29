@@ -1,6 +1,6 @@
 import { Config, Materia } from '../types';
 import { calcularEstadoFinal } from './calculos';
-import { calcularLayoutSuperposicion } from './horarioLayout';
+import { calcularLayoutSuperposicion, rangoEvaluacion } from './horarioLayout';
 import { clasesPorDia, colorDeEvaluacion, colorDeMateria, evaluacionesPorDia, textoDeEvaluacion } from './vistaMes';
 import { anchoTexto, recortarLineas } from './textoSvg';
 import { DIAS_CORTO, MESES_LARGO } from './calendario';
@@ -52,7 +52,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
     ? evaluacionesPorDia(materias) // también las de materias para examen, como en la vista Mes
     : new Map();
 
-  type Item = { id: string; inicio: number; fin: number; fondo: string; color: string; titulo: string; detalle: string; salon: string };
+  type Item = { id: string; inicio: number; fin: number; /** Desde qué minuto se dibuja. */ dibujo: number; fondo: string; color: string; titulo: string; detalle: string; salon: string };
   const porDia = new Map<string, Item[]>();
   /** Evaluaciones con fecha y sin hora: van arriba, debajo del nombre del día. */
   const sinHora = new Map<string, Item[]>();
@@ -63,14 +63,14 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
       const { fondo, texto } = colorDeMateria(
         enCurso.find(m => m.id === c.materiaId) ?? { id: c.materiaId, numero: c.materiaNumero }, config, c.tipo);
       items.push({
-        id: c.bloqueId, inicio: c.horaInicio, fin: c.horaFin, fondo, color: texto,
+        id: c.bloqueId, inicio: c.horaInicio, fin: c.horaFin, dibujo: c.horaInicio, fondo, color: texto,
         titulo: c.materiaNombre, detalle: '', salon: c.salon ?? '',
       });
     }
     for (const e of (evaluaciones.get(fecha) ?? []) as NonNullable<ReturnType<ReturnType<typeof evaluacionesPorDia>['get']>>) {
       const inicio = e.hora ?? 0;
       (e.hora === undefined ? arriba : items).push({
-        id: e.evaluacionId, inicio, fin: e.horaFin ?? Math.min(24 * 60, inicio + 60), fondo: colorDeEvaluacion(e, config), color: textoDeEvaluacion(e, config),
+        id: e.evaluacionId, inicio, fin: e.horaFin ?? Math.min(24 * 60, inicio + 60), dibujo: rangoEvaluacion(inicio, e.horaFin, 60).inicio, fondo: colorDeEvaluacion(e, config), color: textoDeEvaluacion(e, config),
         titulo: e.materiaNombre, detalle: e.nombre, salon: e.salon ?? '',
       });
     }
@@ -83,7 +83,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
 
   // El fin de semana solo ocupa lugar si tiene algo.
   const visibles = fechas.filter(f => ![0, 6].includes(diaSemana(f)) || porDia.get(f)!.length > 0 || sinHora.get(f)!.length > 0);
-  const desde = todos.length === 0 ? 0 : Math.floor(Math.min(...todos.map(t => t.inicio)) / 60);
+  const desde = todos.length === 0 ? 0 : Math.floor(Math.min(...todos.map(t => t.dibujo)) / 60);
   const hasta = todos.length === 0 ? 0 : Math.min(24, Math.ceil(Math.max(...todos.map(t => t.fin)) / 60));
   const y0 = ALTO_TITULO + ALTO_DIAS + filasArriba * ALTO_SIN_HORA + (filasArriba > 0 ? 14 : 0);
   const yDe = (min: number) => y0 + ((min - desde * 60) / 60) * PX_HORA;
@@ -92,7 +92,7 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
     const items = porDia.get(fecha)!;
     // Una clase corta se dibuja con el alto mínimo: si con eso pisa a la siguiente, van en columnas.
     const layout = calcularLayoutSuperposicion(items.map(t => ({
-      id: t.id, horaInicio: t.inicio, horaFin: Math.max(t.fin, t.inicio + Math.ceil((ALTO_MINIMO / PX_HORA) * 60)),
+      id: t.id, horaInicio: t.dibujo, horaFin: Math.max(t.fin, t.dibujo + Math.ceil((ALTO_MINIMO / PX_HORA) * 60)),
     })));
     // Todas las columnas del día iguales: con el máximo propio de cada bloque, una cadena de choques se pisaría.
     const columnas = Math.max(1, ...[...layout.values()].map(l => l.subCol + 1));
@@ -115,11 +115,11 @@ export function datosImagenHorario(materias: Materia[], config: Config, fechas: 
   dias.forEach(({ items, layout, columnas, x: xDia, ancho: anchoDia }) => {
     const ancho = anchoDia / columnas;
     for (const t of items) {
-      const alto = Math.max(yDe(Math.min(t.fin, hasta * 60)) - yDe(t.inicio), ALTO_MINIMO);
+      const alto = Math.max(yDe(Math.min(t.fin, hasta * 60)) - yDe(t.dibujo), ALTO_MINIMO);
       bloques.push({
         id: t.id,
         x: xDia + layout.get(t.id)!.subCol * ancho + 3,
-        y: yDe(t.inicio) + 2,
+        y: yDe(t.dibujo) + 2,
         ancho: ancho - 6,
         alto: alto - 4,
         fondo: t.fondo,

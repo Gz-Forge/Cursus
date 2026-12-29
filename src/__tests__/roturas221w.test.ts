@@ -77,7 +77,7 @@ describe('Ronda 23', () => {
     expect(leer('components/EvaluacionItem.tsx')).not.toMatch(/\$\{evaluacion\.pesoEnMateria\}/);
     const edit = leer('screens/FormularioMateria.tsx');
     expect(edit).toContain("fechaStr: fechaFaltaManual ? f.fechaStr : ''");
-    expect(edit).toContain('b.fecha <= fechaIsoLocal(new Date())');
+    expect(edit).toContain('b.fecha <= fechaIsoLocal(fechaLocal())');
     expect(resolverTipoNuevo(' informatica ', ['Básica', 'Informática'])).toEqual({ tipo: 'Informática', esNuevo: false });
     PANTALLAS.forEach(p => expect(leer(p)).toContain('usados={tiposFaltantesDeMaterias('));
   });

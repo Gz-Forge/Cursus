@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { naranjaAviso, verdeBien } from '../theme/contraste';
 import { CajaVentana } from '../components/CajaVentana';
 import { ConTeclado } from '../components/ConTeclado';
+import { alCrearMateria } from '../utils/materiaCreada';
 import { bloqueSinGuardar, mismaMateria, salidaDeCrear, tiposFaltantesDeMaterias, unirCambios } from '../utils/formulario';
 import { notaEnTexto } from '../utils/numerosNotas';
 import { leerJson } from '../utils/json';
-import { paraArchivo } from '../utils/texto';
+import { paraArchivo, sinInvisibles } from '../utils/texto';
 import { ZonaArchivo } from '../components/ZonaArchivo';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
 import { EntradaTexto } from '../components/EntradaTexto';
@@ -67,7 +68,7 @@ import { GuardarAlSalirModal } from '../components/GuardarAlSalirModal';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
 import { MenuImportarHorario } from '../components/MenuImportarHorario';
 import {
-  CambiosHorario, cambiosDeHorario, deEstaMateria, hayCambios, interpretarHorario, sumarHorario, textoFilasMal,
+  CambiosHorario, cambiosDeHorario, deEstaMateria, hayCambios, interpretarHorario, materiasDeCalendario, materiasDeTabla, sumarHorario, textoFilasMal,
 } from '../utils/archivoHorario';
 import { EdicionLoteModal } from '../components/EdicionLoteModal';
 import { aplicarLote, superpuestasEnLote } from '../utils/bloquesLote';
@@ -81,6 +82,7 @@ import { revisarFalta } from '../utils/faltas';
 import { nombreTipo } from '../utils/tiposBloque';
 import { Pestanas, Pestana } from '../components/Pestanas';
 import { COLUMNA, esTablet } from '../utils/anchoPantalla';
+import { fechaLocal } from '../utils/zonaHoraria';
 
 
 
@@ -143,7 +145,7 @@ const BloqueRow = React.memo(function BloqueRow({ bloque, tipoLabel, onEditar, o
         accessibilityRole="button"
         accessibilityLabel="Editar horario"
       >
-        <Text style={{ color: tema.acento, fontSize: 15 }}>✎</Text>
+        <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 15 }}>✎</Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={{ paddingHorizontal: 6, paddingVertical: 4 }}
@@ -245,7 +247,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const [avisoRequisitos, setAvisoRequisitos] = useState<RequisitosFaltantes | null>(null);
   const [vistaPreviaImport, setVistaPreviaImport] = useState<BloqueHorario[] | null>(null);
   /** Archivo de Cursus esperando confirmación. */
-  const [importArchivo, setImportArchivo] = useState<{ datos: MateriaConBloques; cambios: CambiosHorario } | null>(null);
+  const [importArchivo, setImportArchivo] = useState<{ datos: MateriaConBloques; cambios: CambiosHorario; avisos: string[] } | null>(null);
   // Punto 73: selección de bloques para cambiarlos en lote (null = fuera del modo selección)
   const [seleccionLote, setSeleccionLote] = useState<Set<string> | null>(null);
   const [modalLote, setModalLote] = useState(false);
@@ -264,7 +266,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const [fechaFaltaManual, setFechaFaltaManual] = useState(false);
 
   const fechasDisponiblesFalta = React.useMemo(() => {
-    const fechas = new Set((form.bloques ?? []).filter(b => b.tipo === faltaNueva.tipo && b.fecha <= fechaIsoLocal(new Date())).map(b => b.fecha));
+    const fechas = new Set((form.bloques ?? []).filter(b => b.tipo === faltaNueva.tipo && b.fecha <= fechaIsoLocal(fechaLocal())).map(b => b.fecha));
     return [...fechas].sort();
   }, [form.bloques, faltaNueva.tipo]);
 
@@ -297,7 +299,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
     { key: 'teorica', label: nombreTipo(config, 'teorica') },
     { key: 'practica', label: nombreTipo(config, 'practica') },
     // Solo entra por archivo: sin esto la clase quedaba sin nombre de tipo y no se podía elegir de nuevo.
-    ...((form.bloques ?? []).some(b => b.tipo === 'parcial') ? [{ key: 'parcial' as const, label: nombreTipo(config, 'parcial') }] : []),
+    // Con el filtro puesto sigue en la lista: si no, no se vería qué se está filtrando.
+    ...((form.bloques ?? []).some(b => b.tipo === 'parcial') || filtroTipos.includes('parcial') ? [{ key: 'parcial' as const, label: nombreTipo(config, 'parcial') }] : []),
     { key: 'otro', label: nombreTipo(config, 'otro') },
   ];
 
@@ -307,7 +310,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const hayFiltrosActivos = filtroTipos.length > 0 || filtroFecha !== 'todos';
 
   const filtrarBloques = useCallback((bloques: BloqueHorario[]) => {
-    const hoy = new Date();
+    const hoy = fechaLocal();
     const hoyISO = fechaIsoLocal(hoy);
     let lista = [...bloques].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio - b.horaInicio);
     if (filtroTipos.length > 0) lista = lista.filter(b => filtroTipos.includes(b.tipo));
@@ -486,6 +489,23 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
   const datosCompletos = !!form.nombre.trim() && form.semestre >= 1 && form.creditosQueDA > 0;
   useEffect(() => { if (crear && datosCompletos) avisarTutorial('formularioCompleto'); }, [crear, datosCompletos]);
 
+  /** Lo que decide si todavía puede dar examen. Mientras la cursa, el plazo de antes no corre. */
+  const paraExamen = {
+    oportunidadesExamen: form.oportunidadesExamen,
+    fechaInicioPlazo: form.cursando ? undefined : form.fechaInicioPlazo,
+  };
+
+  /** Guarda la materia nueva y se asegura de que se vea en Carrera, o avisa por qué no. */
+  const guardarNueva = () => {
+    guardarMateria(form);
+    const { materias: todas, config: actual } = useStore.getState();
+    const { cambios, oculta } = alCrearMateria(todas.find(m => m.id === form.id) ?? form, actual);
+    if (cambios) actualizarConfig(cambios);
+    if (oculta) {
+      showAviso('Se guardó, pero no se ve', `El filtro de Carrera oculta las materias en estado "${getLabelSingular(oculta)}". Podés cambiarlo en Filtrar.`);
+    }
+  };
+
   /** El botón "Crear materia". */
   const guardar = () => {
     const faltantes = validarObligatorios();
@@ -508,8 +528,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
       showAviso(bloqueEditandoId ? 'Hay una clase sin guardar' : 'Hay una clase sin agregar', `Tocá "${bloqueEditandoId ? 'Guardar' : 'Agregar'}" o "Cancelar" en la clase antes de crear la materia.`);
       return;
     }
-    guardarMateria(form);
     saliendo.current = true;
+    guardarNueva();
     navigation.goBack();
   };
 
@@ -653,24 +673,33 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
 
   const cerrarImport = () => { setModoImport(null); setMostrarMenuImport(false); setTextoTabla(''); setFilasParseadas([]); setEventosICS([]); };
 
+  /** Muestra lo que cambia en esta materia, de un archivo que dice de cuál es cada clase. */
+  const recibirMaterias = (importadas: MateriaConBloques[], avisos: string[]) => {
+    const datos = deEstaMateria(form, importadas);
+    const cambios = cambiosDeHorario([form], [sumarHorario(form, datos)]);
+    if (hayCambios(cambios)) setImportArchivo({ datos, cambios, avisos });
+    else showAviso('No hay nada nuevo', ['Lo que trae el archivo ya estaba en la materia.', ...avisos].join('\n\n'));
+  };
+
   /** Reconoce lo elegido o pegado, y muestra las clases antes de agregarlas. */
   const recibirHorario = (texto: string) => {
     try {
       const leido = interpretarHorario(texto);
       if (leido.tipo === 'materias') {
-        const datos = deEstaMateria(form, leido.materias);
-        const cambios = cambiosDeHorario([form], [sumarHorario(form, datos)]);
-        if (!hayCambios(cambios)) { showAviso('No hay nada nuevo', 'Lo que trae el archivo ya estaba en la materia.'); return; }
-        setImportArchivo({ datos, cambios });
+        recibirMaterias(leido.materias, leido.avisos);
       } else if (leido.tipo === 'bloques') {
         setVistaPreviaImport(leido.bloques); // Punto 75: se confirma en la vista previa
       } else if (leido.tipo === 'calendario') {
         const eventos = eventosDeCalendario(texto, showAlert);
         if (eventos.length === 0) return;
+        const porMateria = materiasDeCalendario(eventos, nombresTipoDe(config));
+        if (porMateria && porMateria.length > 1) { recibirMaterias(porMateria, []); return; }
         setEventosICS(eventos);
         setModoImport('ics');
       } else {
         if (leido.filas.every(x => x.error)) { showAlert('No se puede importar', textoFilasMal(leido.filas)); return; }
+        const porMateria = materiasDeTabla(leido.filas);
+        if (porMateria && porMateria.materias.length > 1) { recibirMaterias(porMateria.materias, porMateria.avisos); return; }
         setFilasParseadas(leido.filas);
         setModoImport('tabla');
       }
@@ -761,7 +790,8 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
       if (esFormatoMultiMateriaEval(parsed)) {
         // Multi-materia format: [{materia, evaluaciones}]
         const entradas = parsed as { materia: string; evaluaciones: Evaluacion[] }[];
-        const actuales = useStore.getState().materias;
+        // La abierta va como está en pantalla: si se está creando, todavía no está guardada.
+        const actuales = [...useStore.getState().materias.filter(m => m.id !== form.id), form];
         const reparto = repartirEvaluaciones(actuales, entradas.map(e => ({
           materia: e.materia,
           evaluaciones: (Array.isArray(e.evaluaciones) ? e.evaluaciones : []).filter(esEvalValida).slice(0, MAX_EVALS_IMPORT),
@@ -925,10 +955,11 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         {/* ── TAB: GENERAL ── */}
         {tabActiva === 'general' && (<>
 
-        <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10 }}>INFORMACIÓN GENERAL</Text>
+        <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10 }}>INFORMACIÓN GENERAL</Text>
         <View ref={anclaCrear('crear-datos')} collapsable={false} onLayout={e => { yDatos.current = e.nativeEvent.layout.y; }}>
         <View onLayout={e => { posCampos.current.Nombre = e.nativeEvent.layout.y; }}>
-        {campo('Nombre', form.nombre, v => {
+        {campo('Nombre', form.nombre, pegado => {
+          const v = sinInvisibles(pegado);
           setForm(f => ({ ...f, nombre: v }));
           if (v.trim()) setCamposError(e => ({ ...e, nombre: false }));
         }, false, 100, camposError.nombre)}
@@ -991,7 +1022,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
           excluirId={form.id}
         />
 
-        <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>TIPO DE FORMACIÓN</Text>
+        <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>TIPO DE FORMACIÓN</Text>
         <SelectorTipoFormacion
           tipos={config.tiposFormacion}
           usados={tiposFaltantesDeMaterias(materias, config.tiposFormacion)}
@@ -1011,7 +1042,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
           excluirId={form.id}
         />
 
-        <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 4 }}>NOTA</Text>
+        <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 4 }}>NOTA</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: tema.tarjeta, borderRadius: 8, padding: 12, marginBottom: 8 }}>
           <Text style={{ color: tema.texto }}>Ingresar manualmente</Text>
           <Interruptor accessibilityLabel="Ingresar nota manualmente" value={form.usarNotaManual} onValueChange={v => setForm(f => ({ ...f, usarNotaManual: v }))} color={tema.acento} />
@@ -1020,7 +1051,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
           <View style={{ flex: 1, marginRight: 12 }}>
             <Text style={{ color: tema.texto }}>Esta nota es de examen</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 2 }}>
-              {ayudaNotaExamen(!!form.esNotaExamen, config)}
+              {ayudaNotaExamen(!!form.esNotaExamen, config, paraExamen)}
             </Text>
           </View>
           <Interruptor
@@ -1067,12 +1098,12 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
           </View>
         ) : (
           <>
-            <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10 }}>EVALUACIONES</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10 }}>EVALUACIONES</Text>
             <View ref={anclaEditar('barra')} collapsable={false}>
             <BarraProgresoNotas
               evaluaciones={form.evaluaciones}
               esNotaExamen={form.esNotaExamen}
-              oportunidadesExamen={form.oportunidadesExamen}
+              {...paraExamen}
             />
             </View>
             {avisoPeso(form.evaluaciones) && (
@@ -1098,15 +1129,15 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
               <TouchableOpacity ref={anclaEditar('mas-evaluacion')} onPress={() => agregarEvaluacion('simple')}
                 style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
-                <Text style={{ color: tema.acento }}>+ Evaluación</Text>
+                <Text style={{ color: tema.acentoTexto ?? tema.acento }}>+ Evaluación</Text>
               </TouchableOpacity>
               <TouchableOpacity ref={anclaEditar('mas-grupo')} onPress={() => agregarEvaluacion('grupo')}
                 style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
-                <Text style={{ color: tema.acento }}>+ Grupo</Text>
+                <Text style={{ color: tema.acentoTexto ?? tema.acento }}>+ Grupo</Text>
               </TouchableOpacity>
             </View>
             <View ref={anclaEditar('cuanto')} collapsable={false}>
-              <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} />
+              <CuantoNecesitas evaluaciones={form.evaluaciones} esNotaExamen={form.esNotaExamen} {...paraExamen} />
             </View>
             {form.evaluaciones.length > 0 && (
               <TouchableOpacity
@@ -1156,7 +1187,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         {notaPct !== null && (
           <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
             <Text style={{ color: tema.texto, fontWeight: '700', fontSize: 15 }}>Nota calculada</Text>
-            <Text style={{ color: tema.acento, fontSize: 20, fontWeight: '700', marginTop: 4 }}>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 20, fontWeight: '700', marginTop: 4 }}>
               {notaEnTexto(notaPct, 'porcentaje', config)} → {notaEnTexto(notaPct, 'numero', config)}
             </Text>
             <Text style={{ color: tema.textoSecundario, marginTop: 4 }}>Estado: {getLabelSingular(estado)}</Text>
@@ -1169,7 +1200,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         {tabActiva === 'horarios' && (<>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, marginTop: 8 }}>
-          <Text style={{ color: tema.acento, fontWeight: '600', flex: 1 }}>HORARIO</Text>
+          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', flex: 1 }}>HORARIO</Text>
           {(form.bloques ?? []).length > 1 && (
             <TouchableOpacity
               onPress={() => setSeleccionLote(sel => (sel ? null : new Set()))}
@@ -1331,7 +1362,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
               style={{ paddingHorizontal: 16, paddingVertical: 6, borderRadius: 8,
                 backgroundColor: tema.tarjeta, opacity: paginaActual === 0 ? 0.4 : 1 }}
             >
-              <Text style={{ color: tema.acento, fontSize: 14 }}>◀</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14 }}>◀</Text>
             </TouchableOpacity>
             <Text style={{ color: tema.texto, fontSize: 13, fontWeight: '600' }}>
               {paginaActual + 1}/{totalPaginas}
@@ -1345,7 +1376,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
               style={{ paddingHorizontal: 16, paddingVertical: 6, borderRadius: 8,
                 backgroundColor: tema.tarjeta, opacity: paginaActual >= totalPaginas - 1 ? 0.4 : 1 }}
             >
-              <Text style={{ color: tema.acento, fontSize: 14 }}>▶</Text>
+              <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 14 }}>▶</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1556,12 +1587,12 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                 <TouchableOpacity
                   onPress={() => setMostrarFormBloque(true)}
                   style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
-                  <Text style={{ color: tema.acento }}>+ Agregar bloque</Text>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento }}>+ Agregar bloque</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setMostrarMenuImport(true)}
                   style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center' }}>
-                  <Text style={{ color: tema.acento }}>📋 Importar</Text>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento }}>📋 Importar</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1570,14 +1601,14 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                 <TouchableOpacity
                   onPress={exportarJSON}
                   style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center',
-                    borderWidth: 1, borderColor: tema.acento }}>
-                  <Text style={{ color: tema.acento }}>⬆ JSON</Text>
+                    borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento }}>⬆ JSON</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setMostrarQrHorario(true)}
                   style={{ flex: 1, backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center',
-                    borderWidth: 1, borderColor: tema.acento }}>
-                  <Text style={{ color: tema.acento }}>📷 QR</Text>
+                    borderWidth: 1, borderColor: tema.acentoLineas ?? tema.acento }}>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento }}>📷 QR</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1589,7 +1620,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         {/* ── TAB: ASISTENCIA ── */}
         {tabActiva === 'asistencia' && (<>
 
-        <Text style={{ color: tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>ASISTENCIA</Text>
+        <Text style={{ color: tema.acentoTexto ?? tema.acento, fontWeight: '600', marginBottom: 10, marginTop: 8 }}>ASISTENCIA</Text>
 
         {/* Punto 7: una tarjeta por tipo, con el máximo de faltas adentro */}
         {(
@@ -1659,7 +1690,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                   <Text style={{ color: faltaNueva.fechaStr ? tema.texto : tema.textoSecundario }}>
                     {faltaNueva.fechaStr || 'Elegir fecha de horario...'}
                   </Text>
-                  <Text style={{ color: tema.acento, fontSize: 11 }}>{mostrarDropdownFechaFalta ? '▲' : '▼'}</Text>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11 }}>{mostrarDropdownFechaFalta ? '▲' : '▼'}</Text>
                 </TouchableOpacity>
                 {mostrarDropdownFechaFalta && (
                   <View style={{ backgroundColor: tema.fondo, borderRadius: 6, marginBottom: 10, maxHeight: 160, borderWidth: 1, borderColor: tema.borde }}>
@@ -1686,7 +1717,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                   </View>
                 )}
                 <TouchableOpacity onPress={() => { setFechaFaltaManual(true); setMostrarDropdownFechaFalta(false); }}>
-                  <Text style={{ color: tema.acento, fontSize: 11, marginBottom: 10 }}>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11, marginBottom: 10 }}>
                     Escribir fecha manualmente
                   </Text>
                 </TouchableOpacity>
@@ -1703,7 +1734,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                   keyboardType="numbers-and-punctuation"
                 />
                 <TouchableOpacity onPress={() => { setFechaFaltaManual(false); setFaltaNueva(f => ({ ...f, fechaStr: '' })); }}>
-                  <Text style={{ color: tema.acento, fontSize: 11, marginBottom: 10 }}>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 11, marginBottom: 10 }}>
                     Elegir de horarios cargados
                   </Text>
                 </TouchableOpacity>
@@ -1759,7 +1790,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
             onPress={() => setMostrarFormFalta(true)}
             style={{ backgroundColor: tema.tarjeta, padding: 10, borderRadius: 8, alignItems: 'center', marginBottom: 12 }}
           >
-            <Text style={{ color: tema.acento }}>＋ Registrar falta</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento }}>＋ Registrar falta</Text>
           </TouchableOpacity>
         )}
 
@@ -1793,7 +1824,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
                       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                         <Text style={{ color: tema.texto, fontSize: 13 }}>
                           {fechaLarga(falta.fecha)}
-                          <Text style={{ color: tema.acento }}> · {tipoLabel}</Text>
+                          <Text style={{ color: tema.acentoTexto ?? tema.acento }}> · {tipoLabel}</Text>
                         </Text>
                         {falta.justificada ? (
                           /* Punto 76: chip verde "Justificada" */
@@ -1949,6 +1980,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
       <VistaPreviaImportModal
         bloques={importArchivo?.cambios.bloques ?? null}
         cambios={importArchivo?.cambios}
+        nota={importArchivo?.avisos.join('\n') || undefined}
         etiquetaTipo={t => nombreTipo(config, t as BloqueHorario['tipo'])}
         primerDia={config.horarioPrimerDia ?? 'lunes'}
         onCancelar={() => setImportArchivo(null)}
@@ -1981,7 +2013,7 @@ export function FormularioMateria({ crear = false }: { crear?: boolean }) {
         visible={salidaSinGuardar !== null}
         nombre={form.nombre}
         onSeguir={() => setSalidaSinGuardar(null)}
-        onGuardar={() => { guardarMateria(form); salirCon(salidaSinGuardar?.accion); }}
+        onGuardar={() => { guardarNueva(); salirCon(salidaSinGuardar?.accion); }}
         onDescartar={() => salirCon(salidaSinGuardar?.accion)}
       />
       <AvisoRequisitosModal

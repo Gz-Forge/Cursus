@@ -254,6 +254,7 @@ export function ConfigScreen() {
   });
 
   // Mismos límites que al importar una configuración.
+  const plazoInvalido = plazoStr.trim() !== '' && !(/^\d+$/.test(plazoStr.trim()) && Number(plazoStr) <= 99);
   const campo = (label: string, key: 'notaMaxima' | 'oportunidadesExamenDefault', min: number, max: number, ayuda?: string) => {
     const str = key === 'notaMaxima' ? notaMaxStr : oportStr;
     const setStr = key === 'notaMaxima' ? setNotaMaxStr : setOportStr;
@@ -769,6 +770,7 @@ export function ConfigScreen() {
                   texto={plazoStr}
                   min={0}
                   max={99}
+                  error={plazoInvalido}
                   onTexto={v => {
                     setPlazoStr(v);
                     const n = Number(v);
@@ -776,10 +778,15 @@ export function ConfigScreen() {
                   }}
                 />
               </View>
+              {plazoInvalido && (
+                <Text style={{ color: '#F44336', fontSize: 11, marginTop: 4 }}>
+                  {`Tiene que ser un número entero entre 0 y 99. Se mantiene ${config.plazoExamenAnios ?? 0}.`}
+                </Text>
+              )}
               <Text style={{ color: tema.textoSecundario, fontSize: 11, marginTop: 4 }}>
                 Si pasan estos años desde que la materia quedó pendiente de examen, tenés que recursarla aunque te queden oportunidades. 0 = sin plazo.
               </Text>
-              {(config.plazoExamenAnios ?? 0) > 0 && (
+              {(config.plazoExamenAnios ?? 0) > 0 && config.usarEstadoAprobado && (
                 <View style={{ marginTop: 10 }}>
                   <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 6 }}>Aplica a:</Text>
                   <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

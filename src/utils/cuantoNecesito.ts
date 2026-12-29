@@ -3,12 +3,15 @@
 import { Evaluacion, TipoNota } from '../types';
 import { pesoSubEvaluacion, redondearNota } from './calculos';
 import { fmtNum } from './ayudas';
+import { hoyIso } from './calendario';
 
 export interface UmbralesNecesito {
   umbralPorExamen: number;
   umbralAprobacion: number;
   umbralExoneracion: number;
   usarEstadoAprobado?: boolean;
+  /** Estados que ya no se alcanzan porque no puede dar examen: con esa nota queda en recursar. */
+  sinExamen?: ('aprobado' | 'reprobado')[];
 }
 
 export type EstadoObjetivo = 'exonerado' | 'aprobado' | 'reprobado';
@@ -82,7 +85,8 @@ export function resumirItems(items: ItemNota[]): ResumenNotas {
 
 /** Estados a los que se puede apuntar, en orden: exonerado, aprobado (si se usa) y reprobado (= va a examen). */
 export function estadosObjetivo(u: UmbralesNecesito): EstadoObjetivo[] {
-  return ['exonerado', ...(u.usarEstadoAprobado ? ['aprobado' as const] : []), 'reprobado'];
+  const conExamen = [...(u.usarEstadoAprobado ? ['aprobado' as const] : []), 'reprobado' as const];
+  return ['exonerado', ...conExamen.filter(e => !u.sinExamen?.includes(e))];
 }
 
 export function umbralDe(estado: EstadoObjetivo, u: UmbralesNecesito): number {
@@ -92,9 +96,8 @@ export function umbralDe(estado: EstadoObjetivo, u: UmbralesNecesito): number {
 export function estadoDePorcentaje(porcentaje: number, u: UmbralesNecesito): EstadoResultado {
   const pct = redondearNota(porcentaje);
   if (pct >= u.umbralExoneracion) return 'exonerado';
-  if (u.usarEstadoAprobado && pct >= u.umbralAprobacion) return 'aprobado';
-  if (pct >= u.umbralPorExamen) return 'reprobado';
-  return 'recursar';
+  const estado = u.usarEstadoAprobado && pct >= u.umbralAprobacion ? 'aprobado' : pct >= u.umbralPorExamen ? 'reprobado' : 'recursar';
+  return estado !== 'recursar' && u.sinExamen?.includes(estado) ? 'recursar' : estado;
 }
 
 export interface AnalisisObjetivo {
@@ -120,10 +123,11 @@ export function analizarUmbral(obtenido: number, pesoPendiente: number, U: numbe
   return { tipo: 'posible', necesario, dificultad: necesario <= 0.8 ? 'accesible' : 'exigente', maximo };
 }
 
-/** Primera pendiente por fecha ascendente; las sin fecha van después, en el orden de la lista. */
-export function ordenarPendientes(pendientes: ItemNota[]): ItemNota[] {
-  const indexado = pendientes.map((it, i) => ({ it, i }));
+/** Primera pendiente por fecha desde hoy; las sin fecha van después, en el orden de la lista, y al final las que ya pasaron. */
+export function ordenarPendientes(pendientes: ItemNota[], hoy: string = hoyIso()): ItemNota[] {
+  const indexado = pendientes.map((it, i) => ({ it, i, paso: !!it.fecha && it.fecha < hoy }));
   indexado.sort((a, b) => {
+    if (a.paso !== b.paso) return a.paso ? 1 : -1;
     const fa = a.it.fecha, fb = b.it.fecha;
     if (fa && fb) {
       if (fa !== fb) return fa < fb ? -1 : 1;
@@ -146,8 +150,8 @@ export interface AnalisisProxima {
   hayMinimo: boolean;
 }
 
-export function analizarProxima(pendientes: ItemNota[], obtenido: number, U: number): AnalisisProxima | null {
-  const ord = ordenarPendientes(pendientes);
+export function analizarProxima(pendientes: ItemNota[], obtenido: number, U: number, hoy?: string): AnalisisProxima | null {
+  const ord = ordenarPendientes(pendientes, hoy);
   if (ord.length === 0) return null;
   const proxima = ord[0];
   const resto = ord.slice(1);

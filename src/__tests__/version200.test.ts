@@ -1,3 +1,4 @@
+import { evaluacionesSinNotas } from '../utils/exportPayload';
 import {
   calcularNotaTotal,
   calcularPorcentajeEvaluacion,
@@ -704,7 +705,8 @@ describe('importar / exportar / QR de evaluaciones (2.0.0)', () => {
   it('el QR de evaluaciones conserva los campos nuevos y limpia lo inválido', () => {
     const qr = JSON.parse(codificarEvaluacionesQr(evaluaciones));
     expect(qr.type).toBe('cursus-evaluaciones');
-    expect(decodificarEvaluacionesQr(qr.data)).toEqual(evaluaciones);
+    // Se comparte con otra persona: llega todo menos las notas.
+    expect(decodificarEvaluacionesQr(qr.data)).toEqual(evaluacionesSinNotas(evaluaciones));
     const sucio = codificarEvaluacionesQr([
       { ...evaluaciones[1], topeOpcional: { tipo: 'porcentaje', valor: 999 } } as any, 5 as any,
     ]);

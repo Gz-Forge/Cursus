@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
@@ -26,8 +26,13 @@ interface Props {
 /**
  * Punto 75: antes de importar bloques (JSON o calendario) se muestra cuántos se crean y cuáles.
  */
-export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lunes', nota, cambios, onImportar, onCancelar }: Props) {
+export function VistaPreviaImportModal(props: Props) {
+  const { etiquetaTipo, primerDia = 'lunes', onImportar, onCancelar } = props;
   const tema = useTema();
+  // Mientras se cierra sigue mostrando lo último: vacía, decía que no había nada para importar.
+  const ultimo = useRef(props);
+  if (props.bloques) ultimo.current = props;
+  const { bloques, nota, cambios } = ultimo.current;
   const r = useMemo(() => resumenImportacion(bloques ?? [], i => inicioSemana(i, primerDia)), [bloques, primerDia]);
   const evaluaciones = cambios?.evaluaciones ?? [];
   const completadas = cambios?.completadas ?? 0;
@@ -35,14 +40,15 @@ export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lun
     r.cantidad > 0 && contar(r.cantidad, 'bloque', 'bloques'),
     evaluaciones.length > 0 && contar(evaluaciones.length, 'evaluación', 'evaluaciones'),
   ].filter(Boolean).join(' y ');
+  const uno = r.cantidad + evaluaciones.length === 1;
   const hayAlgo = nuevos !== '' || completadas > 0;
 
   return (
-    <Modal visible={bloques !== null} transparent animationType="fade" onRequestClose={onCancelar}>
+    <Modal visible={props.bloques !== null} transparent animationType="fade" onRequestClose={onCancelar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
         <View style={{ backgroundColor: tema.superficie, borderRadius: 16, padding: 18, width: '100%', maxWidth: 440, maxHeight: '88%' }}>
           <Text style={{ color: tema.texto, fontSize: 16, fontWeight: '700' }}>
-            {nuevos ? `Se van a crear ${nuevos}` : hayAlgo ? 'Se van a actualizar datos' : 'No hay bloques para importar'}
+            {nuevos ? `${uno ? 'Se va' : 'Se van'} a crear ${nuevos}` : hayAlgo ? 'Se van a actualizar datos' : 'No hay bloques para importar'}
           </Text>
           {r.desde && r.hasta && (
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 4 }}>
@@ -91,7 +97,7 @@ export function VistaPreviaImportModal({ bloques, etiquetaTipo, primerDia = 'lun
               <Text style={{ color: tema.texto, fontWeight: '600' }}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => bloques && onImportar(bloques)}
+              onPress={() => props.bloques && onImportar(props.bloques)}
               disabled={!hayAlgo}
               accessibilityRole="button"
               {...estadoA11y({ disabled: !hayAlgo })}

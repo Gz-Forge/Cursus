@@ -55,9 +55,28 @@ export function inicioQueEntra(inicio: number, duracion: number): number {
   return Math.max(0, Math.min(inicio, 24 * 60 - duracion));
 }
 
+/**
+ * Dónde se dibuja una evaluación. Sin hora de fin ocupa una hora; una entrega de las 23:59 quedaría
+ * fuera de la grilla, así que se sube lo justo para que se lea. `corrida`: hay que escribir la hora.
+ */
+export function rangoEvaluacion(hora: number, horaFin?: number | null, minimo = 30): { inicio: number; fin: number; corrida: boolean } {
+  if (horaFin !== undefined && horaFin !== null) return { inicio: hora, fin: horaFin, corrida: false };
+  const fin = Math.min(24 * 60, hora + 60);
+  const inicio = Math.min(hora, fin - minimo);
+  return { inicio, fin, corrida: inicio < hora };
+}
+
 /** Redondea minutos al paso más cercano: 08:07 → 08:00, 08:08 → 08:15. */
 export function ajustarAPaso(minutos: number, paso: number = PASO_GRILLA_MIN): number {
   return Math.round(minutos / paso) * paso;
+}
+
+/**
+ * Hora que queda al mover o estirar algo con el dedo o el mouse. Un movimiento de menos de medio paso no es
+ * un cambio: tocar una clase de las 08:07, o pasarla a otro día, no la lleva a las 08:00.
+ */
+export function horaMovida(original: number, nueva: number, paso: number = PASO_GRILLA_MIN): number {
+  return Math.abs(nueva - original) < paso / 2 ? original : ajustarAPaso(nueva, paso);
 }
 
 /**

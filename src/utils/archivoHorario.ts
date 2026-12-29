@@ -1,8 +1,9 @@
 import { BloqueHorario, Evaluacion, Materia } from '../types';
 import { conIdsNuevos } from './evaluacionesQr';
-import { esFormatoMultiMateriaEval, MAX_EVALS_IMPORT, normalizarEvaluacionesImportadas, repartirEvaluaciones } from './importExport';
+import { esFormatoMultiMateriaEval, MAX_EVALS_IMPORT, normalizarEvaluacionesImportadas } from './importExport';
 import {
-  FilaParseada, MateriaConBloques, normTxt, parsearCSV, parsearJSONMateria, parsearJSONMultiMateria, repartirHorarios, sumarBloques,
+  bloquesDeFilas, EventoICS, expandirEventosICS, FilaParseada, juntarEntradas, MateriaConBloques, normTxt, parsearCSV, parsearJSONMateria,
+  parsearJSONMultiMateria, repartirHorarios, sumarBloques,
 } from './horarioImportExport';
 import { leerJson } from './json';
 import { esObjeto } from './validar';
@@ -19,7 +20,7 @@ export type ArchivoHorario =
   /** Clases que no dicen de qué materia son. */
   | { tipo: 'bloques'; bloques: BloqueHorario[] }
   /** Exportado de Cursus: cada una dice de qué materia es. */
-  | { tipo: 'materias'; materias: MateriaConBloques[] };
+  | { tipo: 'materias'; materias: MateriaConBloques[]; avisos: string[] };
 
 const NO_RECONOCIDO = `No reconocimos el contenido. Sirve: ${FORMATOS_HORARIO}.`;
 
@@ -33,7 +34,8 @@ export function interpretarHorario(texto: string): ArchivoHorario {
   const limpio = texto.replace(/^\uFEFF/, '').trim();
   if (ES_OTRO_ARCHIVO.test(limpio)) throw new Error(NO_RECONOCIDO);
   if (/^BEGIN:(VCALENDAR|VEVENT)\b/im.test(limpio)) return { tipo: 'calendario' };
-  if (/^(```|[[{])/.test(limpio)) return interpretarJson(limpio);
+  // Un corchete solo no alcanza: "[Horario 2027]" es el título de una tabla.
+  if (/^(```|\{|\[\s*[[{\]"])/.test(limpio)) return interpretarJson(limpio);
 
   const filas = parsearCSV(limpio);
   if (filas.some(f => !f.error)) return { tipo: 'tabla', filas };
@@ -53,11 +55,19 @@ function interpretarJson(texto: string): ArchivoHorario {
     throw new Error('Ese archivo trae solo evaluaciones. Importalo desde la pestaña Evaluaciones de una materia.');
   }
   if (lista.some(x => esObjeto(x) && x.nombre && !('fecha' in x))) {
+    const recortadas = new Set<string>();
     const materias = parsearJSONMultiMateria(JSON.stringify({ materias: lista }))
-      .map(m => ({ ...m, evaluaciones: evaluacionesConFecha(m.evaluaciones ?? []) }))
+      .map(m => {
+        const evaluaciones = evaluacionesConFecha(m.evaluaciones ?? []);
+        if (evaluaciones.length > MAX_EVALS_IMPORT) recortadas.add(m.nombre);
+        return { ...m, evaluaciones: evaluaciones.slice(0, MAX_EVALS_IMPORT) };
+      })
       .filter(m => m.bloques.length > 0 || m.evaluaciones.length > 0);
     if (materias.length === 0) throw new Error('El archivo no trae clases ni evaluaciones con fecha.');
-    return { tipo: 'materias', materias };
+    return {
+      tipo: 'materias', materias,
+      avisos: recortadas.size > 0 ? [`Entran hasta ${MAX_EVALS_IMPORT} evaluaciones por materia: faltaron de ${[...recortadas].join(', ')}.`] : [],
+    };
   }
   const bloques = parsearJSONMateria(texto);
   if (bloques.length === 0) throw new Error('El archivo no trae clases.');
@@ -70,30 +80,61 @@ const tieneFecha = (e: Evaluacion): boolean => (e.tipo === 'grupo' ? e.subEvalua
 function evaluacionesConFecha(evaluaciones: Evaluacion[]): Evaluacion[] {
   return normalizarEvaluacionesImportadas(evaluaciones)
     .map((e): Evaluacion => (e.tipo === 'grupo' ? { ...e, subEvaluaciones: e.subEvaluaciones.map(s => ({ ...s, nota: null })) } : { ...e, nota: null }))
-    .filter(tieneFecha)
-    .slice(0, MAX_EVALS_IMPORT);
+    .filter(tieneFecha);
 }
 
-/** Suma las que faltan. A la que ya estaba sin fecha se le pone la del archivo; la nota no se toca. */
-function sumarEvaluaciones(m: Materia, llegan: Evaluacion[]): Materia {
-  const actuales = [...m.evaluaciones];
-  const igual = (a: Evaluacion, b: Evaluacion) => a.tipo === 'simple' && b.tipo === 'simple'
-    && normTxt(a.nombre) === normTxt(b.nombre) && a.pesoEnMateria === b.pesoEnMateria;
-  let completo = false;
-  const faltan: Evaluacion[] = [];
-  for (const e of llegan) {
-    const i = e.tipo === 'simple' && !actuales.some(a => igual(a, e) && a.tipo === 'simple' && a.fecha === e.fecha)
-      ? actuales.findIndex(a => igual(a, e) && a.tipo === 'simple' && !a.fecha) : -1;
-    if (i < 0 || e.tipo !== 'simple') { faltan.push(e); continue; }
-    const { fecha, hora, horaFin, salon } = e;
-    actuales[i] = {
-      ...actuales[i], fecha, ...(hora !== undefined ? { hora } : {}), ...(horaFin !== undefined ? { horaFin } : {}), ...(salon ? { salon } : {}),
-    } as Evaluacion;
-    completo = true;
+type ConFecha = { fecha?: string; hora?: number; horaFin?: number; salon?: string };
+
+/** Le pone la fecha, la hora y el salón del archivo. La hora de fin va con su hora. Misma referencia si no cambia nada. */
+function conFechaDelArchivo<T extends ConFecha>(actual: T, { fecha, hora, horaFin, salon }: ConFecha): T {
+  const r: T = { ...actual, ...(fecha ? { fecha } : {}), ...(salon ? { salon } : {}) };
+  if (hora !== undefined) {
+    r.hora = hora;
+    const fin = horaFin ?? (actual.hora === hora ? actual.horaFin : undefined);
+    if (fin !== undefined) r.horaFin = fin; else delete r.horaFin;
   }
-  const conFechas = completo ? { ...m, evaluaciones: actuales } : m;
-  const nuevas = repartirEvaluaciones([conFechas], [{ materia: m.numero, evaluaciones: faltan }]).porMateria.get(m.id) ?? [];
-  return nuevas.length === 0 ? conFechas : { ...conFechas, evaluaciones: [...actuales, ...conIdsNuevos(nuevas)] };
+  return r.fecha === actual.fecha && r.hora === actual.hora && r.horaFin === actual.horaFin && r.salon === actual.salon ? actual : r;
+}
+
+/** Lo mismo con cada prueba de un grupo, por su nombre. */
+function completar(actual: Evaluacion, llega: Evaluacion): Evaluacion {
+  if (actual.tipo === 'simple') return llega.tipo === 'simple' ? conFechaDelArchivo(actual, llega) : actual;
+  if (llega.tipo !== 'grupo') return actual;
+  const quedan = [...llega.subEvaluaciones];
+  const subEvaluaciones = actual.subEvaluaciones.map(s => {
+    const i = quedan.findIndex(x => normTxt(x.nombre) === normTxt(s.nombre));
+    return i < 0 ? s : conFechaDelArchivo(s, quedan.splice(i, 1)[0]);
+  });
+  return subEvaluaciones.some((s, i) => s !== actual.subEvaluaciones[i]) ? { ...actual, subEvaluaciones } : actual;
+}
+
+/**
+ * Suma las que faltan. A la que ya estaba se le pone la fecha, la hora y el salón del archivo; la nota no se toca.
+ * Con otra fecha es la misma solo si queda una de cada lado: si no, no se sabe cuál se movió.
+ */
+function sumarEvaluaciones(m: Materia, llegan: Evaluacion[]): Materia {
+  const clave = (e: Evaluacion) => [e.tipo, normTxt(e.nombre), e.pesoEnMateria].join('|');
+  const fechaDe = (e: Evaluacion) => (e.tipo === 'simple' ? e.fecha ?? '' : '');
+  const actuales = [...m.evaluaciones];
+  const libres = new Set(actuales.keys());
+  let faltan = llegan;
+  const emparejar = (vale: (a: Evaluacion, e: Evaluacion) => boolean) => {
+    faltan = faltan.filter(e => {
+      const i = [...libres].find(k => clave(actuales[k]) === clave(e) && vale(actuales[k], e));
+      if (i === undefined) return true;
+      libres.delete(i);
+      actuales[i] = completar(actuales[i], e);
+      return false;
+    });
+  };
+  emparejar((a, e) => fechaDe(a) === fechaDe(e));
+  emparejar(a => fechaDe(a) === '');
+  const unica = (e: Evaluacion) => faltan.filter(x => clave(x) === clave(e)).length === 1
+    && [...libres].filter(k => clave(actuales[k]) === clave(e)).length === 1;
+  const movidas = new Set(faltan.filter(unica));
+  emparejar((_, e) => movidas.has(e));
+  if (faltan.length === 0 && actuales.every((e, i) => e === m.evaluaciones[i])) return m;
+  return { ...m, evaluaciones: [...actuales, ...conIdsNuevos(faltan)] };
 }
 
 /** Suma a la materia las clases y evaluaciones que le faltan. Misma referencia si no cambia nada. */
@@ -106,19 +147,57 @@ export const repartirArchivo = (materias: Materia[], importadas: MateriaConBloqu
 export const textoFilasMal = (filas: FilaParseada[]): string =>
   `Ninguna fila se pudo leer. ${[...new Set(filas.map(f => f.error))].slice(0, 3).join('. ')}.`;
 
-/** Las del archivo que no están en la carrera; '' si están todas. */
-export const textoSinMateria = (nombres: string[]): string => (nombres.length === 0 ? ''
-  : `No están en tu carrera con ese nombre: ${nombres.slice(0, 5).join(', ')}${nombres.length > 5 ? ` y ${nombres.length - 5} más` : ''}.`);
+const hasta5 = (nombres: string[]): string => `${nombres.slice(0, 5).join(', ')}${nombres.length > 5 ? ` y ${nombres.length - 5} más` : ''}`;
+
+/** Las del archivo que no están en la carrera, y las que no se sabe cuál es de las que tienen ese nombre; '' si están todas. */
+export const textoSinMateria = (nombres: string[], repetidas: string[] = []): string => [
+  nombres.length > 0 && `No están en tu carrera con ese nombre: ${hasta5(nombres)}.`,
+  repetidas.length > 0 && `Tenés más de una con el mismo nombre y no sabemos cuál es: ${hasta5(repetidas)}.`,
+].filter(Boolean).join('\n\n');
+
+/** Clases que dicen de qué materia son, agrupadas por materia. */
+function agrupar(clases: { materia: string; bloques: BloqueHorario[] }[]): MateriaConBloques[] {
+  const grupos = new Map<string, MateriaConBloques>();
+  for (const { materia, bloques } of clases) {
+    const g = grupos.get(normTxt(materia));
+    if (g) g.bloques.push(...bloques);
+    else grupos.set(normTxt(materia), { id: '', nombre: materia, numero: 0, bloques: [...bloques] });
+  }
+  return [...grupos.values()];
+}
+
+/** Las clases de un calendario que exportó la app, por materia; null si algún evento no dice de cuál es. */
+export function materiasDeCalendario(eventos: EventoICS[], nombres: Parameters<typeof expandirEventosICS>[2]): MateriaConBloques[] | null {
+  if (eventos.some(e => !e.materia || e.esRecurrente)) return null;
+  return agrupar(eventos.map(e => ({ materia: e.materia!, bloques: expandirEventosICS([e], 1, nombres) })));
+}
+
+/** Las clases de una tabla con columna de materia, y las filas que quedan afuera; null si no tiene esa columna. */
+export function materiasDeTabla(filas: FilaParseada[]): { materias: MateriaConBloques[]; avisos: string[] } | null {
+  const con = filas.filter(f => f.materia);
+  if (con.length === 0) return null;
+  const mal = filas.filter(f => f.error).length;
+  const sin = filas.length - mal - con.length;
+  return {
+    materias: agrupar(con.map(f => ({ materia: f.materia!, bloques: bloquesDeFilas([f]) }))),
+    avisos: [
+      mal > 0 && (mal === 1 ? '1 fila tiene un error y no entra.' : `${mal} filas tienen errores y no entran.`),
+      sin > 0 && (sin === 1 ? '1 fila no dice la materia y no entra.' : `${sin} filas no dicen la materia y no entran.`),
+    ].filter(a => a !== false),
+  };
+}
 
 /** De un archivo abierto dentro de una materia, lo que es de esa materia. Con una sola no importa cómo se llame. */
 export function deEstaMateria(materia: Materia, importadas: MateriaConBloques[]): MateriaConBloques {
   if (importadas.length === 1) return importadas[0];
   const iguales = importadas.filter(x => normTxt(x.nombre) === normTxt(materia.nombre));
-  const mia = iguales.length > 1 ? iguales.find(x => x.numero === materia.numero) : iguales[0];
-  if (!mia) {
+  // Con números distintos son materias distintas que se llaman igual.
+  const varias = new Set(iguales.map(x => x.numero)).size > 1;
+  const mias = varias ? iguales.filter(x => x.numero === materia.numero) : iguales;
+  if (mias.length === 0) {
     throw new Error(`El archivo trae ${importadas.length} materias y ninguna es "${materia.nombre}". Importalo desde la pantalla Horarios, que le suma a cada una lo suyo.`);
   }
-  return mia;
+  return juntarEntradas(mias);
 }
 
 export interface EvaluacionNueva { id: string; materia: string; nombre: string; fecha: string; hora?: number; horaFin?: number; salon?: string }

@@ -29,13 +29,16 @@ export const nombresTipoDe = (c: Pick<Config, 'labelTeorica' | 'labelPractica' |
   teorica: c.labelTeorica, practica: c.labelPractica, parcial: c.labelParcial, otro: c.labelOtro,
 });
 
+/** Un carácter de control corta la línea o invalida el archivo: un id importado podría meter eventos propios. */
+const sinControles = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, ' ');
+
 /** Escapa texto según RFC 5545: \ ; , y saltos de línea. */
 export function escaparTextoICS(s: string): string {
-  return s
+  return sinControles(s
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r\n|\r|\n/g, '\\n');
+    .replace(/\r\n|\r|\n/g, '\\n'));
 }
 
 const enc = new TextEncoder();
@@ -161,7 +164,7 @@ export function generarICS(materias: Materia[], opciones: OpcionesICS, ahora: Da
     for (const e of eventosDeMateria(m, opciones)) {
       lineas.push(
         'BEGIN:VEVENT',
-        `UID:${e.uid}`,
+        `UID:${sinControles(e.uid)}`,
         `DTSTAMP:${stamp}`,
         e.inicio,
         e.fin,

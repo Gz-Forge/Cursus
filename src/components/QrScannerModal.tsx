@@ -7,6 +7,7 @@ import { useTema } from '../theme/ThemeContext';
 import { showAviso } from '../utils/avisos';
 import { useAlert } from '../contexts/AlertContext';
 import { useCopiaPrevia } from '../hooks/useCopiaPrevia';
+import { useUnaVez } from '../hooks/useUnaVez';
 import LZString from 'lz-string';
 import { decodeCarrera, esChunkQR, joinChunks, sumarChunk, decodificarEvaluacionesQr } from '../utils/qrPayload';
 import { importarCarreraJson, combinarTipos, aplicarConfigJson } from '../utils/importExport';
@@ -31,10 +32,14 @@ const DE_OTRA_PANTALLA = new Map<unknown, [string, string]>([
   ['cursus-device-sync', ['Es un QR para pasar datos', 'Leelo desde Ajustes > Datos > Pasar a otro dispositivo.']],
 ]);
 
+/** Con más partes, los puntos taparían la cámara: alcanza con el número. */
+const MAX_PUNTOS = 60;
+
 export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, onDeviceSyncDetectado }: Props) {
   const tema = useTema();
   const { showAlert, showError } = useAlert();
   const hacerCopiaPrevia = useCopiaPrevia();
+  const unaVez = useUnaVez();
   const { config, actualizarConfig } = useStore();
   const [permission, requestPermission, consultarPermiso] = useCameraPermissions();
   // El permiso se pudo activar en los ajustes del teléfono: se vuelve a mirar al abrir y al volver a la app.
@@ -136,11 +141,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
         typeof parsed.code === 'string' && typeof parsed.exp === 'number'
       ) {
         procesando.current = true;
-        if (Date.now() > parsed.exp) {
-          showError('SYNC-03');
-          procesando.current = false;
-          return;
-        }
+        // Si venció lo dice el servidor: con el reloj de uno de los dos corrido, acá se rechazaba un código bueno.
         onDeviceSyncDetectado({ code: parsed.code, exp: parsed.exp });
         onCerrar();
         return;
@@ -253,7 +254,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
         resumen={[`${materiasTxt(carrera.materias.length)} en el QR`, ...carrera.avisos].join('\n\n')}
         aviso="El QR trae solo el plan de estudios: se pierden las notas, evaluaciones, horarios y faltas de ese perfil. Antes guardamos una copia."
         ocupado={importando}
-        onElegir={importarEn}
+        onElegir={destino => { unaVez(() => importarEn(destino)); }}
         onCancelar={onCerrar}
       />
     );
@@ -342,7 +343,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>
                   Escaneado {chunksListos} de {totalEsperado} QRs
                 </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
+                {totalEsperado <= MAX_PUNTOS && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
                   {Array.from({ length: totalEsperado }).map((_, i) => (
                     <View
                       key={i}
@@ -352,7 +353,7 @@ export function QrScannerModal({ visible, onCerrar, onEvaluacionesDetectadas, on
                       }}
                     />
                   ))}
-                </View>
+                </View>}
                 <Text style={{ color: tema.textoSecundario, fontSize: 12, marginTop: 8 }}>
                   Seguí apuntando: los QR pasan solos
                 </Text>

@@ -11,10 +11,12 @@ import { NovedadesModal } from './src/components/NovedadesModal';
 import { Tutorial } from './src/tutorial/CapaTutorial';
 import { CapaAvisos } from './src/components/AvisoBreve';
 import { ProteccionDatos } from './src/components/ProteccionDatos';
+import { useZonaHoraria } from './src/hooks/useZonaHoraria';
 
 export default function App() {
   const cargar = useStore(s => s.cargar);
   const cargado = useStore(s => s.cargado);
+  useZonaHoraria();
 
   const [errorCarga, setErrorCarga] = useState(false);
 

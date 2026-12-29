@@ -8,16 +8,17 @@ import { fmtNum } from './ayudas';
 import { calcularEstadoFinal, creditosDeAvance } from './calculos';
 import { sinRuido } from './decimal';
 import { inicioDelDia } from './calendario';
+import { fechaLocal } from './zonaHoraria';
 
 const MS_DIA = 24 * 60 * 60 * 1000;
 
 /** "modificado hoy", "ayer", "hace 3 días" o "el 12/10/2026". */
 export function textoModificado(modificadoEn: number, ahora: number = Date.now()): string {
-  const dias = Math.round((inicioDelDia(ahora) - inicioDelDia(modificadoEn)) / MS_DIA);
+  const dias = Math.round((inicioDelDia(fechaLocal(ahora).getTime()) - inicioDelDia(fechaLocal(modificadoEn).getTime())) / MS_DIA);
   if (dias <= 0) return 'modificado hoy';
   if (dias === 1) return 'modificado ayer';
   if (dias < 7) return `modificado hace ${dias} días`;
-  const d = new Date(modificadoEn);
+  const d = fechaLocal(modificadoEn);
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   return `modificado el ${dd}/${mm}/${d.getFullYear()}`;

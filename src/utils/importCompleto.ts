@@ -22,6 +22,8 @@ export interface PerfilImportable {
   configIgnorados: string[];
   /** El tema traía imágenes de fondo que son archivos del otro dispositivo. */
   imagenesDescartadas: boolean;
+  /** Al importar se eligió no traer las imágenes que se cargan de internet. */
+  imagenesWebDescartadas?: boolean;
 }
 
 /** Última versión del formato de exportación completa que esta app sabe leer. */
@@ -89,7 +91,7 @@ const claveViejo = (m: { numero?: unknown; nombre: string }) => `${aNumero(m.num
 export function reconstruirMaterias(perfil: unknown, oportunidades: number): Materia[] {
   if (!esObjeto(perfil) || !Array.isArray(perfil.materias) || perfil.materias.length === 0) return [];
   const lista = perfil.materias.filter(
-    (m: unknown) => esObjeto(m) && typeof m.nombre === 'string' && m.nombre.trim() !== '',
+    (m: unknown) => esObjeto(m) && typeof m.nombre === 'string' && enUnRenglon(m.nombre) !== '',
   );
   if (lista.length === 0) return [];
 
@@ -168,7 +170,7 @@ export function leerExportacionCompleta(datos: unknown, oportunidadesPorDefecto:
     // Un perfil recién armado puede traer solo su configuración.
     if (materias.length === 0 && Object.keys(leida?.config ?? {}).length === 0) return;
     resultado.push({
-      nombre: typeof p.nombre === 'string' && p.nombre.trim() ? p.nombre.trim() : 'Perfil importado',
+      nombre: (typeof p.nombre === 'string' && enUnRenglon(p.nombre)) || 'Perfil importado',
       materias,
       // Una configuración vacía es como no traer ninguna.
       ...(leida && (Object.keys(leida.config).length > 0 || leida.ignorados.length > 0) ? { config: leida.config } : {}),
@@ -230,5 +232,6 @@ export function resumenConfig(perfil: PerfilImportable): string {
   if (perfil.imagenesDescartadas) {
     lineas.push('🖼️ Las imágenes de fondo no se importan: son archivos del otro dispositivo.');
   }
+  if (perfil.imagenesWebDescartadas) lineas.push('Las imágenes de internet no se importaron, como elegiste.');
   return lineas.join('\n');
 }

@@ -50,7 +50,7 @@ export function EvaluacionesQrModal({ visible, evaluaciones, onCerrar }: Props) 
           ) : (
             <>
               <Text style={{ color: tema.textoSecundario, fontSize: 13, textAlign: 'center', marginBottom: 16 }}>
-                Que el receptor abra el escáner QR en su app y escanee este código.
+                Que el receptor abra el escáner QR en su app y escanee este código. Tus notas no se comparten.
               </Text>
               <View style={{ marginBottom: 16 }}>
                 <QrGrande value={qrData} />

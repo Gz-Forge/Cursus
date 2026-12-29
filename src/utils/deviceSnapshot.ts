@@ -3,7 +3,7 @@ import { repararConfig } from './configImport';
 import { repararMaterias } from './repararMaterias';
 import LZString from 'lz-string';
 import { Config, Materia } from '../types';
-import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado, nombreLibre, perfilesPropios } from './perfiles';
+import { cargarMeta, guardarMeta, cargarPerfilEstado, guardarPerfilEstado, hayLugarParaPerfil, nombreLibre, perfilesPropios } from './perfiles';
 import { useStore } from '../store/useStore';
 import { asegurarTemaCoherente } from './configImport';
 
@@ -68,6 +68,7 @@ export async function aplicarPerfilSync(
     const meta = await cargarMeta();
 
     if (target === 'nuevo') {
+      if (!hayLugarParaPerfil(meta.perfiles)) throw new Error('No hay lugar para otro perfil');
       const usados = new Set(meta.perfiles.map(p => p.id));
       const nuevoId = `p${Date.now()}`;
       if (usados.has(nuevoId)) throw new Error('Colisión de ID de perfil, reintentá');

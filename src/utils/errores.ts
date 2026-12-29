@@ -15,7 +15,7 @@ export type CodigoError =
   // Exportar
   | 'EXP-01' | 'EXP-02' | 'EXP-03'
   // Sincronizar dispositivos
-  | 'SYNC-01' | 'SYNC-02' | 'SYNC-03' | 'SYNC-04' | 'SYNC-05'
+  | 'SYNC-01' | 'SYNC-02' | 'SYNC-03' | 'SYNC-04' | 'SYNC-05' | 'SYNC-06' | 'SYNC-07'
   // Códigos QR
   | 'QR-01' | 'QR-02' | 'QR-03' | 'QR-04' | 'QR-05';
 
@@ -41,6 +41,8 @@ export const ERRORES: Record<CodigoError, InfoError> = {
   'SYNC-03': { titulo: 'El código venció', mensaje: 'Los códigos duran 10 minutos. Generá uno nuevo en el otro dispositivo.' },
   'SYNC-04': { titulo: 'No pudimos descargar los datos', mensaje: 'Revisá tu conexión a internet y probá de nuevo.' },
   'SYNC-05': { titulo: 'No pudimos aplicar los datos', mensaje: 'Tus datos no se modificaron. Probá sincronizar de nuevo.' },
+  'SYNC-06': { titulo: 'El servidor está ocupado', mensaje: 'Hay muchos envíos a la vez. Esperá unos minutos y probá de nuevo.' },
+  'SYNC-07': { titulo: 'Tus datos no entran en un envío', mensaje: 'Pasalos en un archivo: Ajustes > Datos > Cargar datos > Exportar, y abrilo en el otro dispositivo.' },
 
   'QR-01': { titulo: 'No pudimos leer el QR', mensaje: 'El QR no es de Cursus o está dañado. Acercate, mejorá la luz y probá de nuevo.' },
   'QR-02': { titulo: 'El QR no trae evaluaciones', mensaje: 'Pedí que generen de nuevo el QR de evaluaciones desde la materia.' },
@@ -48,6 +50,13 @@ export const ERRORES: Record<CodigoError, InfoError> = {
   'QR-04': { titulo: 'El QR de horario no es válido', mensaje: 'Pedí que generen de nuevo el QR del horario de la materia.' },
   'QR-05': { titulo: 'No pudimos generar el QR', mensaje: 'Probá de nuevo o exportá los datos como archivo con "Descargar".' },
 };
+
+/** Por qué no se pudo subir. El servidor avisa la causa: no siempre es internet. */
+export function codigoAlSubir(e: unknown): CodigoError {
+  const m = mensajeTecnico(e) ?? '';
+  if (m.includes('servidor_ocupado') || m.includes('sin_codigo_libre')) return 'SYNC-06';
+  return m.includes('datos_demasiado_grandes') ? 'SYNC-07' : 'SYNC-01';
+}
 
 /** Texto del error de un `catch`, sin romper si no es un Error. */
 export function mensajeTecnico(e: unknown): string | undefined {

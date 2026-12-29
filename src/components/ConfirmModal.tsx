@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Modal } from './ModalApp';
 import { useTema } from '../theme/ThemeContext';
@@ -22,6 +22,14 @@ export function ConfirmModal({
   onConfirmar, onCancelar,
 }: Props) {
   const tema = useTema();
+  // Mientras se cierra, la ventana todavía recibe toques: el segundo haría la acción dos veces.
+  const confirmado = useRef(false);
+  useEffect(() => { if (visible) confirmado.current = false; }, [visible]);
+  const confirmar = () => {
+    if (confirmado.current) return;
+    confirmado.current = true;
+    onConfirmar();
+  };
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancelar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
@@ -40,7 +48,7 @@ export function ConfirmModal({
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              onPress={onConfirmar}
+              onPress={confirmar}
               style={{ flex: 1, padding: 12, borderRadius: 8, backgroundColor: destructivo ? '#F44336' : (tema.acentoFondo ?? tema.acento), alignItems: 'center' }}
             >
               <Text style={{ color: destructivo ? '#fff' : tema.sobreAcento, fontWeight: '700' }}>{labelConfirmar}</Text>

@@ -15,12 +15,13 @@ interface Props {
   evaluaciones: Evaluacion[];
   esNotaExamen?: boolean;
   oportunidadesExamen: number;
+  fechaInicioPlazo?: string;
 }
 
 /** 2.1.0: decimales según las notas cargadas (0, 1 o 2), con coma. */
 const fmtPuntos = (n: number, dec: number) => `${formatearDecimal(n, dec, dec)} %`;
 
-export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesExamen }: Props) {
+export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesExamen, fechaInicioPlazo }: Props) {
   const tema = useTema();
   const config = useStore(s => s.config);
   const { getColor } = useEstadoEstilo();
@@ -28,7 +29,7 @@ export function BarraProgresoNotas({ evaluaciones, esNotaExamen, oportunidadesEx
   if (config.barraProgresoEvaluaciones === false) return null;
 
   const puntos = Math.max(0, Math.min(100, puntosObtenidos(evaluaciones, config)));
-  const tramos = calcularTramosBarra({ esNotaExamen, oportunidadesExamen }, config);
+  const tramos = calcularTramosBarra({ esNotaExamen, oportunidadesExamen, fechaInicioPlazo }, config);
   // Redondear no puede mostrar que llega a un tramo al que no llega (84,96 no es "85,0 %").
   const decimales = decimalesDeNotas(evaluaciones);
   const cruza = tramos.some(t => puntos < t.desde - 1e-3 && redondear(puntos, decimales) >= t.desde);

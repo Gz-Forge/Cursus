@@ -4,6 +4,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { useTutorial } from '../tutorial/estadoTutorial';
 import { Evaluacion } from '../types';
+import { sinExamen } from '../utils/plazoExamen';
 import { useStore } from '../store/useStore';
 import { useTema } from '../theme/ThemeContext';
 import { useEstadoEstilo } from '../hooks/useEstadoEstilo';
@@ -24,10 +25,12 @@ const ROJO = '#F44336';
 interface Props {
   evaluaciones: Evaluacion[];
   esNotaExamen?: boolean;
+  oportunidadesExamen: number;
+  fechaInicioPlazo?: string;
 }
 
 
-export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
+export function CuantoNecesitas({ evaluaciones, esNotaExamen, oportunidadesExamen, fechaInicioPlazo }: Props) {
   const tema = useTema();
   const NARANJA = naranjaAviso(tema.superficie);
   const config = useStore(s => s.config);
@@ -51,6 +54,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
     umbralAprobacion: config.umbralAprobacion,
     umbralExoneracion: config.umbralExoneracion,
     usarEstadoAprobado: config.usarEstadoAprobado,
+    sinExamen: (['aprobado', 'reprobado'] as const).filter(e => sinExamen(e, { oportunidadesExamen, fechaInicioPlazo }, config)),
   };
 
   const { hayOpcionales, obtenido, pendientes, pesoPendiente } = useMemo(() => {
@@ -149,6 +153,7 @@ export function CuantoNecesitas({ evaluaciones, esNotaExamen }: Props) {
               <TouchableOpacity
                 key={e}
                 accessibilityRole="button"
+                {...estadoA11y({ selected: on })}
                 onPress={() => setObjProxima(e)}
                 style={{
                   paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1,

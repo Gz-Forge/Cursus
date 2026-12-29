@@ -4,7 +4,7 @@ import { altoAsa } from '../utils/horarioSelector';
 import { useAtras } from '../hooks/useAtras';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Platform, Animated, TextInput, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, useWindowDimensions, Platform, Animated, TextInput, KeyboardAvoidingView, StyleSheet } from 'react-native';
 import { ancla } from '../tutorial/anclas';
 import { Modal } from '../components/ModalApp';
 import { useAlert } from '../contexts/AlertContext';
@@ -24,18 +24,18 @@ import { avisoPeso, asignadoGrupo, calcularEstadoFinal, convertirNotaDeTipo, pes
 import {
   exportarJSONMultiMateria, compartirArchivo,
   sumarBloques, bloquesDeFilas,
-  EventoICS, eventosDeCalendario, semanasDeTexto, expandirEventosICS,
+  EventoICS, eventosDeCalendario, nombreEntreMaterias, semanasDeTexto, expandirEventosICS,
   avisoSinCursar, filasDeVistaPrevia, textoImportados, type FilaParseada,
 } from '../utils/horarioImportExport';
 import {
   CambiosHorario, cambiosDeHorario, cuantasEvaluaciones, hayCambios, interpretarHorario, materiasConHorario, repartirArchivo,
-  textoFilasMal, textoSinMateria,
+  materiasDeCalendario, materiasDeTabla, textoFilasMal, textoSinMateria,
 } from '../utils/archivoHorario';
 import type { MateriaConBloques } from '../utils/horarioImportExport';
 import { MenuImportarHorario } from '../components/MenuImportarHorario';
 import { Interruptor } from '../components/Interruptor';
 import { desplazamientoHoy } from '../utils/horarioHoy';
-import { calcularLayoutSuperposicion, LayoutBloque, ajustarAPaso, inicioQueEntra, DURACION_MIN_BLOQUE, textoBloque } from '../utils/horarioLayout';
+import { calcularLayoutSuperposicion, LayoutBloque, horaMovida, inicioQueEntra, DURACION_MIN_BLOQUE, rangoEvaluacion, textoBloque } from '../utils/horarioLayout';
 import { SelectorHorario } from '../components/SelectorHorario';
 import { DIAS_CORTO, diasSemana, escribirFechaFiltro, esIsoValida, fechaAIso, fechaCercana, fechaCorta, semanasEntre, sumarDias, sumarMeses, tituloMes } from '../utils/calendario';
 import { fmtNum } from '../utils/ayudas';
@@ -62,9 +62,11 @@ import { estadoA11y } from '../utils/estadoA11y';
 import { contar, materiasTxt } from '../utils/cantidad';
 import { fmtMin } from '../utils/horarioSelector';
 import { idNuevo } from '../utils/ids';
-import { nombreTipo } from '../utils/tiposBloque';
+import { abrevTipo, nombreTipo } from '../utils/tiposBloque';
 import { VistaPreviaImportModal } from '../components/VistaPreviaImportModal';
+import { FondoVentana } from '../components/FondoVentana';
 import { HOJA } from '../utils/anchoPantalla';
+import { fechaLocal } from '../utils/zonaHoraria';
 
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const HORA_DEF_INICIO = 7 * 60;
@@ -158,8 +160,8 @@ export function HorarioScreen() {
   const [weekOffset, setWeekOffset] = useState(0);
   // 2.0.5: vista Semana | Mes
   const [vista, setVista] = useState<'semana' | 'mes'>('semana');
-  const [mesIso, setMesIso] = useState(() => fechaAIso(new Date()).slice(0, 8) + '01');
-  const [diaSel, setDiaSel] = useState(() => fechaAIso(new Date()));
+  const [mesIso, setMesIso] = useState(() => fechaAIso(fechaLocal()).slice(0, 8) + '01');
+  const [diaSel, setDiaSel] = useState(() => fechaAIso(fechaLocal()));
   const [mostrarPeriodos, setMostrarPeriodos] = useState(true);
   const [formatoExport, setFormatoExport] = useState<'json' | 'ics'>('json');
   const [exportarEvaluaciones, setExportarEvaluaciones] = useState(true);
@@ -186,7 +188,7 @@ export function HorarioScreen() {
   /** Clases sueltas de un archivo que no dice de qué materia son. */
   const [importBloques, setImportBloques] = useState<BloqueHorario[]>([]);
   /** Archivo de Cursus esperando confirmación. */
-  const [importArchivo, setImportArchivo] = useState<{ materias: MateriaConBloques[]; cambios: CambiosHorario; sinMateria: string[] } | null>(null);
+  const [importArchivo, setImportArchivo] = useState<{ materias: MateriaConBloques[]; cambios: CambiosHorario; avisos: string[] } | null>(null);
 
   const scrollAnim = React.useRef(new Animated.Value(0)).current;
   const [contentHeight, setContentHeight] = useState(0);
@@ -451,7 +453,7 @@ export function HorarioScreen() {
       if (mode === 'resize-top') {
         if (!resizeStartRef.current) return;
         const deltaMin = (e.clientY - webDragStartRef.current.y) / PX_POR_MIN;
-        const nuevoInicio = ajustarAPaso(resizeStartRef.current.horaInicio + deltaMin);
+        const nuevoInicio = horaMovida(resizeStartRef.current.horaInicio, resizeStartRef.current.horaInicio + deltaMin);
         const maxInicio   = resizeStartRef.current.horaFin - DURACION_MIN_BLOQUE;
         setDraftBloque(d => d ? {
           ...d, horaInicio: Math.max(horaInicioRef.current, Math.min(nuevoInicio, maxInicio)),
@@ -459,7 +461,7 @@ export function HorarioScreen() {
       } else if (mode === 'resize-bottom') {
         if (!resizeStartRef.current) return;
         const deltaMin = (e.clientY - webDragStartRef.current.y) / PX_POR_MIN;
-        const nuevaFin = ajustarAPaso(resizeStartRef.current.horaFin + deltaMin);
+        const nuevaFin = horaMovida(resizeStartRef.current.horaFin, resizeStartRef.current.horaFin + deltaMin);
         const minFin   = resizeStartRef.current.horaInicio + DURACION_MIN_BLOQUE;
         setDraftBloque(d => d ? {
           ...d, horaFin: Math.min(horaFinRef.current, Math.max(nuevaFin, minFin)),
@@ -493,7 +495,7 @@ export function HorarioScreen() {
           const draft = draftBloqueRef.current;
           if (draft) {
             const duracion = draft.horaFin - draft.horaInicio;
-            const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(e.clientX, ghostTopY, duracion);
+            const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(e.clientX, ghostTopY, duracion, draft.horaInicio);
             const bloqueActualizado: BloqueHorario = {
               ...draft, fecha: destFecha,
               horaInicio: nuevoInicio, horaFin: nuevoInicio + duracion,
@@ -591,14 +593,14 @@ export function HorarioScreen() {
       if (mode === 'resize-top') {
         if (!resizeStartRef.current) return;
         const deltaMin = (e.clientY - webDragStartRef.current.y) / PX_POR_MIN;
-        const nuevoInicio = ajustarAPaso(resizeStartRef.current.horaInicio + deltaMin);
+        const nuevoInicio = horaMovida(resizeStartRef.current.horaInicio, resizeStartRef.current.horaInicio + deltaMin);
         const maxInicio   = resizeStartRef.current.horaFin - DURACION_MIN_BLOQUE;
         const clampedInicio = Math.max(horaInicioRef.current, Math.min(nuevoInicio, maxInicio));
         setDraftEval({ id: evalEnDrag, horaI: clampedInicio, horaF: resizeStartRef.current.horaFin });
       } else if (mode === 'resize-bottom') {
         if (!resizeStartRef.current) return;
         const deltaMin = (e.clientY - webDragStartRef.current.y) / PX_POR_MIN;
-        const nuevaFin = ajustarAPaso(resizeStartRef.current.horaFin + deltaMin);
+        const nuevaFin = horaMovida(resizeStartRef.current.horaFin, resizeStartRef.current.horaFin + deltaMin);
         const minFin   = resizeStartRef.current.horaInicio + DURACION_MIN_BLOQUE;
         const clampedFin = Math.min(horaFinRef.current, Math.max(nuevaFin, minFin));
         setDraftEval({ id: evalEnDrag, horaI: resizeStartRef.current.horaInicio, horaF: clampedFin });
@@ -629,7 +631,7 @@ export function HorarioScreen() {
         const ghostTopY = origin.y + dy;
         const data = evalDragDataRef.current;
         const { fecha: destFecha, horaInicio: nuevoInicio } =
-          calcularDestino(e.clientX, ghostTopY, data?.tieneHoraFin ? data.duracion : 0);
+          calcularDestino(e.clientX, ghostTopY, data?.tieneHoraFin ? data.duracion : 0, data?.horaI ?? 0);
         if (data && persistirEvalRef.current) {
           const nuevaHoraFin = data.tieneHoraFin ? nuevoInicio + data.duracion : undefined;
           persistirEvalRef.current(destFecha, nuevoInicio, nuevaHoraFin);
@@ -637,7 +639,7 @@ export function HorarioScreen() {
       } else if ((mode === 'resize-top' || mode === 'resize-bottom') && persistirEvalRef.current) {
         const draft = draftEvalRef.current;
         const data  = evalDragDataRef.current;
-        if (draft && data?.fecha) {
+        if (draft && data?.fecha && seEstiro(draft)) {
           persistirEvalRef.current(data.fecha, draft.horaI, draft.horaF);
         }
         setDraftEval(null);
@@ -774,26 +776,39 @@ export function HorarioScreen() {
 
   const cerrarImport = () => { setModalImport(false); resetImport(); };
 
+  /** Muestra lo que cambia en cada materia. false si ninguna del archivo está en la carrera. */
+  const recibirMaterias = (importadas: MateriaConBloques[], avisos: string[]): boolean => {
+    const actuales = useStore.getState().materias;
+    const { cambiadas, encontradas, sinMateria, repetidas } = repartirArchivo(actuales, importadas);
+    if (encontradas === 0) return false;
+    const cambios = cambiosDeHorario(actuales, cambiadas);
+    const faltan = [textoSinMateria(sinMateria, repetidas), ...avisos].filter(Boolean);
+    if (hayCambios(cambios)) setImportArchivo({ materias: importadas, cambios, avisos: faltan });
+    else showAlert('No hay nada nuevo', ['Lo que trae el archivo ya estaba en el horario.', ...faltan].join('\n\n'));
+    return true;
+  };
+
   /** Reconoce lo elegido o pegado. Un archivo de Cursus ya dice de qué materia es cada clase; lo demás se pregunta. */
   const recibirHorario = (texto: string) => {
     try {
       const leido = interpretarHorario(texto);
       if (leido.tipo === 'materias') {
-        const actuales = useStore.getState().materias;
-        const { cambiadas, encontradas, sinMateria } = repartirArchivo(actuales, leido.materias);
-        const cambios = cambiosDeHorario(actuales, cambiadas);
-        if (encontradas === 0) showAlert('No se puede importar', textoSinMateria(sinMateria));
-        else if (!hayCambios(cambios)) showAlert('No hay nada nuevo', ['Lo que trae el archivo ya estaba en el horario.', textoSinMateria(sinMateria)].filter(Boolean).join('\n\n'));
-        else setImportArchivo({ materias: leido.materias, cambios, sinMateria });
+        if (recibirMaterias(leido.materias, leido.avisos)) return;
+        const { sinMateria, repetidas } = repartirArchivo(useStore.getState().materias, leido.materias);
+        showAlert('No se puede importar', textoSinMateria(sinMateria, repetidas));
         return;
       }
       if (leido.tipo === 'calendario') {
         const eventos = eventosDeCalendario(texto, showAlert);
         if (eventos.length === 0) return;
+        const porMateria = materiasDeCalendario(eventos, nombresTipoDe(config));
+        if (porMateria && recibirMaterias(porMateria, [])) return;
         setImportEventosICS(eventos);
         setModoImportHorario('ics');
       } else if (leido.tipo === 'tabla') {
         if (leido.filas.every(x => x.error)) { showAlert('No se puede importar', textoFilasMal(leido.filas)); return; }
+        const porMateria = materiasDeTabla(leido.filas);
+        if (porMateria && recibirMaterias(porMateria.materias, porMateria.avisos)) return;
         setImportFilas(leido.filas);
         setModoImportHorario('tabla');
       } else {
@@ -806,15 +821,15 @@ export function HorarioScreen() {
   const confirmarArchivo = () => {
     if (!importArchivo) return;
     const { guardarMateria, materias: actuales } = useStore.getState();
-    const { cambiadas, encontradas, sinMateria } = repartirArchivo(actuales, importArchivo.materias);
+    const { cambiadas, encontradas } = repartirArchivo(actuales, importArchivo.materias);
     cambiadas.forEach(guardarMateria);
     cerrarImport();
-    const { evaluaciones, bloques } = importArchivo.cambios;
+    const { avisos, cambios: { evaluaciones, bloques } } = importArchivo;
     const falta = bloques.length > 0 ? avisoSinCursar(sinCursarDe(cambiadas.map(m => m.id)), getLabel('cursando')) : '';
     const que = bloques.length > 0 && evaluaciones.length > 0 ? 'Se importaron el horario y las evaluaciones'
       : evaluaciones.length > 0 ? 'Se importaron las evaluaciones' : 'Se importó el horario';
-    const texto = [`${que} de ${materiasTxt(encontradas)}.`, falta, textoSinMateria(sinMateria)].filter(Boolean).join('\n\n');
-    if (falta || sinMateria.length > 0) showAlert(sinMateria.length > 0 ? 'Importado en parte' : 'Importado', texto);
+    const texto = [`${que} de ${materiasTxt(encontradas)}.`, falta, ...avisos].filter(Boolean).join('\n\n');
+    if (falta || avisos.length > 0) showAlert(avisos.length > 0 ? 'Importado en parte' : 'Importado', texto);
     else showAviso('Importado', texto);
   };
 
@@ -877,7 +892,7 @@ export function HorarioScreen() {
     ? [] : evaluacionesConFecha.filter(ev => ev.hora === undefined || ev.hora === null);
 
   const primerDia    = config.horarioPrimerDia ?? 'lunes';
-  const hoyIso       = fechaAIso(new Date());
+  const hoyIso       = fechaAIso(fechaLocal());
   const fechasSemana = diasSemana(sumarDias(hoyIso, weekOffset * 7), primerDia);
 
   const fechasSemanaDisplay = fechasSemana;
@@ -900,7 +915,7 @@ export function HorarioScreen() {
   const MARGEN_RANGO_MIN = 2 * 60;
   const tiemposEstaSemana = [
     ...bloquesEstaSemana.flatMap(b => [b.horaInicio, b.horaFin]),
-    ...evaluacionesEstaSemana.flatMap(ev => [ev.hora!, ev.horaFin ?? ev.hora! + 60]),
+    ...evaluacionesEstaSemana.flatMap(ev => { const r = rangoEvaluacion(ev.hora!, ev.horaFin); return [r.inicio, r.fin]; }),
   ];
   const horaInicio = tiemposEstaSemana.length > 0
     ? Math.max(0, Math.floor((Math.min(...tiemposEstaSemana) - MARGEN_RANGO_MIN) / 60) * 60)
@@ -989,7 +1004,7 @@ export function HorarioScreen() {
       const evalsDia   = evaluacionesEstaSemana.filter(ev => ev.fecha === fecha);
       const combined = [
         ...bloquesDia.map(b  => ({ id: b.id,  horaInicio: b.horaInicio, horaFin: b.horaFin })),
-        ...evalsDia.map(ev   => ({ id: ev.id, horaInicio: ev.hora!, horaFin: ev.horaFin ?? ev.hora! + 60 })),
+        ...evalsDia.map(ev   => { const r = rangoEvaluacion(ev.hora!, ev.horaFin); return { id: ev.id, horaInicio: r.inicio, horaFin: r.fin }; }),
       ];
       map.set(fecha, calcularLayoutSuperposicion(combined));
     }
@@ -1037,12 +1052,7 @@ export function HorarioScreen() {
   };
   const sigla = (tipo: BloqueHorario['tipo']): string => {
     if (config.mostrarNombreCompletoEnBloque) return labelDeTipo(tipo);
-    switch (tipo) {
-      case 'teorica':  return config.abrevTeorica  || 'T';
-      case 'practica': return config.abrevPractica || 'P';
-      case 'parcial':  return config.abrevParcial  || '★';
-      case 'otro':     return config.abrevOtro     || 'O';
-    }
+    return abrevTipo(config, tipo);
   };
 
   const fondoPantalla = useFondoPantalla('horario');
@@ -1057,7 +1067,11 @@ export function HorarioScreen() {
     [isMovible, scrollAnim],
   );
 
-  function calcularDestino(ghostScreenX: number, ghostScreenY: number, duracion: number): { fecha: string; horaInicio: number } {
+  /** Tocar el borde sin estirar no cambia nada: si no, a una prueba sin hora de fin se le inventaba una. */
+  const seEstiro = (d: { horaI: number; horaF: number }) =>
+    d.horaI !== resizeStartRef.current?.horaInicio || d.horaF !== resizeStartRef.current?.horaFin;
+
+  function calcularDestino(ghostScreenX: number, ghostScreenY: number, duracion: number, original: number): { fecha: string; horaInicio: number } {
     // Usar refs para evitar stale closures (RNGH puede no re-adjuntar handlers en cada render)
     const fechas    = fechasSemanaDisplayRef.current;
     const colWidths = dayColWidthsRef.current;
@@ -1078,12 +1092,13 @@ export function HorarioScreen() {
     }
 
     const minsDesdeInicio = relY / PX_POR_MIN;
-    const nuevaHoraInicio = ajustarAPaso(hInicio + minsDesdeInicio);
+    const nuevaHoraInicio = horaMovida(original, hInicio + minsDesdeInicio);
 
     return {
       fecha: fechas[Math.max(0, Math.min(diaIdx, fechas.length - 1))],
       // Tiene que terminar antes de la medianoche: no hay lugar para lo que sigue al otro día.
-      horaInicio: inicioQueEntra(Math.max(hInicio, Math.min(nuevaHoraInicio, hFin - DURACION_MIN_BLOQUE)), duracion),
+      horaInicio: nuevaHoraInicio === original ? original
+        : inicioQueEntra(Math.max(hInicio, Math.min(nuevaHoraInicio, hFin - DURACION_MIN_BLOQUE)), duracion),
     };
   }
 
@@ -1113,7 +1128,7 @@ export function HorarioScreen() {
       bloques: materia.bloques!.map(b => b.id === id ? clean : b),
     });
   }
-  const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMinutes = fechaLocal().getHours() * 60 + fechaLocal().getMinutes();
 
   const materiaEdicionRapida = !modalEdicionRapida
     ? undefined
@@ -1796,7 +1811,7 @@ export function HorarioScreen() {
                                     onGestureEvent={(e: PanGestureHandlerGestureEvent) => {
                                       if (!resizeStartRef.current) return;
                                       const deltaMin    = e.nativeEvent.translationY / PX_POR_MIN;
-                                      const nuevoInicio = ajustarAPaso(resizeStartRef.current.horaInicio + deltaMin);
+                                      const nuevoInicio = horaMovida(resizeStartRef.current.horaInicio, resizeStartRef.current.horaInicio + deltaMin);
                                       const maxInicio   = resizeStartRef.current.horaFin - DURACION_MIN_BLOQUE;
                                       setDraftBloque(d => d ? { ...d, horaInicio: Math.max(horaInicio, Math.min(nuevoInicio, maxInicio)) } : d);
                                     }}
@@ -1859,7 +1874,7 @@ export function HorarioScreen() {
                                       const ghostTopY = ghostOriginRef.current!.y + ne.translationY;
                                       const draft = draftBloqueRef.current!;
                                       const duracion = draft.horaFin - draft.horaInicio;
-                                      const { fecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, duracion);
+                                      const { fecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, duracion, draft.horaInicio);
                                       const bloqueActualizado: BloqueHorario = {
                                         ...draft,
                                         fecha,
@@ -1896,7 +1911,7 @@ export function HorarioScreen() {
                                     onGestureEvent={(e: PanGestureHandlerGestureEvent) => {
                                       if (!resizeStartRef.current) return;
                                       const deltaMin = e.nativeEvent.translationY / PX_POR_MIN;
-                                      const nuevaFin = ajustarAPaso(resizeStartRef.current.horaFin + deltaMin);
+                                      const nuevaFin = horaMovida(resizeStartRef.current.horaFin, resizeStartRef.current.horaFin + deltaMin);
                                       const minFin   = resizeStartRef.current.horaInicio + DURACION_MIN_BLOQUE;
                                       setDraftBloque(d => d ? { ...d, horaFin: Math.min(horaFin, Math.max(nuevaFin, minFin)) } : d);
                                     }}
@@ -1945,9 +1960,11 @@ export function HorarioScreen() {
                       .map(ev => {
                         const efectivoDraft = draftEval?.id === ev.id ? draftEval : null;
                         const horaI  = efectivoDraft?.horaI ?? ev.hora!;
-                        const horaF  = efectivoDraft?.horaF ?? ev.horaFin ?? ev.hora! + 60;
-                        const top    = (horaI - horaInicio) * PX_POR_MIN;
-                        const height = Math.max((horaF - horaI) * PX_POR_MIN, 16);
+                        const rango  = rangoEvaluacion(ev.hora!, ev.horaFin);
+                        const horaF  = efectivoDraft?.horaF ?? rango.fin;
+                        const dibujo = efectivoDraft ? horaI : rango.inicio;
+                        const top    = (dibujo - horaInicio) * PX_POR_MIN;
+                        const height = Math.max((horaF - dibujo) * PX_POR_MIN, 16);
 
                         // Colores: grupales por grupo.id, simples por eval.id
                         let fondoColor: string;
@@ -1968,7 +1985,7 @@ export function HorarioScreen() {
                         const nombreEval = ev.esGrupal
                           ? [ev.grupoNombre, ev.nombre].filter(Boolean).join(' / ')
                           : ev.nombre;
-                        const textoEval = textoBloque(ev.materia.nombre, [nombreEval, effectiveSalonEval]);
+                        const textoEval = textoBloque(ev.materia.nombre, [rango.corrida && !efectivoDraft ? fmtMin(horaI) : null, nombreEval, effectiveSalonEval]);
                         const labelBloque = textoEval.unaLinea;
                         // Punto 27: cuenta regresiva ("hoy", "mañana", "en N días"); null si ya pasó o está oculta
                         const cuentaEval = mostrarCuentaRegresiva(config, ev.ocultarCuentaRegresiva)
@@ -2136,13 +2153,13 @@ export function HorarioScreen() {
                                     onGestureEvent={(e: PanGestureHandlerGestureEvent) => {
                                       if (!resizeStartRef.current) return;
                                       const deltaMin    = e.nativeEvent.translationY / PX_POR_MIN;
-                                      const nuevoInicio = ajustarAPaso(resizeStartRef.current.horaInicio + deltaMin);
+                                      const nuevoInicio = horaMovida(resizeStartRef.current.horaInicio, resizeStartRef.current.horaInicio + deltaMin);
                                       const maxInicio   = resizeStartRef.current.horaFin - DURACION_MIN_BLOQUE;
                                       setDraftEval({ id: ev.id, horaI: Math.max(horaInicioRef.current, Math.min(nuevoInicio, maxInicio)), horaF: resizeStartRef.current.horaFin });
                                     }}
                                     onEnded={() => {
                                       const draft = draftEvalRef.current;
-                                      if (draft && draft.id === ev.id) persistirEval(ev.fecha!, draft.horaI, draft.horaF);
+                                      if (draft && draft.id === ev.id && seEstiro(draft)) persistirEval(ev.fecha!, draft.horaI, draft.horaF);
                                       setDraftEval(null);
                                       resizeStartRef.current = null;
                                     }}
@@ -2193,7 +2210,7 @@ export function HorarioScreen() {
                                     onEnded={(e) => {
                                       const ne = e.nativeEvent as unknown as PanGestureHandlerEventPayload;
                                       const ghostTopY = (ghostOriginRef.current?.y ?? 0) + ne.translationY;
-                                      const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, ev.horaFin !== undefined ? duracion : 0);
+                                      const { fecha: destFecha, horaInicio: nuevoInicio } = calcularDestino(ne.absoluteX, ghostTopY, ev.horaFin !== undefined ? duracion : 0, horaI);
                                       persistirEval(destFecha, nuevoInicio, ev.horaFin !== undefined ? nuevoInicio + duracion : undefined);
                                       ghostOriginRef.current   = null;
                                       evalDragDataRef.current  = null;
@@ -2225,13 +2242,13 @@ export function HorarioScreen() {
                                     onGestureEvent={(e: PanGestureHandlerGestureEvent) => {
                                       if (!resizeStartRef.current) return;
                                       const deltaMin = e.nativeEvent.translationY / PX_POR_MIN;
-                                      const nuevaFin = ajustarAPaso(resizeStartRef.current.horaFin + deltaMin);
+                                      const nuevaFin = horaMovida(resizeStartRef.current.horaFin, resizeStartRef.current.horaFin + deltaMin);
                                       const minFin   = resizeStartRef.current.horaInicio + DURACION_MIN_BLOQUE;
                                       setDraftEval({ id: ev.id, horaI: resizeStartRef.current.horaInicio, horaF: Math.min(horaFinRef.current, Math.max(nuevaFin, minFin)) });
                                     }}
                                     onEnded={() => {
                                       const draft = draftEvalRef.current;
-                                      if (draft && draft.id === ev.id) persistirEval(ev.fecha!, draft.horaI, draft.horaF);
+                                      if (draft && draft.id === ev.id && seEstiro(draft)) persistirEval(ev.fecha!, draft.horaI, draft.horaF);
                                       setDraftEval(null);
                                       resizeStartRef.current = null;
                                     }}
@@ -2363,7 +2380,7 @@ export function HorarioScreen() {
                     {seleccionadas.has(m.id) && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: tema.texto, fontSize: 13 }}>{m.nombre}</Text>
+                    <Text style={{ color: tema.texto, fontSize: 13 }}>{nombreEntreMaterias(m, materias)}</Text>
                     <Text style={{ color: tema.textoSecundario, fontSize: 10 }}>
                       {[
                         (m.bloques ?? []).length > 0 && contar(m.bloques!.length, 'bloque', 'bloques'),
@@ -2480,14 +2497,16 @@ export function HorarioScreen() {
 
       {/* Modal importar — multi-formato */}
       <Modal visible={modalImport} transparent animationType="fade" onRequestClose={() => { setModalImport(false); resetImport(); }}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+        <FondoVentana onCerrar={() => { setModalImport(false); resetImport(); }} estilo={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
           justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
           alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
-          padding: Platform.OS === 'web' ? 24 : 0 }} activeOpacity={1} onPress={() => { setModalImport(false); resetImport(); }}>
+          padding: Platform.OS === 'web' ? 24 : 0 }}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ flexGrow: 1, justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end' }}
           >
+            {/* La lista ocupa todo el alto: tocar arriba o abajo de la ventana también la cierra. */}
+            <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => { setModalImport(false); resetImport(); }} />
             <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: tema.superficie, borderRadius: Platform.OS === 'web' ? 16 : 0,
               borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20,
               paddingBottom: Platform.OS !== 'web' ? 20 + safeBottomModal : 20,
@@ -2550,6 +2569,9 @@ export function HorarioScreen() {
                   <ScrollView style={{ maxHeight: 240, marginBottom: 12 }} nestedScrollEnabled>
                     {materias.map(m => (
                       <TouchableOpacity key={m.id}
+                        accessibilityRole="checkbox"
+                        {...estadoA11y({ checked: importMateriasSelec.has(m.id) })}
+                        accessibilityLabel={nombreEntreMaterias(m, materias)}
                         onPress={() => setImportMateriasSelec(prev => {
                           const s = new Set(prev);
                           s.has(m.id) ? s.delete(m.id) : s.add(m.id);
@@ -2563,7 +2585,7 @@ export function HorarioScreen() {
                           alignItems: 'center', justifyContent: 'center' }}>
                           {importMateriasSelec.has(m.id) && <Text style={{ color: tema.sobreAcento, fontSize: 12 }}>✓</Text>}
                         </View>
-                        <Text style={{ color: tema.texto, fontSize: 14 }}>{m.nombre}</Text>
+                        <Text style={{ color: tema.texto, fontSize: 14, flexShrink: 1 }}>{nombreEntreMaterias(m, materias)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
@@ -2675,7 +2697,7 @@ export function HorarioScreen() {
 
             </TouchableOpacity>
           </ScrollView>
-        </TouchableOpacity>
+        </FondoVentana>
         <VistaPreviaImportModal
           bloques={vistaPreviaICS}
           etiquetaTipo={t => labelDeTipo(t as TipoBloque)}
@@ -2694,7 +2716,7 @@ export function HorarioScreen() {
           cambios={importArchivo?.cambios}
           etiquetaTipo={t => labelDeTipo(t as TipoBloque)}
           primerDia={primerDia}
-          nota={textoSinMateria(importArchivo?.sinMateria ?? []) || undefined}
+          nota={importArchivo?.avisos.join('\n') || undefined}
           onCancelar={() => setImportArchivo(null)}
           onImportar={confirmarArchivo}
         />
@@ -2722,6 +2744,9 @@ export function HorarioScreen() {
               return (
                 <TouchableOpacity
                   key={tipo}
+                  accessibilityRole="checkbox"
+                  {...estadoA11y({ checked: !oculto })}
+                  accessibilityLabel={labelDeTipo(tipo)}
                   onPress={() => {
                     const actuales = config.horarioFiltroOcultos ?? [];
                     actualizarConfig({
@@ -2748,6 +2773,9 @@ export function HorarioScreen() {
               <>
                 <View style={{ height: 1, backgroundColor: tema.borde, marginVertical: 8 }} />
                 <TouchableOpacity
+                  accessibilityRole="checkbox"
+                  {...estadoA11y({ checked: !config.horarioFiltroOcultarEvaluaciones })}
+                  accessibilityLabel="Evaluaciones"
                   onPress={() => actualizarConfig({ horarioFiltroOcultarEvaluaciones: !config.horarioFiltroOcultarEvaluaciones })}
                   style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 }}>
                   <View style={{
@@ -2895,11 +2923,7 @@ export function HorarioScreen() {
       animationType="fade"
       onRequestClose={() => setModalEdicionRapida(null)}
     >
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar"
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}
-        activeOpacity={1}
-        onPress={() => setModalEdicionRapida(null)}
-      >
+      <FondoVentana onCerrar={() => setModalEdicionRapida(null)} estilo={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
         <Pressable onPress={() => {}}>
           <View ref={ancla('edicion-rapida')} collapsable={false} style={{ backgroundColor: tema.tarjeta, borderRadius: 12, width: 300, maxHeight: height - 24 }}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
@@ -3139,7 +3163,7 @@ export function HorarioScreen() {
           </ScrollView>
           </View>
         </Pressable>
-      </TouchableOpacity>
+      </FondoVentana>
     </Modal>
 
     {/* ── Modal crear nuevo bloque — bottom sheet 2 páginas ── */}
@@ -3149,15 +3173,11 @@ export function HorarioScreen() {
       animationType={Platform.OS === 'web' ? 'fade' : 'slide'}
       onRequestClose={() => setModalCrearBloque(null)}
     >
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar"
-        style={{
+      <FondoVentana onCerrar={() => setModalCrearBloque(null)} estilo={{
           flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
           justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
           alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
-        }}
-        activeOpacity={1}
-        onPress={() => setModalCrearBloque(null)}
-      >
+        }}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable
             ref={ancla('crear-bloque')}
@@ -3184,7 +3204,7 @@ export function HorarioScreen() {
             }}>
               {cmbPaso === 2 ? (
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Volver al paso anterior" onPress={() => setCmbPaso(1)} style={{ marginRight: 10, padding: 2 }}>
-                  <Text style={{ color: tema.acento, fontSize: 22, lineHeight: 24 }}>←</Text>
+                  <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 22, lineHeight: 24 }}>←</Text>
                 </TouchableOpacity>
               ) : (
                 <View style={{ width: 34 }} />
@@ -3244,7 +3264,7 @@ export function HorarioScreen() {
                             {sel && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ac }} />}
                           </View>
                           <Text style={{ color: sel ? ac : tema.texto, fontSize: 14, fontWeight: sel ? '600' : '400', flex: 1 }}>
-                            {m.nombre}
+                            {nombreEntreMaterias(m, materiasEnCurso)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -3636,9 +3656,14 @@ export function HorarioScreen() {
                       setModalCrearBloque(null);
                       const guardada = useStore.getState().materias.find(m => m.id === materia.id);
                       const sobra = cmbTipoBloque === 'evaluacion' && guardada ? avisoPeso(guardada.evaluaciones) : null;
+                      // Con eso filtrado, el hueco quedaría vacío como si no se hubiera guardado.
+                      const oculta = cmbTipoBloque === 'horario'
+                        ? ((config.horarioFiltroOcultos ?? []).includes(cmbSubTipo) ? `El filtro de Horarios oculta el tipo "${labelDeTipo(cmbSubTipo)}". Podés cambiarlo en Filtrar.` : null)
+                        : !config.horarioMostrarEvaluaciones ? 'Las evaluaciones no se muestran en Horarios. Podés activarlas en Ajustes.'
+                          : config.horarioFiltroOcultarEvaluaciones ? 'El filtro de Horarios oculta las evaluaciones. Podés cambiarlo en Filtrar.' : null;
                       if (sobra?.startsWith('Sobran')) {
-                        showAviso('Revisá los porcentajes', `Se guardó, pero las evaluaciones de "${materia.nombre}" pasan del 100%. ${sobra}.`);
-                      }
+                        showAviso('Revisá los porcentajes', `Se guardó, pero las evaluaciones de "${materia.nombre}" pasan del 100%. ${sobra}.${oculta ? `\n\n${oculta}` : ''}`);
+                      } else if (oculta) showAviso('Se guardó, pero no se ve', oculta);
                     }}
                   >
                     <Text style={{ color: tema.sobreAcento, fontWeight: '700', fontSize: 15 }}>Guardar</Text>
@@ -3648,7 +3673,7 @@ export function HorarioScreen() {
             )}
           </Pressable>
         </KeyboardAvoidingView>
-      </TouchableOpacity>
+      </FondoVentana>
     </Modal>
     </>
   );

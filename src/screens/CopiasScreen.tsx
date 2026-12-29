@@ -196,7 +196,11 @@ export function CopiasScreen() {
       <View ref={ancla('frecuencia')} collapsable={false} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         {FRECUENCIAS.map(f => chip(f.texto, !personalizada && ajustes.frecuenciaDias === f.dias,
           () => { setPersonalizada(false); cambiar({ frecuenciaDias: f.dias }); avisarTutorial('frecuencia'); }))}
-        {chip('Otra', personalizada, () => setPersonalizada(true))}
+        {chip('Otra', personalizada, () => {
+          setPersonalizada(true);
+          // El campo arranca en 1 día: si estaban apagadas, se guarda lo mismo que se ve.
+          if (ajustes.frecuenciaDias === 0) cambiar({ frecuenciaDias: 1 });
+        })}
       </View>
       {personalizada && (
         <NumeroAjuste label="Cada cuántos días" valor={Math.max(1, ajustes.frecuenciaDias)} min={1} max={365}

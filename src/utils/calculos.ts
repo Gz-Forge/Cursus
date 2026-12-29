@@ -1,9 +1,10 @@
 import { Config, EstadoMateria, Evaluacion, GrupoEvaluacion, Materia, SubEvaluacion, TipoNota, TopeOpcional } from '../types';
-import { plazoAplica, plazoVencido, fechaIsoLocal } from './plazoExamen';
+import { plazoAplica, plazoVencido, sinExamen, fechaIsoLocal } from './plazoExamen';
 import { cambiarPrevias, cumpleALaVez, previasCumplidas } from './previas';
 import { creditosPorTipo, minimosCumplidos, normalizarTipo } from './minimosTipo';
 import { sinRuido } from './decimal';
 import { CONFIG_DEFAULT } from './configInicial';
+import { fechaLocal } from './zonaHoraria';
 
 export type UmbralesTope = Pick<Config, 'umbralPorExamen' | 'umbralAprobacion' | 'umbralExoneracion' | 'usarEstadoAprobado'>;
 
@@ -184,17 +185,12 @@ export interface TramoBarra {
 }
 
 export function calcularTramosBarra(
-  materia: Pick<Materia, 'esNotaExamen' | 'oportunidadesExamen'>,
+  materia: Pick<Materia, 'esNotaExamen' | 'oportunidadesExamen' | 'fechaInicioPlazo'>,
   config: Config,
 ): TramoBarra[] {
   const exo = materia.esNotaExamen ? config.umbralExamenExoneracion : config.umbralExoneracion;
   let tramos: TramoBarra[];
-  if (materia.oportunidadesExamen === 0) {
-    tramos = [
-      { estado: 'recursar', desde: 0, hasta: exo },
-      { estado: 'exonerado', desde: exo, hasta: 100 },
-    ];
-  } else if (materia.esNotaExamen) {
+  if (materia.esNotaExamen) {
     tramos = [
       { estado: 'reprobado', desde: 0, hasta: exo },
       { estado: 'exonerado', desde: exo, hasta: 100 },
@@ -213,7 +209,12 @@ export function calcularTramosBarra(
       { estado: 'exonerado', desde: exo, hasta: 100 },
     ];
   }
-  return tramos.filter(t => t.hasta > t.desde);
+  // Los tramos en los que ya no puede dar examen son de recursar, todos seguidos.
+  return tramos.filter(t => t.hasta > t.desde).reduce<TramoBarra[]>((r, t) => {
+    const estado = sinExamen(t.estado, materia, config) ? 'recursar' : t.estado;
+    const previo = r[r.length - 1];
+    return previo?.estado === estado ? [...r.slice(0, -1), { ...previo, hasta: t.hasta }] : [...r, { ...t, estado }];
+  }, []);
 }
 
 /** Quita solo la cola de la coma flotante. */
@@ -290,7 +291,7 @@ export function calcularEstadoFinal(materia: Materia, config: Config, hoy?: Date
  * - Si ya tiene fecha y sigue aplicando, se respeta (puede haberla editado el usuario).
  * Devuelve la misma referencia si no hay cambios.
  */
-export function ajustarFechaPlazo(materia: Materia, config: Config, hoy: Date = new Date()): Materia {
+export function ajustarFechaPlazo(materia: Materia, config: Config, hoy: Date = fechaLocal()): Materia {
   const estado = estadoSinPlazo(materia, config);
   if (plazoAplica(estado, config)) {
     if (materia.fechaInicioPlazo) return materia;
@@ -305,7 +306,7 @@ export function ajustarFechaPlazo(materia: Materia, config: Config, hoy: Date = 
 }
 
 /** ajustarFechaPlazo sobre toda la lista; conserva la referencia del array si nada cambió. */
-export function ajustarFechasPlazo(materias: Materia[], config: Config, hoy: Date = new Date()): Materia[] {
+export function ajustarFechasPlazo(materias: Materia[], config: Config, hoy: Date = fechaLocal()): Materia[] {
   let cambio = false;
   const nuevas = materias.map(m => {
     const n = ajustarFechaPlazo(m, config, hoy);

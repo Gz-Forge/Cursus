@@ -244,7 +244,7 @@ function PantallaEditor({
             onPress={() => setFondo(draft[FONDO_KEY[p.key]] as FondoPantalla | undefined)}
             style={{ backgroundColor: tema.tarjeta, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
           >
-            <Text style={{ color: tema.acento, fontSize: 12 }}>{p.label}</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{p.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -312,14 +312,14 @@ function PantallaEditor({
             }
             style={{ backgroundColor: tema.tarjeta, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
           >
-            <Text style={{ color: tema.acento, fontSize: 12 }}>{p.label}</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 12 }}>{p.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
       {pantallaKey === 'horario' && (
         <View style={{ marginTop: 18 }}>
-          <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>
+          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>
             TAMAÑO DE TEXTO EN BLOQUES
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -372,7 +372,7 @@ function PantallaEditor({
 
       {pantallaKey === 'carrera' && (
         <View style={{ marginTop: 18 }}>
-          <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>
+          <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>
             COLORES DE SEMESTRES
           </Text>
           <View style={{
@@ -1373,11 +1373,11 @@ export function TemaPersonalizadoScreen() {
             style={{
               flex: 1, padding: 14, alignItems: 'center',
               borderBottomWidth: 2,
-              borderBottomColor: panel === id ? tema.acento : 'transparent',
+              borderBottomColor: panel === id ? (tema.acentoLineas ?? tema.acento) : 'transparent',
             }}
           >
             <Text style={{
-              color: panel === id ? tema.acento : tema.textoSecundario,
+              color: panel === id ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario,
               fontWeight: panel === id ? '700' : '400',
               fontSize: 13,
             }}>
@@ -1419,7 +1419,7 @@ export function TemaPersonalizadoScreen() {
                     >
                       <View style={{
                         height: 64, borderRadius: 10, padding: 8, backgroundColor: c.fondo,
-                        borderWidth: 2, borderColor: activo ? tema.acento : tema.borde, justifyContent: 'space-between',
+                        borderWidth: 2, borderColor: activo ? (tema.acentoLineas ?? tema.acento) : tema.borde, justifyContent: 'space-between',
                       }}>
                         <View style={{ height: 16, borderRadius: 4, backgroundColor: c.tarjeta }} />
                         <View style={{ height: 4, width: '60%', borderRadius: 2, backgroundColor: c.acento }} />
@@ -1427,7 +1427,7 @@ export function TemaPersonalizadoScreen() {
                       </View>
                       <Text
                         numberOfLines={1}
-                        style={{ color: activo ? tema.acento : tema.textoSecundario, fontSize: 12, fontWeight: activo ? '700' : '400', marginTop: 6, textAlign: 'center' }}
+                        style={{ color: activo ? (tema.acentoTexto ?? tema.acento) : tema.textoSecundario, fontSize: 12, fontWeight: activo ? '700' : '400', marginTop: 6, textAlign: 'center' }}
                       >
                         {t.nombre}
                       </Text>
@@ -1531,7 +1531,7 @@ export function TemaPersonalizadoScreen() {
             )}
 
             {/* ── COLORES GLOBALES ── */}
-            <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>COLORES GLOBALES</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>COLORES GLOBALES</Text>
             <View style={{ backgroundColor: tema.tarjeta, borderRadius: 10, padding: 14, marginBottom: 16 }}>
               <ColorInput label="Tarjeta / panel"   value={draft.tarjeta}         onChange={v => actualizarDraft({ tarjeta: v })} />
               <ColorInput
@@ -1591,7 +1591,7 @@ export function TemaPersonalizadoScreen() {
             </View>
 
             {/* ── OPACIDAD DE SUPERFICIE ── */}
-            <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>OPACIDAD DE HEADERS CON IMAGEN</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>OPACIDAD DE HEADERS CON IMAGEN</Text>
             <Text style={{ color: tema.textoSecundario, fontSize: 12, marginBottom: 10 }}>
               Controla la transparencia de barras de navegación cuando hay imagen de fondo (0 = invisible, 100 = sólido).
             </Text>
@@ -1639,7 +1639,7 @@ export function TemaPersonalizadoScreen() {
             </View>
 
             {/* ── CONFIGURACIÓN POR PANTALLA ── */}
-            <Text style={{ color: tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>CONFIGURACIÓN POR PANTALLA</Text>
+            <Text style={{ color: tema.acentoTexto ?? tema.acento, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>CONFIGURACIÓN POR PANTALLA</Text>
 
             {/* Tabs de selección de pantalla */}
             <View style={{ flexDirection: 'row', backgroundColor: tema.tarjeta, borderRadius: 10, overflow: 'hidden', marginBottom: 14 }}>

@@ -457,7 +457,7 @@ const MAX_LARGO_NOMBRE = 100;
 
 export function validarItemsMateriaJson(datos: MateriaJson[]): void {
   datos.forEach((d, i) => {
-    if (!d || typeof d !== 'object' || typeof d.nombre !== 'string' || !d.nombre.trim()) {
+    if (!d || typeof d !== 'object' || typeof d.nombre !== 'string' || !enUnRenglon(d.nombre)) {
       throw new Error(`Materia ${i + 1}: el campo "nombre" es obligatorio y debe ser texto.`);
     }
     if (enUnRenglon(d.nombre).length > MAX_LARGO_NOMBRE) {
@@ -506,7 +506,8 @@ function idsPropios(existentes: Materia[]): <T extends { id: string }>(x: T) => 
   }
   return x => {
     let id = x.id;
-    while (usados.has(id)) id = generarIdUnico();
+    // Un archivo hecho a mano o por una IA no trae ids.
+    while (typeof id !== 'string' || !id || usados.has(id)) id = generarIdUnico();
     usados.add(id);
     return id === x.id ? x : { ...x, id };
   };
