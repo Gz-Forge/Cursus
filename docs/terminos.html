@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Use / Términos de Uso — Cursus</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #1a1a1a;
+      --text-muted: #555;
+      --border: #e0e0e0;
+      --accent: #6200ee;
+      --section-bg: #f5f5f5;
+      --tab-active-bg: #6200ee;
+      --tab-active-text: #ffffff;
+      --tab-bg: #e8e8e8;
+      --tab-text: #333;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121212;
+        --text: #e8e8e8;
+        --text-muted: #999;
+        --border: #2e2e2e;
+        --accent: #bb86fc;
+        --section-bg: #1e1e1e;
+        --tab-active-bg: #bb86fc;
+        --tab-active-text: #121212;
+        --tab-bg: #2a2a2a;
+        --tab-text: #ccc;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .logo { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+
+    .theme-toggle {
+      background: var(--section-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: background 0.2s;
+    }
+    .theme-toggle:hover { background: var(--border); }
+
+    .lang-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+    .lang-tab {
+      padding: 0.45rem 1.2rem;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: var(--tab-bg);
+      color: var(--tab-text);
+      transition: background 0.15s, color 0.15s;
+    }
+    .lang-tab.active {
+      background: var(--tab-active-bg);
+      color: var(--tab-active-text);
+    }
+
+    .lang-section { display: none; }
+    .lang-section.active { display: block; }
+
+    h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
+    h2 {
+      font-size: 1.1rem;
+      margin-top: 2rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .updated { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 2rem; }
+    ul { padding-left: 1.5rem; }
+    li { margin-bottom: 0.4rem; }
+    a { color: var(--accent); }
+
+    .highlight {
+      background: var(--section-bg);
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1rem 0;
+    }
+
+    hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+    footer {
+      margin-top: 3rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <span class="logo">Cursus</span>
+    <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">
+      <span id="themeIcon">🌙</span> <span id="themeLabel">Dark mode</span>
+    </button>
+  </header>
+
+  <div class="lang-tabs">
+    <button class="lang-tab active" onclick="setLang('es')">Español</button>
+    <button class="lang-tab" onclick="setLang('en')">English</button>
+  </div>
+
+  <!-- ══════════════ ESPAÑOL ══════════════ -->
+  <div class="lang-section active" id="lang-es">
+    <h1>Términos de Uso</h1>
+    <p class="updated">Última actualización: 29 de diciembre de 2026</p>
+
+    <p>Estos términos explican las condiciones para usar Cursus, una aplicación de Gz-Forge. Al usarla, los aceptás. Si no estás de acuerdo, no la uses.</p>
+
+    <h2>1. Qué es Cursus</h2>
+    <p>Es una herramienta para organizar materias, notas, horarios y evaluaciones. Es gratuita y no necesita una cuenta.</p>
+
+    <h2>2. No es una aplicación oficial</h2>
+    <p>Cursus no pertenece a ninguna universidad ni la representa. Los nombres de carreras, materias e instituciones se usan solo para identificarlas.</p>
+
+    <h2>3. Los cálculos son orientativos</h2>
+    <p>Los promedios, créditos, previas, fechas y avisos dependen de los datos y ajustes cargados, y pueden tener errores o quedar desactualizados. Lo mismo pasa con los planes de carrera que importes. Antes de inscribirte, rendir o tomar una decisión importante, confirmá la información con tu facultad. Siempre vale lo que ella indique.</p>
+
+    <h2>4. Tus datos y tus copias</h2>
+    <p>Lo que cargás es tuyo. Como se guarda en tu dispositivo, Gz-Forge no puede recuperarlo si lo perdés, si lo borrás o si olvidás la contraseña al pasarlo a otro dispositivo. Te recomendamos guardar una copia de seguridad fuera del dispositivo de vez en cuando.</p>
+    <p>Cómo se tratan los datos está en la <a href="privacidad.html">política de privacidad</a>.</p>
+
+    <h2>5. Uso permitido</h2>
+    <p>No podés usar Cursus para:</p>
+    <ul>
+      <li>hacer algo ilegal o que afecte a otras personas;</li>
+      <li>compartir datos de otra persona sin su permiso;</li>
+      <li>dañar o sobrecargar el servicio que pasa datos entre dispositivos, o intentar entrar a datos ajenos.</li>
+    </ul>
+
+    <h2>6. Archivos y servicios de otros</h2>
+    <p>Los archivos y temas que importás pueden haber sido creados por otras personas. Usá solo los que vengan de alguien de confianza. Gz-Forge no controla ese contenido ni los servicios externos que se abren desde Cursus.</p>
+
+    <h2>7. Donaciones</h2>
+    <p>Son voluntarias. No compran un producto, no desbloquean funciones y no dan prioridad en los pedidos. Los pagos y las devoluciones se rigen por las reglas del servicio que uses, como PayPal o GitHub.</p>
+
+    <h2>8. Nombre, diseño y código</h2>
+    <p>El nombre Cursus, su logo y su diseño son de Gz-Forge. Podés instalar y usar la aplicación, y compartir su enlace y capturas de pantalla.</p>
+    <p>El código se puede leer en GitHub, pero eso no da permiso para copiarlo, modificarlo o publicarlo en otra aplicación sin autorización, salvo lo que permitan la ley y las reglas de GitHub. Los componentes de otros autores tienen sus propias licencias.</p>
+
+    <h2>9. Cambios y disponibilidad</h2>
+    <p>Podemos cambiar o quitar funciones, o dejar de ofrecer Cursus. Pasar datos a otro dispositivo necesita internet y puede no estar disponible en algún momento.</p>
+
+    <h2>10. Responsabilidad</h2>
+    <p>Trabajamos para que Cursus funcione bien, pero no podemos garantizar que no tenga errores. Hasta donde la ley lo permita, Gz-Forge no responde por daños que resulten de usarla, como la pérdida de datos, una inscripción fuera de plazo o una decisión tomada a partir de sus cálculos.</p>
+    <p>Esto no limita los derechos que la ley te da y que no se pueden quitar por contrato.</p>
+
+    <h2>11. Menores de edad</h2>
+    <p>Cursus no está dirigida a menores de 13 años. Si tenés entre 13 y 17, usala con el permiso de tu madre, padre o tutor.</p>
+
+    <h2>12. Cambios en estos términos</h2>
+    <p>Si los cambiamos, publicamos la versión nueva con su fecha. Los cambios importantes también se avisan en las novedades de la aplicación.</p>
+
+    <h2>13. Ley aplicable y contacto</h2>
+    <p>Se aplican las leyes de Uruguay, sin quitarte la protección que te dé la ley del país donde vivís.</p>
+    <p>Contacto: <a href="mailto:contacto@gz-forge.com">contacto@gz-forge.com</a></p>
+    <p>Si la versión en español y la versión en inglés difieren, vale la versión en español.</p>
+  </div>
+
+  <!-- ══════════════ ENGLISH ══════════════ -->
+  <div class="lang-section" id="lang-en">
+    <h1>Terms of Use</h1>
+    <p class="updated">Last updated: December 29, 2026</p>
+
+    <p>These terms explain the conditions for using Cursus, an app by Gz-Forge. By using it, you accept them. If you do not agree, do not use it.</p>
+
+    <h2>1. What Cursus is</h2>
+    <p>It is a tool for organizing courses, grades, schedules and assessments. It is free and does not need an account.</p>
+
+    <h2>2. It is not an official app</h2>
+    <p>Cursus does not belong to or represent any university. The names of degrees, courses and institutions are used only to identify them.</p>
+
+    <h2>3. Calculations are for guidance</h2>
+    <p>Averages, credits, prerequisites, dates and alerts depend on the data and settings entered, and may contain errors or become outdated. The same applies to the degree plans you import. Before enrolling, taking an exam or making an important decision, confirm the information with your faculty. What it says always prevails.</p>
+
+    <h2>4. Your data and your backups</h2>
+    <p>What you enter is yours. Because it is stored on your device, Gz-Forge cannot recover it if you lose it, delete it or forget the password while moving it to another device. We recommend saving a backup outside the device from time to time.</p>
+    <p>How data is handled is explained in the <a href="privacidad.html">privacy policy</a>.</p>
+
+    <h2>5. Permitted use</h2>
+    <p>You may not use Cursus to:</p>
+    <ul>
+      <li>do anything illegal or that harms other people;</li>
+      <li>share another person's data without their permission;</li>
+      <li>damage or overload the service that moves data between devices, or try to access other people's data.</li>
+    </ul>
+
+    <h2>6. Third-party files and services</h2>
+    <p>The files and themes you import may have been created by other people. Use only those that come from someone you trust. Gz-Forge does not control that content or the external services opened from Cursus.</p>
+
+    <h2>7. Donations</h2>
+    <p>They are voluntary. They do not buy a product, unlock features or give requests priority. Payments and refunds follow the rules of the service you use, such as PayPal or GitHub.</p>
+
+    <h2>8. Name, design and code</h2>
+    <p>The Cursus name, logo and design belong to Gz-Forge. You may install and use the app, and share its link and screenshots.</p>
+    <p>The code can be read on GitHub, but that does not give permission to copy it, modify it or publish it in another app without authorization, except as allowed by law and by GitHub's rules. Components by other authors have their own licenses.</p>
+
+    <h2>9. Changes and availability</h2>
+    <p>We may change or remove features, or stop offering Cursus. Moving data to another device needs an internet connection and may be unavailable at times.</p>
+
+    <h2>10. Liability</h2>
+    <p>We work to make Cursus run well, but we cannot guarantee it is free of errors. To the extent the law allows, Gz-Forge is not liable for damages resulting from its use, such as data loss, a missed enrollment deadline or a decision made based on its calculations.</p>
+    <p>This does not limit the rights the law gives you that cannot be waived by contract.</p>
+
+    <h2>11. Children</h2>
+    <p>Cursus is not directed at children under 13. If you are between 13 and 17, use it with the permission of your parent or guardian.</p>
+
+    <h2>12. Changes to these terms</h2>
+    <p>If we change them, we publish the new version with its date. Important changes are also announced in the app's release notes.</p>
+
+    <h2>13. Governing law and contact</h2>
+    <p>The laws of Uruguay apply, without removing the protection given to you by the law of the country where you live.</p>
+    <p>Contact: <a href="mailto:contacto@gz-forge.com">contacto@gz-forge.com</a></p>
+    <p>If the Spanish and English versions differ, the Spanish version prevails.</p>
+  </div>
+
+  <footer>
+    <a href="privacidad.html">Privacidad / Privacy</a> · <a href="terminos.html">Términos / Terms</a> · <a href="eliminar-cuenta.html">Eliminar datos / Delete data</a><br>
+    &copy; 2026 Gz-Forge · Cursus
+  </footer>
+
+  <script>
+    // ── Theme ──────────────────────────────────────────────────────────────
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    let darkMode = prefersDark.matches;
+
+    function applyTheme() {
+      document.documentElement.style.setProperty('--bg',              darkMode ? '#121212' : '#ffffff');
+      document.documentElement.style.setProperty('--text',            darkMode ? '#e8e8e8' : '#1a1a1a');
+      document.documentElement.style.setProperty('--text-muted',      darkMode ? '#999'    : '#555');
+      document.documentElement.style.setProperty('--border',          darkMode ? '#2e2e2e' : '#e0e0e0');
+      document.documentElement.style.setProperty('--accent',          darkMode ? '#bb86fc' : '#6200ee');
+      document.documentElement.style.setProperty('--section-bg',      darkMode ? '#1e1e1e' : '#f5f5f5');
+      document.documentElement.style.setProperty('--tab-active-bg',   darkMode ? '#bb86fc' : '#6200ee');
+      document.documentElement.style.setProperty('--tab-active-text', darkMode ? '#121212' : '#ffffff');
+      document.documentElement.style.setProperty('--tab-bg',          darkMode ? '#2a2a2a' : '#e8e8e8');
+      document.documentElement.style.setProperty('--tab-text',        darkMode ? '#ccc'    : '#333');
+
+      document.getElementById('themeIcon').textContent  = darkMode ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = darkMode ? 'Light mode' : 'Dark mode';
+    }
+
+    function toggleTheme() {
+      darkMode = !darkMode;
+      applyTheme();
+      try { localStorage.setItem('theme', darkMode ? 'dark' : 'light'); } catch(e) {}
+    }
+
+    // Restore saved preference
+    try {
+      const saved = localStorage.getItem('theme');
+      if (saved) darkMode = saved === 'dark';
+    } catch(e) {}
+
+    applyTheme();
+
+    // ── Language ───────────────────────────────────────────────────────────
+    function setLang(lang) {
+      document.querySelectorAll('.lang-section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.lang-tab').forEach(el => el.classList.remove('active'));
+      document.getElementById('lang-' + lang).classList.add('active');
+      document.querySelector('[onclick="setLang(\'' + lang + '\')"]').classList.add('active');
+      document.documentElement.lang = lang;
+      try { localStorage.setItem('lang', lang); } catch(e) {}
+    }
+
+    // Restore saved language
+    try {
+      const savedLang = localStorage.getItem('lang');
+      if (savedLang && savedLang !== 'es') setLang(savedLang);
+    } catch(e) {}
+  </script>
+</body>
+</html>

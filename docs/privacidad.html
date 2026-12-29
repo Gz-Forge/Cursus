@@ -144,110 +144,53 @@
     <h1>Política de Privacidad</h1>
     <p class="updated">Última actualización: 29 de diciembre de 2026</p>
 
-    <p>
-      Esta política de privacidad describe cómo <strong>Cursus</strong>
-      ("la aplicación", "nosotros") recopila, utiliza y protege la información
-      de sus usuarios.
-    </p>
+    <p>Cursus es una aplicación de Gz-Forge para organizar tu carrera. No tiene cuentas, ni publicidad, ni herramientas que midan cómo la usás. Tus materias y notas se guardan en tu dispositivo, y Gz-Forge no puede verlas.</p>
 
-    <h2>1. Información que recopilamos</h2>
-    <p>Cursus no tiene cuentas de usuario ni inicio de sesión: no pide correo electrónico ni contraseña de acceso.</p>
+    <h2>1. Qué datos usa Cursus</h2>
     <ul>
-      <li>
-        <strong>Datos académicos:</strong> materias, notas, evaluaciones, horario,
-        configuraciones y perfiles que el usuario ingresa voluntariamente en la aplicación.
-        Cursus almacena todos estos datos únicamente de forma local en el dispositivo. La copia de
-        seguridad del propio teléfono puede incluirlos (ver punto 3).
-      </li>
-      <li>
-        <strong>Cámara:</strong> la aplicación solicita acceso a la cámara
-        exclusivamente para escanear códigos QR. No se capturan ni almacenan imágenes.
-      </li>
+      <li><strong>Datos académicos:</strong> las materias, notas, evaluaciones, horarios, perfiles y ajustes que cargás.</li>
+      <li><strong>Cámara:</strong> se usa solo para leer códigos QR. No se guardan imágenes.</li>
+      <li><strong>Fotos:</strong> si elegís una foto como fondo de pantalla, Cursus recibe solo esa. Queda en tu dispositivo y no se incluye en las copias de seguridad que hace Cursus.</li>
     </ul>
 
-    <h2>2. Cómo usamos la información</h2>
+    <h2>2. Cuándo salen datos de tu dispositivo</h2>
+    <p>Solo en estos casos:</p>
     <ul>
-      <li>Proveer las funcionalidades de la aplicación.</li>
-      <li>Permitir la gestión de múltiples perfiles locales.</li>
-      <li>
-        Generar códigos QR para compartir datos académicos (materias, evaluaciones,
-        horario, configuración) directamente entre dispositivos o usuarios, sin
-        intervención de servidores.
-      </li>
-      <li>
-        Permitir la exportación e importación de datos académicos en formato .json
-        como respaldo local.
-      </li>
-      <li>
-        Crear copias de seguridad automáticas y manuales de los datos académicos.
-      </li>
-      <li>Facilitar la sincronización puntual entre dispositivos cuando el usuario la solicita explícitamente.</li>
-      <li>No vendemos ni compartimos datos personales con terceros.</li>
+      <li><strong>Pasar los datos a otro dispositivo.</strong> Se cifran en tu dispositivo con una contraseña y viajan por un servidor de Supabase. Sin esa contraseña, ni Gz-Forge ni Supabase pueden leerlos. Se borran cuando el otro dispositivo los recibe o, si nadie los usa, cuando el código vence a los 10 minutos. Supabase puede registrar datos técnicos de la conexión, como la dirección IP.</li>
+      <li><strong>Compartir o exportar.</strong> Los códigos QR y los archivos que generás no están cifrados: quien los tenga puede ver lo que contienen. Vos decidís a quién se los das.</li>
+      <li><strong>Copias de seguridad de Cursus.</strong> Se guardan en tu dispositivo. Si querés, también en una carpeta o en otra aplicación, como Google Drive. No están cifradas. Fuera de Cursus se aplica la política del servicio que elijas.</li>
+      <li><strong>Copia de seguridad del teléfono.</strong> Si la tenés activada, Android puede incluir los datos de Cursus en tu cuenta de Google. La hace el sistema y nosotros no tenemos acceso. Podés desactivarla o borrarla desde los ajustes del teléfono.</li>
+      <li><strong>Imágenes de internet.</strong> Un tema puede usar como fondo una imagen de una página web. Al abrir esa pantalla, Cursus se conecta a ese sitio, que puede ver tu dirección IP y el momento de la conexión, pero no tus datos académicos. Desde la versión 2.2.2, Cursus avisa al importar un tema así y te deja descartar las imágenes.</li>
     </ul>
 
-    <h2>3. Almacenamiento y seguridad</h2>
-    <p>
-      Los <strong>datos académicos</strong> (materias, notas, evaluaciones, horario,
-      configuraciones) se guardan <strong>únicamente de forma local en el dispositivo</strong>.
-      Cursus no los sincroniza en tiempo real ni los almacena de forma permanente en la nube.
-    </p>
-    <p>
-      <strong>Copia de seguridad de Android:</strong> si el usuario tiene activada la copia de seguridad
-      de su teléfono, Android puede incluir los datos de Cursus en su cuenta de Google, para recuperarlos
-      al cambiar de teléfono o reinstalar la aplicación. Esa copia la hace el sistema, no Cursus: no tenemos
-      acceso a ella y se aplica la política de privacidad de Google. Se puede desactivar o borrar desde los
-      ajustes del teléfono.
-    </p>
-    <p>
-      Las <strong>copias de seguridad</strong> se guardan en el dispositivo y, si el usuario lo elige,
-      en una carpeta que él selecciona. También puede enviarlas a otra aplicación, como Google Drive,
-      con el menú de compartir de su sistema. Cursus no accede a esas cuentas. Una vez que el archivo
-      sale de la aplicación, o si la carpeta se sincroniza con otro servicio, se aplica la política
-      de privacidad de ese servicio. Los archivos de copia no están cifrados.
-    </p>
-    <p>
-      <strong>Imágenes de internet:</strong> el usuario puede poner como fondo de pantalla una imagen de una
-      dirección web, o importar un tema que las use. En ese caso, al abrir esa pantalla la aplicación se conecta al sitio
-      que la aloja, que puede ver la dirección IP del dispositivo y el momento de la conexión, pero no los
-      datos académicos. Desde la versión 2.2.2, al importar un tema con estas imágenes Cursus avisa y permite descartarlas.
-    </p>
-    <div class="highlight">
-      Cuando el usuario inicia manualmente una sincronización entre dispositivos,
-      los datos académicos se <strong>cifran en el dispositivo con una contraseña elegida
-      por el usuario</strong> (cifrado de extremo a extremo) antes de ser enviados al servidor, alojado en
-      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>.
-      Los datos cifrados se almacenan de forma <strong>temporal</strong> durante un máximo
-      de <strong>10 minutos</strong> y son de <strong>uso único</strong>: una vez que el
-      dispositivo receptor los descarga y aplica, son <strong>eliminados del servidor de
-      forma inmediata</strong>. En ningún momento el servidor puede acceder al contenido
-      sin la contraseña del usuario. Este diseño es la razón por la cual la sincronización
-      no es en tiempo real.
-    </div>
+    <h2>3. Reportes y sugerencias</h2>
+    <p>El botón para reportar un problema abre un formulario de Google con el tipo de dispositivo y la versión de Cursus ya escritos. Nos llega lo que respondas, y solo si lo enviás. Dejar tu correo es opcional. No hace falta que incluyas notas ni otros datos personales.</p>
+    <p>Usamos esas respuestas para corregir errores, mejorar la aplicación y contestarte si dejaste tu correo. Las guardamos hasta 12 meses. Podés pedirnos que las borremos antes; si no dejaste tu correo, contanos qué escribiste y cuándo, para poder encontrarlas.</p>
 
-    <h2>4. Retención de datos</h2>
-    <p>
-      Los datos académicos se conservan en el dispositivo hasta que el usuario los borra desde
-      la aplicación o la desinstala. Nunca se retienen en el servidor más allá del proceso de
-      sincronización. Las copias guardadas fuera de la aplicación las conserva y borra el usuario.
-    </p>
+    <h2>4. Enlaces a otros servicios</h2>
+    <p>Cursus tiene enlaces a PayPal, GitHub, YouTube, Google Play y Microsoft Store. Si los abrís, se aplican las políticas de esos servicios. Los datos de pago de una donación los maneja el servicio que uses: Cursus no los recibe.</p>
 
-    <h2>5. Menores de edad</h2>
-    <p>
-      La aplicación no está dirigida a menores de 13 años. No recopilamos
-      intencionalmente datos de menores.
-    </p>
+    <h2>5. Con quién se comparten datos</h2>
+    <p>No vendemos tus datos ni los usamos para publicidad. Usamos dos servicios externos para las funciones que ya explicamos: Supabase, para pasar datos entre dispositivos, y Google, para el formulario. Sus servidores pueden estar en otro país.</p>
 
-    <h2>6. Cambios a esta política</h2>
-    <p>
-      Podemos actualizar esta política periódicamente. La fecha de última
-      actualización se indica al inicio del documento.
-    </p>
+    <h2>6. Cuánto se guardan y cómo se borran</h2>
+    <p>Los datos de tu dispositivo quedan ahí hasta que los borres desde Cursus, borres los datos de la aplicación o la desinstales. Las copias que guardaste en otro lugar las tenés que borrar vos. Los pasos están en <a href="eliminar-cuenta.html">Eliminar tus datos</a>.</p>
 
-    <h2>7. Contacto</h2>
-    <p>
-      Si tenés preguntas sobre esta política, podés contactarnos en:
-      <a href="mailto:gzforge.admin@gmail.com">gzforge.admin@gmail.com</a>
-    </p>
+    <h2>7. Tus derechos</h2>
+    <p>Los datos que están en tu dispositivo los podés ver, corregir y borrar vos. Por los reportes que nos enviaste, podés escribirnos para pedir verlos, corregirlos o borrarlos. También podés reclamar ante la autoridad de protección de datos de tu país.</p>
+
+    <h2>8. Menores de edad</h2>
+    <p>Cursus está pensada para estudiantes universitarios y no está dirigida a menores de 13 años. Si un menor de esa edad nos envió datos personales por el formulario, escribinos y los borramos.</p>
+
+    <h2>9. Páginas web de Gz-Forge</h2>
+    <p>El sitio gz-forge.com guarda en tu navegador el tema visual que elegís, y las páginas legales de Cursus guardan el tema y el idioma. No usamos publicidad ni herramientas de estadísticas en esas páginas.</p>
+    <p>Para funcionar, gz-forge.com usa Cloudflare, Supabase, Google Fonts, jsDelivr y unpkg. Las páginas legales de Cursus están en GitHub Pages. Como cualquier servicio web, pueden ver tu dirección IP y datos técnicos del navegador.</p>
+
+    <h2>10. Cambios</h2>
+    <p>Si cambiamos esta política, publicamos la versión nueva acá con su fecha. Si el cambio afecta cómo se usan tus datos, también lo avisamos en las novedades de la aplicación.</p>
+
+    <h2>11. Responsable y contacto</h2>
+    <p>Responsable: Gz-Forge, Uruguay.<br>Contacto: <a href="mailto:contacto@gz-forge.com">contacto@gz-forge.com</a></p>
   </div>
 
   <!-- ══════════════ ENGLISH ══════════════ -->
@@ -255,107 +198,57 @@
     <h1>Privacy Policy</h1>
     <p class="updated">Last updated: December 29, 2026</p>
 
-    <p>
-      This privacy policy describes how <strong>Cursus</strong>
-      ("the app", "we", "us") collects, uses, and protects its users' information.
-    </p>
+    <p>Cursus is an app by Gz-Forge for organizing your degree. It has no accounts, no ads, and no tools that track how you use it. Your courses and grades are stored on your device, and Gz-Forge cannot see them.</p>
 
-    <h2>1. Information We Collect</h2>
-    <p>Cursus has no user accounts or login: it does not ask for an email address or an access password.</p>
+    <h2>1. What data Cursus uses</h2>
     <ul>
-      <li>
-        <strong>Academic data:</strong> courses, grades, assessments, schedules,
-        settings, and profiles voluntarily entered by the user in the app.
-        Cursus stores all this data locally on the device only. The phone's own backup may
-        include it (see section 3).
-      </li>
-      <li>
-        <strong>Camera:</strong> the app requests camera access solely to scan
-        QR codes. No images are captured or stored.
-      </li>
+      <li><strong>Academic data:</strong> the courses, grades, assessments, schedules, profiles and settings you enter.</li>
+      <li><strong>Camera:</strong> used only to read QR codes. No images are saved.</li>
+      <li><strong>Photos:</strong> if you choose a photo as a screen background, Cursus receives only that one. It stays on your device and is not included in the backups Cursus makes.</li>
     </ul>
 
-    <h2>2. How We Use Your Information</h2>
+    <h2>2. When data leaves your device</h2>
+    <p>Only in these cases:</p>
     <ul>
-      <li>To provide the app's core functionality.</li>
-      <li>To enable management of multiple local profiles.</li>
-      <li>
-        To generate QR codes for sharing academic data (courses, assessments,
-        schedules, settings) directly between devices or users, without server
-        involvement.
-      </li>
-      <li>
-        To allow export and import of academic data as .json files for local
-        backup and restore.
-      </li>
-      <li>To create automatic and manual backups of academic data.</li>
-      <li>To facilitate one-time device-to-device sync when explicitly requested by the user.</li>
-      <li>We do not sell or share personal data with third parties.</li>
+      <li><strong>Moving your data to another device.</strong> It is encrypted on your device with a password and travels through a Supabase server. Without that password, neither Gz-Forge nor Supabase can read it. It is deleted when the other device receives it or, if nobody uses it, when the code expires after 10 minutes. Supabase may log technical connection data, such as the IP address.</li>
+      <li><strong>Sharing or exporting.</strong> The QR codes and files you create are not encrypted: anyone who has them can see what they contain. You decide who gets them.</li>
+      <li><strong>Cursus backups.</strong> They are stored on your device. If you want, also in a folder or in another app, such as Google Drive. They are not encrypted. Outside Cursus, the policy of the service you choose applies.</li>
+      <li><strong>Phone backup.</strong> If you have it turned on, Android may include Cursus data in your Google account. The system makes that backup and we have no access to it. You can turn it off or delete it from the phone's settings.</li>
+      <li><strong>Images from the internet.</strong> A theme can use an image from a website as a background. When you open that screen, Cursus connects to that site, which can see your IP address and the time of the connection, but not your academic data. Since version 2.2.2, Cursus warns you when you import such a theme and lets you discard the images.</li>
     </ul>
 
-    <h2>3. Storage and Security</h2>
-    <p>
-      <strong>Academic data</strong> (courses, grades, assessments, schedules, settings)
-      is stored <strong>locally on the device only</strong>. Cursus does not sync it in real time or
-      store it permanently in the cloud.
-    </p>
-    <p>
-      <strong>Android backup:</strong> if the user has turned on their phone's backup, Android may include
-      Cursus data in their Google account, so it can be restored when changing phones or reinstalling the app.
-      The system makes that backup, not Cursus: we have no access to it, and Google's privacy policy applies.
-      It can be turned off or deleted from the phone's settings.
-    </p>
-    <p>
-      <strong>Backups</strong> are stored on the device and, if the user chooses, in a folder they select.
-      Users may also send them to another app, such as Google Drive, through their system's share menu.
-      Cursus does not access those accounts. Once the file leaves the app, or if the folder is synced
-      with another service, that service's privacy policy applies. Backup files are not encrypted.
-    </p>
-    <p>
-      <strong>Images from the internet:</strong> users can set an image from a web address as a screen
-      background, or import a theme that uses them. In that case, opening that screen connects the app to the site hosting
-      the image, which can see the device's IP address and the time of the connection, but not the academic
-      data. Since version 2.2.2, when importing a theme with these images Cursus warns the user and lets them discard the images.
-    </p>
-    <div class="highlight">
-      When the user manually initiates a sync between devices, academic data is
-      <strong>encrypted on-device using a user-chosen passphrase</strong> (end-to-end
-      encryption) before being sent to the server, hosted on
-      <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>. The encrypted data is stored
-      <strong>temporarily</strong> for a maximum of <strong>10 minutes</strong> and is
-      <strong>single-use</strong>: once the receiving device downloads and applies it, the
-      data is <strong>immediately deleted from the server</strong>. The server cannot access
-      the content without the user's passphrase at any time. This design is why sync is
-      not real-time.
-    </div>
+    <h2>3. Reports and suggestions</h2>
+    <p>The button for reporting a problem opens a Google form with the device type and the Cursus version already filled in. We receive your answers only if you submit them. Leaving your email is optional. You do not need to include grades or other personal data.</p>
+    <p>We use those answers to fix errors, improve the app and reply to you if you left your email. We keep them for up to 12 months. You can ask us to delete them sooner; if you did not leave your email, tell us what you wrote and when, so we can find them.</p>
 
-    <h2>4. Data Retention</h2>
-    <p>
-      Academic data is kept on the device until the user deletes it in the app or uninstalls it.
-      It is never retained on the server beyond the sync process. Backups saved outside the app
-      are kept and deleted by the user.
-    </p>
+    <h2>4. Links to other services</h2>
+    <p>Cursus has links to PayPal, GitHub, YouTube, Google Play and Microsoft Store. If you open them, the policies of those services apply. Payment data for a donation is handled by the service you use: Cursus does not receive it.</p>
 
-    <h2>5. Children</h2>
-    <p>
-      The app is not directed at children under 13. We do not knowingly collect
-      data from minors.
-    </p>
+    <h2>5. Who data is shared with</h2>
+    <p>We do not sell your data or use it for advertising. We use two external services for the features explained above: Supabase, to move data between devices, and Google, for the form. Their servers may be in another country.</p>
 
-    <h2>6. Changes to This Policy</h2>
-    <p>
-      We may update this policy periodically. The last updated date is shown at
-      the top of this document.
-    </p>
+    <h2>6. How long data is kept and how to delete it</h2>
+    <p>The data on your device stays there until you delete it in Cursus, clear the app's data or uninstall it. Backups you saved elsewhere must be deleted by you. The steps are in <a href="eliminar-cuenta.html">Delete your data</a>.</p>
 
-    <h2>7. Contact</h2>
-    <p>
-      If you have questions about this policy, contact us at:
-      <a href="mailto:gzforge.admin@gmail.com">gzforge.admin@gmail.com</a>
-    </p>
+    <h2>7. Your rights</h2>
+    <p>You can view, correct and delete the data on your device yourself. For reports you sent us, you can write to us to ask to see, correct or delete them. You can also file a complaint with your country's data protection authority.</p>
+
+    <h2>8. Children</h2>
+    <p>Cursus is designed for university students and is not directed at children under 13. If a child under that age sent us personal data through the form, write to us and we will delete it.</p>
+
+    <h2>9. Gz-Forge websites</h2>
+    <p>The gz-forge.com site stores the visual theme you choose in your browser, and the Cursus legal pages store the theme and language. We do not use ads or analytics tools on those pages.</p>
+    <p>To work, gz-forge.com uses Cloudflare, Supabase, Google Fonts, jsDelivr and unpkg. The Cursus legal pages are hosted on GitHub Pages. Like any web service, they can see your IP address and technical browser data.</p>
+
+    <h2>10. Changes</h2>
+    <p>If we change this policy, we publish the new version here with its date. If the change affects how your data is used, we also announce it in the app's release notes.</p>
+
+    <h2>11. Responsible party and contact</h2>
+    <p>Responsible party: Gz-Forge, Uruguay.<br>Contact: <a href="mailto:contacto@gz-forge.com">contacto@gz-forge.com</a></p>
   </div>
 
   <footer>
+    <a href="privacidad.html">Privacidad / Privacy</a> · <a href="terminos.html">Términos / Terms</a> · <a href="eliminar-cuenta.html">Eliminar datos / Delete data</a><br>
     &copy; 2026 Gz-Forge · Cursus
   </footer>
 
